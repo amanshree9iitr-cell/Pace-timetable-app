@@ -3398,9 +3398,13 @@ window.paceClassTitle=c=>{
 const PCH=window.PCH={rows:[],loaded:false,
   async load(){
     if(typeof paceCloud==='undefined'||!paceCloud)return 'offline';
-    const r=await paceCloud.from('pace_chapters').select('id,batch_id,teacher_code,name,total,start_no,from_date,created_at').order('from_date',{ascending:true});
-    if(r.error)return r.error.message;
-    this.rows=r.data||[];this.loaded=true;return '';
+    /* read every row (the server sends at most 1000 at a time), newest first so nothing recent is ever cut off */
+    const all=[];
+    for(let from=0;from<20000;from+=1000){
+      const r=await paceCloud.from('pace_chapters').select('id,batch_id,teacher_code,name,total,start_no,from_date,created_at').order('from_date',{ascending:false}).order('created_at',{ascending:false}).range(from,from+999);
+      if(r.error)return r.error.message;
+      all.push(...(r.data||[]));if(!r.data||r.data.length<1000)break}
+    this.rows=all.reverse();this.loaded=true;return '';
   },
   /* the chapter in force for (batch, teacher code) on a date */
   active(batchId,code,date){
@@ -3517,10 +3521,13 @@ const PCH=window.PCH={rows:[],loaded:false,
           const rec={name,total:f.t.value?Math.max(1,Math.min(300,+f.t.value)):null,start_no:Math.max(1,Math.min(300,+f.s.value||1)),from_date:f.d.value,updated_at:new Date().toISOString()};
           if(!rec.name||!rec.from_date){m.textContent='Choose or type the chapter, and check the date.';return}
           m.style.color='';m.textContent='Saving…';
-          const r=ed?await paceCloud.from('pace_chapters').update(rec).eq('id',a.id)
-                    :await paceCloud.from('pace_chapters').insert({...rec,batch_id:p.b,teacher_code:p.code});
+          const r=ed?await paceCloud.from('pace_chapters').update(rec).eq('id',a.id).select('id')
+                    :await paceCloud.from('pace_chapters').insert({...rec,batch_id:p.b,teacher_code:p.code}).select('id');
           if(r.error){m.style.color='var(--coral)';m.textContent='Could not save: '+r.error.message;return}
-          await this.load();draw();o.onChange&&o.onChange();
+          /* the database answers "ok" but changes nothing when this login may not edit chapters */
+          if(!r.data||!r.data.length){m.style.color='var(--coral)';m.textContent='Not saved: this login is not allowed to change chapters. Sign out and sign in again with the admin account, then try again.';return}
+          const le=await this.load();if(le){m.style.color='var(--coral)';m.textContent='Saved, but could not reload: '+le;return}
+          draw();o.onChange&&o.onChange();
           if(typeof toast==='function')try{toast('Chapter saved ✓')}catch(_){}
         };
       }
