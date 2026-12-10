@@ -617,6 +617,66 @@ function copyText(text, label){
     }
   }catch(e){ fallbackCopy(text,done); }
 }
+/* ---------- Send all to WhatsApp: every faculty / student timetable for a date, one message at a time ----------
+   WhatsApp does not let apps post into a group by themselves, so each message opens WhatsApp ready to send;
+   the admin picks the group and taps send, comes back, and taps "Send next". Progress is kept on this device. */
+function paceWaItems(date,kind){
+  const out=[];
+  if(kind!=='students')STATE.teachers.forEach(t=>{const m=facultyMessage(t.id,date);if(m)out.push({k:'f:'+t.id,who:'👨‍🏫 '+(t.name||t.code)+(t.code?' ('+t.code+')':''),text:m})});
+  if(kind!=='faculty')STATE.batches.forEach(b=>{const m=studentMessage(b.id,date);if(m)out.push({k:'s:'+b.id,who:'🎓 '+(b.label||b.name)+(b.short?' '+b.short:'')+(b.center?' · '+b.center:''),text:m})});
+  return out;
+}
+function paceWaOpen(text){
+  const mobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+  const enc=encodeURIComponent(text);
+  if(mobile){location.href='whatsapp://send?text='+enc;}
+  else window.open('https://wa.me/?text='+enc,'_blank');
+}
+function paceWaQueue(el,date,defKind){
+  if(!el)return;
+  const KEY='pace-wa-queue';
+  const load=()=>{try{const q=JSON.parse(localStorage.getItem(KEY)||'null');return q&&q.date===date?q:null}catch(_){return null}};
+  const save=q=>{try{q?localStorage.setItem(KEY,JSON.stringify(q)):localStorage.removeItem(KEY)}catch(_){}};
+  const draw=()=>{
+    const q=load();
+    if(!q){
+      const nF=paceWaItems(date,'faculty').length,nS=paceWaItems(date,'students').length;
+      el.innerHTML=`<div class="card wa-q" style="margin-bottom:18px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+        <div><b style="font-size:15px">📤 Send all to WhatsApp</b><div class="muted" style="font-size:12.5px;margin-top:2px">Each timetable goes as a separate message. WhatsApp opens with it ready — choose the group, tap send, come back and tap <b>Send next</b>.</div></div></div>
+        <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
+          <button class="btn primary" data-wq="all" ${nF+nS?'':'disabled'}>All · ${nF+nS}</button>
+          <button class="btn ghost" data-wq="faculty" ${nF?'':'disabled'}>Faculty only · ${nF}</button>
+          <button class="btn ghost" data-wq="students" ${nS?'':'disabled'}>Students only · ${nS}</button>
+        </div></div>`;
+      el.querySelectorAll('[data-wq]').forEach(b=>b.onclick=()=>{const kind=b.dataset.wq,items=paceWaItems(date,kind);if(!items.length)return;
+        save({date,kind,keys:items.map(x=>x.k),i:0,done:[]});draw();});
+      return;
+    }
+    /* rebuild texts now, so any change in the schedule is included */
+    const all=paceWaItems(date,q.kind),by=new Map(all.map(x=>[x.k,x]));
+    const items=q.keys.map(k=>by.get(k)).filter(Boolean);all.forEach(x=>{if(!q.keys.includes(x.k)){items.push(x);q.keys.push(x.k)}});
+    const doneSet=new Set(q.done||[]);const next=items.find(x=>!doneSet.has(x.k));
+    const nDone=items.filter(x=>doneSet.has(x.k)).length,pct=items.length?Math.round(nDone*100/items.length):0;
+    el.innerHTML=`<div class="card wa-q" style="margin-bottom:18px">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:15px">📤 Sending to WhatsApp · ${nDone} of ${items.length}</b>
+        <button class="btn ghost" data-wx="stop">${next?'Stop':'Close'}</button></div>
+      <div style="height:8px;border-radius:6px;background:var(--line);margin:10px 0 12px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#25D366"></div></div>
+      ${next?`<div style="font-size:13px" class="muted">Next</div><div style="font-weight:700;font-size:16px;margin:2px 0 10px">${esc(next.who)}</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" data-wx="send" style="background:#25D366;border-color:#25D366;color:#fff">➜ Send ${nDone?'next':'first'} on WhatsApp</button><button class="btn ghost" data-wx="skip">Skip</button></div>`
+       :`<div style="font-weight:700;color:#1E9E5A">✓ All ${items.length} messages done for ${esc(fmtDateLong(date))}</div>`}
+      <details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Show list</summary>
+        <div style="margin-top:6px">${items.map(x=>`<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><span style="width:18px">${doneSet.has(x.k)?'✅':next&&x.k===next.k?'👉':'⬜'}</span><span style="flex:1">${esc(x.who)}</span><button class="btn ghost" data-wr="${esc(x.k)}" style="padding:4px 10px;font-size:12px">${doneSet.has(x.k)?'Resend':'Send'}</button></div>`).join('')}</div></details>
+    </div>`;
+    const mark=k=>{if(!q.done.includes(k))q.done.push(k);save(q)};
+    el.querySelectorAll('[data-wx]').forEach(b=>b.onclick=()=>{const a=b.dataset.wx;
+      if(a==='stop'){save(null);draw();return}
+      if(!next)return;
+      if(a==='skip'){mark(next.k);draw();return}
+      if(a==='send'){mark(next.k);draw();paceWaOpen(next.text)}});
+    el.querySelectorAll('[data-wr]').forEach(b=>b.onclick=()=>{const x=by.get(b.dataset.wr);if(!x)return;mark(x.k);draw();paceWaOpen(x.text)});
+  };
+  draw();
+}
 function shareWhatsApp(text){if(!text)return;window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');}
 
 function fallbackCopy(text, done){
@@ -698,10 +758,12 @@ function paceTakeNotes(entry){
 function paceExpandAll12(entry,batches){
   if(entry.batchId||!paceIsAll12(entry.customBatchLabel))return [entry];
   const centre=String(entry.customCenter||'').trim().toLowerCase();
-  const bs=(batches||STATE.batches).filter(b=>String(b.center||'').trim().toLowerCase()===centre&&paceIsXII(b));
+  /* every 12th batch of the centre, including repeater / dropper batches */
+  const isRep=b=>/repeat|dropper/i.test(String(b.label||'')+' '+String(b.short||'')+' '+String(b.name||''));
+  const bs=(batches||STATE.batches).filter(b=>String(b.center||'').trim().toLowerCase()===centre&&(paceIsXII(b)||isRep(b)));
   if(!bs.length)return [entry];
   const group=bs.length>1?uid('combined'):null,ids=bs.map(b=>b.id);
-  return bs.map(b=>{const e={...entry,batchId:b.id,customBatchLabel:null,customCenter:null};if(group){e.combinedGroupId=group;e.batchIds=ids;}return e;});
+  return bs.map(b=>{const e={...entry,batchId:b.id,customBatchLabel:null,customCenter:null,allLabel:'12th all'};if(group){e.combinedGroupId=group;e.batchIds=ids;}return e;});
 }
 function updateClass(id, patch){
   const ns = structuredClone(STATE);
@@ -1308,8 +1370,10 @@ function renderFaculty(view){
         <div class="muted" style="padding-bottom:9px;">${dayName(date)} · ${relLabel(date)||''}</div>
       </div>
     </div>
+    <div id="waQueue"></div>
     <div id="facList"></div>
   `;
+  if(!(UI.accessRole==='teacher'&&UI.accessTeacher)) paceWaQueue(document.getElementById('waQueue'), date, 'faculty');
   document.getElementById('facDate').onchange = (e)=>{ UI.facultyDate=e.target.value; render(); };
   const list = document.getElementById('facList');
   const teachersForView=UI.accessRole==='teacher'&&UI.accessTeacher?STATE.teachers.filter(t=>t.id===UI.accessTeacher):STATE.teachers;
@@ -1356,8 +1420,10 @@ function renderStudents(view){
         <div class="muted" style="padding-bottom:9px;">${dayName(date)} · ${relLabel(date)||''}</div>
       </div>
     </div>
+    <div id="waQueue"></div>
     <div id="stuList"></div>
   `;
+  paceWaQueue(document.getElementById('waQueue'), date, 'students');
   document.getElementById('stuDate').onchange = (e)=>{ UI.studentDate=e.target.value; render(); };
   const list = document.getElementById('stuList');
   const batchesForView = STATE.batches;
@@ -2118,7 +2184,7 @@ async function initPrivateTeacherView(){
       const lab=c=>c.isTest?(Array.isArray(c.testTopics)?c.testTopics.map(x=>`${x.subject}: ${x.topic}`).join(' · '):''):c.isPractice?'':(window.PCH?PCH.label(c,payload.classes,()=>String(teacher.code||'').toUpperCase(),true):'');
       const L=g.map(lab),same=L.every(x=>x===L[0]);
       const detail=same?(L[0]?(c0.isTest?L[0]:'📖 '+L[0]):(c0.isTest||c0.isPractice?'':'📖 Chapter not set — use “Set chapter” below')):g.map((c,k)=>nm(c)+' – '+(L[k]||'chapter not set')).join('; ');
-      return `<article style="border:1px solid var(--line);border-radius:10px;padding:13px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc([...new Set(g.map(nm))].join(', '))}${subj?' · '+esc(subj):''}</strong><strong>${esc(fmt12(c0.start))} – ${esc(fmt12(c0.end))}</strong></div>${center?`<div class="muted" style="margin-top:4px">${esc(center)} Centre</div>`:''}${detail?`<div style="margin-top:5px;color:var(--text-muted);font-size:13px">${esc(detail)}</div>`:''}</article>`};
+      return `<article style="border:1px solid var(--line);border-radius:10px;padding:13px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>${esc(g.length>1&&g.every(x=>x.allLabel)?g[0].allLabel:[...new Set(g.map(nm))].join(', '))}${subj?' · '+esc(subj):''}</strong><strong>${esc(fmt12(c0.start))} – ${esc(fmt12(c0.end))}</strong></div>${center?`<div class="muted" style="margin-top:4px">${esc(center)} Centre</div>`:''}${detail?`<div style="margin-top:5px;color:var(--text-muted);font-size:13px">${esc(detail)}</div>`:''}</article>`};
     results.innerHTML=`<p class="muted">${esc(dayName(date))}, ${esc(fmtDateLong(date))}</p><section style="margin-top:14px"><div style="display:grid;gap:10px">${groups.map(renderGroup).join('')}</div></section>`;
   }
   async function loadTeacher(session){
@@ -2601,7 +2667,10 @@ const mut=fn=>{const ns=structuredClone(STATE);fn(ns);persist(ns)};
 NAV_ITEMS.splice(1,0,{id:'weekly',ic:'🗓️',label:'Weekly View'});
 NAV_ITEMS.push({id:'materials',ic:'📁',label:'Materials'},{id:'profile',ic:'👤',label:'Profile'});
 const SUBJ={Physics:'#2F6BEB',Chemistry:'#1E9E5A',Maths:'#7C5CE8',Biology:'#E8890C'};
-const colOf=c=>c.isTest?'#D9A400':c.isPractice?'#0EA5A4':SUBJ[c.subject]||'#64748B';
+/* colour by subject; when the class has no subject (pasted/photo imports), use the teacher's subject */
+const subjOf=c=>{const t=(typeof teacherById==='function')&&teacherById(c.teacherId);const v=String(c.subject||'').trim()||String((t&&(t.subject||(t.subjects&&t.subjects[0])))||'').trim();
+  return /phys/i.test(v)?'Physics':/chem/i.test(v)?'Chemistry':/math/i.test(v)?'Maths':/bio|zoo|bot/i.test(v)?'Biology':v};
+const colOf=c=>c.isTest?'#D9A400':c.isPractice?'#0EA5A4':SUBJ[subjOf(c)]||'#64748B';
 const centerOf=c=>String((batchById(c.batchId)||{}).center||c.customCenter||'').toLowerCase();
 
 /* ---------- Weekly view ---------- */
@@ -2615,7 +2684,7 @@ function weekly(v){
     cl.forEach(c=>{let i=ends.findIndex(e=>e<=mins(c.start));if(i<0){i=ends.length;ends.push(0)}ends[i]=mins(c.end);ln.set(c.id,i)});
     const n=Math.max(1,ends.length);
     return `<div class="pw-c" style="height:${H}px">${cl.map(c=>{const b=batchById(c.batchId),t=teacherById(c.teacherId),i=ln.get(c.id),top=(mins(c.start)-minH*60)/60*HH,h=Math.max(22,(mins(c.end)-mins(c.start))/60*HH-2);
-      return `<div class="pw-b" data-id="${c.id}" style="--c:${colOf(c)};top:${top}px;height:${h}px;left:calc(${i*100/n}% + 2px);width:calc(${100/n}% - 4px)" title="${esc(c.subject)} · ${esc(c.customBatchLabel||(b?b.label:''))} · ${fmt12(c.start)}–${fmt12(c.end)}">${esc(c.customBatchLabel||(b?b.label:'—'))}<small>${c.isTest?'Test':esc(shortSubj(c.subject))}${t?' · '+esc(t.code):''}</small></div>`}).join('')}</div>`}).join('');
+      return `<div class="pw-b" data-id="${c.id}" style="--c:${colOf(c)};top:${top}px;height:${h}px;left:calc(${i*100/n}% + 2px);width:calc(${100/n}% - 4px)" title="${esc(c.subject)} · ${esc(c.customBatchLabel||(b?b.label:''))} · ${fmt12(c.start)}–${fmt12(c.end)}">${esc(c.customBatchLabel||(b?b.label:'—'))}<small>${c.isTest?'Test':esc(shortSubj(c.subject||subjOf(c)))}${t?' · '+esc(t.code):''}</small></div>`}).join('')}</div>`}).join('');
   const hrs=[...Array(maxH-minH)].map((_,i)=>`<span style="top:${i*HH}px">${(minH+i)%12||12}${minH+i<12?'a':'p'}</span>`).join('');
   const f=new Date(W.start+'T00:00:00'),l=new Date(days[6]+'T00:00:00');
   const centers=[...new Set(STATE.batches.map(b=>String(b.center).toLowerCase()))];
@@ -3253,6 +3322,14 @@ window.paceDailyFormulas=function(day,grade){
 <style id="pace-chapters-css">
 .ch-wrap h2{margin:0 0 4px}
 .ch-row{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px;background:var(--card)}
+.ch-t{border:1px solid var(--line);border-radius:14px;margin-top:10px;background:var(--card);overflow:hidden}
+.ch-t>summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.ch-t>summary::-webkit-details-marker{display:none}
+.ch-t>summary b{font-size:15.5px}.ch-t>summary b::after{content:' ▸';color:var(--text-muted)}.ch-t[open]>summary b::after{content:' ▾'}
+.ch-t>summary span{font-size:12.5px;color:var(--text-muted)}.ch-t>summary em{font-style:normal;color:var(--coral,#E5484D);font-weight:600}
+.ch-t>.ch-lv{padding:0 12px 12px}
+.ch-lvh{margin:12px 2px 0;font:700 12.5px Inter,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted)}.ch-lvh span{font-weight:500}
+.ch-t .ch-row{margin-top:8px;background:transparent}
 .ch-h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
 .ch-h b{font-size:14.5px}.ch-h span{font-size:12.5px;color:var(--text-muted)}
 .ch-s{margin-top:6px;font-size:13.5px;line-height:1.45}
@@ -3368,18 +3445,34 @@ const PCH=window.PCH={rows:[],loaded:false,
     const tName=p=>String((T.get(p.tid)||{}).name||p.code).toLowerCase(),bName=p=>String((B.get(p.b)||{}).label||'');
     const P=[...pairs.values()].sort((a,b)=>tName(a).localeCompare(tName(b))||a.code.localeCompare(b.code)||bName(a).localeCompare(bName(b),'en',{numeric:true}));
     const nextOf=p=>p.list.filter(c=>c.date>t0||(c.date===t0&&c.end>hm)).sort((a,b)=>before(a,b)?-1:1)[0]||null;
-    const draw=()=>{
-      el.innerHTML=`<div class="ch-wrap"><h2>📖 ${o.self?'My Chapters':'Chapters'}</h2><p class="muted" style="margin:0;font-size:13px">Set the chapter being taught in each batch. Lecture numbers then count up automatically with every class, and restart at 1 for a new chapter.</p>`+
-      (P.length?P.map(p=>{
+    /* layout: teacher → 11th / 12th / Other → batch rows (admin); a teacher sees only their own 11th / 12th / Other */
+    const lvl=b=>{const x=String((b&&b.label)||'')+' '+String((b&&b.short)||'');return /\bXII\b|\b12\s*(th)?\b/i.test(x)?'12th':/\bXI\b|\b11\s*(th)?\b/i.test(x)?'11th':'Other'};
+    const openT=this._openT||(this._openT=new Set());
+    const rowHtml=p=>{
         const b=B.get(p.b)||{},nx=nextOf(p),ref=nx||{date:t0,start:'23:59',id:'~',teacherId:p.tid,batchId:p.b};
         const i=this.info(ref,o.classes,codeOf,p.b),a=this.active(p.b,p.code,ref.date);
-        const tn=(T.get(p.tid)||{}).name||p.code;
         const status=!a?`<div class="ch-s none">Chapter not set — students see “Chapter: —”</div>`
-          :`<div class="ch-s">📖 <b>${E(a.name)}</b>${nx?` · next class: <b>Lecture ${i.no}${i.total?' of '+i.total:''}</b> on ${E(nice(nx.date))}`:' · no upcoming classes'}</div>`+
+          :`<div class="ch-s">📖 <b>${E(a.name)}</b>${nx?` · next class: <b>Lecture ${i.no}${i.total?' of '+i.total:''}</b> on ${E(nice(nx.date))}`:` · next: <b>Lecture ${i.no}</b> (no class scheduled yet)`}</div>`+
            (nx&&i.total&&i.no>i.total?`<div class="ch-warn">⚠ Past the planned ${i.total} lectures — start the next chapter when this one is done.</div>`:'');
-        return `<div class="ch-row" data-k="${E(p.k)}"><div class="ch-h"><b>${E(b.label||'Batch')}${b.short?' '+E(b.short):''}${p.subject?' · '+E(p.subject):''}</b><span>${o.self?E(b.center||''):E(tn)+' ('+E(p.code)+')'}</span></div>${status}
-          <div class="ch-b"><button class="btn ${a?'ghost':'primary'}" data-ch="new">${a?'Start new chapter':'Set chapter'}</button>${a?'<button class="btn ghost" data-ch="edit">Edit current</button>':''}</div><div class="ch-fx"></div></div>`;
-      }).join(''):`<p class="muted" style="margin-top:12px">No classes found in the timetable${o.self?' for you':''} yet.</p>`)+`</div>`;
+        return `<div class="ch-row" data-k="${E(p.k)}"><div class="ch-h"><b>${E(b.label||'Batch')}${b.short?' '+E(b.short):''}${p.subject?' · '+E(p.subject):''}</b><span>${E(b.center||'')}</span></div>${status}
+          <div class="ch-b"><button class="btn ${a?'ghost':'primary'}" data-ch="new">${a?'Change chapter':'Set chapter'}</button>${a?'<button class="btn ghost" data-ch="edit">Edit lecture no. / name</button>':''}</div><div class="ch-fx"></div></div>`;
+    };
+    const levels=list=>['11th','12th','Other'].map(L=>{const g=list.filter(p=>lvl(B.get(p.b))===L);
+        return g.length?`<div class="ch-lv"><div class="ch-lvh">${L==='Other'?'Other batches':L+' batches'} <span>${g.length}</span></div>${g.map(rowHtml).join('')}</div>`:''}).join('');
+    const draw=()=>{
+      let body='';
+      if(!P.length)body=`<p class="muted" style="margin-top:12px">No classes found in the timetable${o.self?' for you':''} yet.</p>`;
+      else if(o.self)body=levels(P);
+      else{
+        const byT=new Map();P.forEach(p=>{const k=p.code;if(!byT.has(k))byT.set(k,[]);byT.get(k).push(p)});
+        body=[...byT.entries()].map(([code,list])=>{
+          const t=T.get(list[0].tid)||{},unset=list.filter(p=>!this.active(p.b,p.code,(nextOf(p)||{date:t0}).date)).length;
+          const subj=list.find(p=>p.subject)?.subject||t.subject||'';
+          return `<details class="ch-t" data-t="${E(code)}"${openT.has(code)?' open':''}><summary><b>${E(t.name||code)} (${E(code)})</b><span>${subj?E(subj)+' · ':''}${list.length} batch${list.length>1?'es':''}${unset?` · <em>${unset} not set</em>`:''}</span></summary>${levels(list)}</details>`;
+        }).join('');
+      }
+      el.innerHTML=`<div class="ch-wrap"><h2>📖 ${o.self?'My Chapters':'Chapters'}</h2><p class="muted" style="margin:0;font-size:13px">${o.self?'':'Tap a teacher, then the batch. '}Lecture numbers count up automatically with every class, and restart at 1 for a new chapter.</p>${body}</div>`;
+      el.querySelectorAll('details.ch-t').forEach(d=>d.ontoggle=()=>{d.open?openT.add(d.dataset.t):openT.delete(d.dataset.t)});
     };
     el.onclick=async e=>{
       const btn=e.target.closest('[data-ch]');if(!btn)return;
@@ -3398,12 +3491,14 @@ const PCH=window.PCH={rows:[],loaded:false,
         const pick=ed?(inPlan?a.name:'__other'):((after||all.find(x=>!used.has(x.n))||all[0]||{}).n||'__other');
         const opts=subs.map(sj=>`<optgroup label="${E(sj)}">${PL[sj].map(([n,h])=>`<option value="${E(n)}" data-c="${paceClasses(h)}" data-h="${h}"${n===pick?' selected':''}>${used.has(n)&&!(ed&&n===a.name)?'✓ ':''}${E(n)} — ${paceClasses(h)} classes</option>`).join('')}</optgroup>`).join('');
         const tot0=ed?(a.total||''):'';
+        const refE=nx||{date:t0,start:'23:59',id:'~',teacherId:p.tid,batchId:p.b},iE=ed?this.info(refE,o.classes,codeOf,p.b):null,doneE=iE&&!iE.none?iE.no-(+a.start_no||1):0;
         fx.innerHTML=`<form class="ch-f">
           ${track?`<div class="field"><label>Chapter (${track==='neet'?'Medical track sheet':'JEE planner'})</label><select name="c">${opts}<option value="__other"${pick==='__other'?' selected':''}>Other chapter (type the name)</option></select></div>`:''}
           <div class="field ch-oth"${track&&pick!=='__other'?' hidden':''}><label>Chapter name</label><input name="n" maxlength="120" value="${ed&&!inPlan?E(a.name):''}" placeholder="e.g. Thermodynamics"></div>
           <div class="ch-plan"></div>
-          <div class="field ch-tot"><label>Planned classes</label><div class="ch-step"><button type="button" class="btn ghost" data-st="-1">−</button><input name="t" type="number" min="1" max="300" inputmode="numeric" value="${tot0}"><button type="button" class="btn ghost" data-st="1">+</button></div><small>Finished early or need 1–2 extra classes? Change it here any time with “Edit current”.</small></div>
-          <details${ed?' open':''}><summary class="lv-hint" style="cursor:pointer">More options</summary><div class="two" style="margin-top:8px"><div class="field"><label>${ed?'First lecture number':'Next class is lecture'}</label><input name="s" type="number" min="1" max="300" inputmode="numeric" required value="${ed?a.start_no:1}"></div>
+          ${ed?`<div class="field"><label>${nx?'Next class ('+E(nice(nx.date))+') is lecture':'Next class is lecture'}</label><div class="ch-step"><button type="button" class="btn ghost" data-sn="-1">−</button><input name="nl" type="number" min="1" max="300" inputmode="numeric" value="${iE&&!iE.none?iE.no:1}"><button type="button" class="btn ghost" data-sn="1">+</button></div><small>Change this if the lecture number shown to students is wrong.</small></div>`:''}
+          <div class="field ch-tot"><label>Planned classes</label><div class="ch-step"><button type="button" class="btn ghost" data-st="-1">−</button><input name="t" type="number" min="1" max="300" inputmode="numeric" value="${tot0}"><button type="button" class="btn ghost" data-st="1">+</button></div><small>Finished early or need 1–2 extra classes? Change it here any time with “Edit lecture no. / name”.</small></div>
+          <details><summary class="lv-hint" style="cursor:pointer">More options</summary><div class="two" style="margin-top:8px"><div class="field"><label>${ed?'First lecture number':'Next class is lecture'}</label><input name="s" type="number" min="1" max="300" inputmode="numeric" required value="${ed?a.start_no:1}"></div>
           <div class="field"><label>Starts from class on</label><input name="d" type="date" required value="${ed?a.from_date:def}"></div></div><small class="lv-hint">Use “Next class is lecture” only if this chapter was already started before.</small></details>
           <div class="ch-b"><button class="btn primary" type="submit">${ed?'Save changes':'Save chapter'}</button><button class="btn ghost" type="button" data-ch="cancel">Cancel</button></div><div class="ch-msg"></div></form>`;
         const f=fx.querySelector('form'),oth=f.querySelector('.ch-oth'),plan=f.querySelector('.ch-plan'),totF=f.querySelector('.ch-tot');
@@ -3415,6 +3510,8 @@ const PCH=window.PCH={rows:[],loaded:false,
         };
         if(f.c)f.c.onchange=()=>sync(false);sync(true);
         f.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{f.t.value=Math.max(1,Math.min(300,(+f.t.value||0)+(+b.dataset.st)))});
+        f.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>{f.nl.value=Math.max(1,Math.min(300,(+f.nl.value||0)+(+b.dataset.sn)));f.s.value=Math.max(1,(+f.nl.value)-doneE)});
+        if(f.nl)f.nl.oninput=()=>{if(+f.nl.value>0)f.s.value=Math.max(1,(+f.nl.value)-doneE)};
         f.onsubmit=async ev=>{ev.preventDefault();const m=f.querySelector('.ch-msg');
           const custom=!f.c||f.c.value==='__other',name=custom?f.n.value.trim():f.c.value;
           const rec={name,total:f.t.value?Math.max(1,Math.min(300,+f.t.value)):null,start_no:Math.max(1,Math.min(300,+f.s.value||1)),from_date:f.d.value,updated_at:new Date().toISOString()};
@@ -3494,7 +3591,7 @@ if(typeof facultyMessage==='function'&&typeof STATE!=='undefined'){
       const center=bs[0].b?bs[0].b.center:(c.customCenter||'Other');
       if(center!==last){out+=`\n*${center} Center*\n`;last=center}
       if(c.isDoubt){out+=`\n*Doubt Session*\nTime: ${fmt12(c.start)} - ${fmt12(c.end)}\n`;return}
-      n++;out+=`\n*Class ${n}*\nBatch: ${[...new Set(bs.map(x=>x.label))].join(', ')}\nTime: ${fmt12(c.start)} - ${fmt12(c.end)}\n`;
+      n++;out+=`\n*Class ${n}*\nBatch: ${grp.every(x=>x.allLabel)&&grp.length>1?grp[0].allLabel:[...new Set(bs.map(x=>x.label))].join(', ')}\nTime: ${fmt12(c.start)} - ${fmt12(c.end)}\n`;
       if(c.isTest){out+=`Test: ${topics(c)||c.subject||'—'}\n`;return}
       if(c.isPractice){out+=`Practice: ${c.subject||'Practice session'}\n`;return}
       const L=bs.map(x=>{const i=PCH.info(x.c,STATE.classes,codeOf,x.id);return i&&!i.none?`${i.name} (Lecture ${i.no}${i.total?' out of '+i.total:''})`:'—'});
@@ -4523,6 +4620,9 @@ PM.goUpload=(b,t)=>{window.__pmUp={b:b||'',t:t||''};document.querySelectorAll('.
 let upRun=0;const upQ=[];
 addEventListener('beforeunload',e=>{if(upRun||upQ.length){e.preventDefault();e.returnValue=''}});
 PM.upload=async function(el,ctx){
+  /* bulk OMR card on top, the per-student upload below */
+  {const host=el;host.innerHTML='<div id="upOmrCard" style="margin-bottom:14px"></div><div id="upMain"></div>';el=host.querySelector('#upMain');
+   PM.omrBulkCard(host.querySelector('#upOmrCard'),ctx).catch(e=>{host.querySelector('#upOmrCard').innerHTML=''})}
   const pre=window.__pmUp||{};window.__pmUp=null;
   el.innerHTML='<p class="muted">Loading…</p>';
   const [t,dir,acc]=await Promise.all([paceCloud.from('pace_tests').select('*').order('created_at',{ascending:false}),
@@ -4926,10 +5026,251 @@ PM.omrCamera=function(C){
   start();
 };
 
+
+/* ===== 19b. OMR sheets in bulk: upload every student's sheet at once (photos or a scanned PDF), read roll no. + name, check, save ===== */
+const omrNorm=s=>String(s||'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+/* best roster match for a name read from the sheet (first name, full name, initials, small spelling slips) */
+function omrMatchName(name,R){
+  const n=omrNorm(name);if(!n)return null;const nt=n.split(' ');
+  const lev=(a,b)=>{const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;
+    for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]};
+  const tokOk=(x,y)=>x===y||(x.length===1&&y.startsWith(x))||(y.length===1&&x.startsWith(y))||(x.length>3&&y.length>3&&lev(x,y)<=1);
+  let best=null,bs=0,second=0;
+  for(const d of R){const dt=omrNorm(d.name).split(' ').filter(Boolean);if(!dt.length)continue;
+    const hit=nt.filter(x=>dt.some(y=>tokOk(x,y))).length,s=hit/Math.max(nt.length,1)+(tokOk(nt[0],dt[0])?0.5:0)+(n===omrNorm(d.name)?1:0);
+    if(s>bs){second=bs;bs=s;best=d}else if(s>second)second=s}
+  return best&&bs>=1&&bs-second>=0.3?best:null}
+
+/* a card on "Upload answer sheets": pick the OMR test, then upload all sheets */
+PM.omrBulkCard=async function(el,ctx){
+  if(!el)return;
+  const t=await paceCloud.from('pace_tests').select('id,title,batch_id,max_marks,omr,created_at,answer_mode').eq('answer_mode','omr').order('created_at',{ascending:false});
+  const TS=(t&&t.data)||[],BB=ctx.batches||[],bn=id=>{const b=BB.find(x=>String(x.id)===String(id));return b?paceBN(b):'Batch'};
+  const G=(()=>{const m=new Map();TS.forEach(x=>{const k=String(x.title||'').trim().toLowerCase()+'|'+JSON.stringify(x.omr||{});if(!m.has(k))m.set(k,[]);m.get(k).push(x)});return[...m.values()]})();
+  el.innerHTML=`<div class="card"><h2 style="margin:0 0 4px">🧾 OMR sheets: upload all at once</h2>
+    <p class="muted" style="margin:0 0 10px;font-size:13px">Scan or photograph every student's filled PACE OMR sheet, then upload them together: photos, or one PDF from the scanner with one sheet per page. The app reads the roll number and the student's name, checks every sheet against the answer key and saves the marks for the student, the parents and you. No AI is used for the answers.</p>
+    ${TS.length?`<label style="font-size:12.5px">OMR test<select id="obT" style="width:100%"><option value="">Choose the test…</option>${G.map((g,i)=>`<option value="${i}">${E(g[0].title)} · ${E(g.map(x=>bn(x.batch_id)).join(', '))}</option>`).join('')}</select></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn primary" id="obPick" disabled>📤 Choose OMR sheets</button><input type="file" id="obF" accept="image/*,application/pdf" multiple hidden><button class="btn ghost" id="obPrint" disabled>🖨️ Print blank sheet</button></div>`
+    :'<p class="muted" style="margin:0">No OMR tests yet. Create one in <b>Tests (AI check)</b> and choose <b>🧾 OMR sheet</b> as the way students answer.</p>'}</div>`;
+  if(!TS.length)return;
+  const sel=el.querySelector('#obT'),pick=el.querySelector('#obPick'),pr=el.querySelector('#obPrint');
+  sel.onchange=()=>{const on=sel.value!=='';pick.disabled=!on;pr.disabled=!on};pick.onclick=()=>el.querySelector('#obF').click();
+  pr.onclick=()=>{const g=G[+sel.value];if(g)PM.omrSheet(g[0],g.map(x=>bn(x.batch_id)).join(', '))};
+  el.querySelector('#obF').onchange=e=>{const F=[...e.target.files];e.target.value='';const g=G[+sel.value];if(g&&F.length)PM.omrBulk(g,F,g.map(x=>bn(x.batch_id)).join(', '))};
+};
+
+PM.omrBulk=async function(tests,files,bname,onDone){
+  if(!Array.isArray(tests))tests=[tests];const test=tests[0],ids=tests.map(t=>t.id),bids=tests.map(t=>String(t.batch_id));
+  const testFor=d=>tests.find(t=>String(t.batch_id)===String(d.batch_id))||test;
+  const p=OMRP(test),L=OMR.layout(p);
+  const ov=document.createElement('div');ov.className='pm-ov';
+  ov.innerHTML=`<div class="pm-box" style="max-width:900px"><div class="pm-h"><b>🧾 ${E(test.title)} · ${E(bname||'')}</b><button class="btn ghost" data-x>✕</button></div><div class="pm-body"><p class="muted">Getting ready…</p></div></div>`;
+  document.body.appendChild(ov);const body=ov.querySelector('.pm-body');let busy=true,closed=false;
+  ov.querySelector('[data-x]').onclick=()=>{if(busy&&!confirm('Stop and close? Sheets already saved stay saved.'))return;closed=true;ov.remove();if(onDone)onDone()};
+  const say=h=>{body.innerHTML=h};
+  /* students, earlier scans and the answer key */
+  const [dir,acc,sub,k]=await Promise.all([paceCloud.from('pace_member_directory').select('*').in('batch_id',bids),paceCloud.from('pace_member_accounts').select('user_id,directory_id'),
+    paceCloud.from('pace_test_submissions').select('id,test_id,user_id,directory_id,score,max_marks,status').in('test_id',ids),fn({view_key:test.id})]);
+  const R=((dir&&dir.data)||[]).filter(d=>(d.role||'student')==='student').sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+  const uidByDir={};((acc&&acc.data)||[]).forEach(a=>{if(a.directory_id)uidByDir[a.directory_id]=a.user_id});
+  const S=(sub&&sub.data)||[],subOf=d=>S.find(u=>String(u.test_id)===String(testFor(d).id)&&((u.directory_id&&String(u.directory_id)===String(d.id))||(uidByDir[d.id]&&u.user_id===uidByDir[d.id])));
+  const KEY=!k.error&&k.data&&k.data.items?k.data.items:[];
+  if(!KEY.length){busy=false;return say('<p style="color:var(--coral)">🔑 This test has no answer key yet. Open <b>Tests (AI check)</b> → 🔑 Answer key → Prepare the answer key, then upload the sheets again.</p>')}
+  if(!R.length){busy=false;return say('<p class="muted">This batch has no students in Students &amp; Parents Access.</p>')}
+
+  /* 1) every page of every file → a canvas */
+  const pages=[];
+  const toCanvas=(src,w,h)=>{const s=Math.min(1,1700/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d',{willReadFrequently:true}).drawImage(src,0,0,c.width,c.height);return c};
+  let pdfjs=null;
+  for(let fi=0;fi<files.length&&!closed;fi++){const f=files[fi];
+    say(`<p>📄 Opening file ${fi+1} of ${files.length}: ${E(f.name)}…</p>`);
+    try{
+      if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)){
+        if(!pdfjs){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjs=window.pdfjsLib;pdfjs.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
+        const doc=await pdfjs.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;
+        for(let i=1;i<=doc.numPages&&!closed;i++){say(`<p>📄 ${E(f.name)}: page ${i} of ${doc.numPages}…</p>`);const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:1700/Math.max(v0.width,v0.height)});
+          const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+          await pg.render({canvasContext:x,viewport:v}).promise;pages.push({c,from:f.name+' · page '+i})}
+      }else{const u=URL.createObjectURL(f),im=new Image();im.src=u;await im.decode();pages.push({c:toCanvas(im,im.naturalWidth,im.naturalHeight),from:f.name});URL.revokeObjectURL(u)}
+    }catch(e){pages.push({c:null,from:f.name,err:'Could not open this file ('+(e.message||e)+')'})}}
+  if(closed)return;
+
+  /* 2) read every sheet (roll no. + answers) in the browser */
+  const items=[];
+  for(let i=0;i<pages.length&&!closed;i++){const P=pages[i];say(`<p>🔎 Reading sheet ${i+1} of ${pages.length}…</p>`);await new Promise(r=>setTimeout(r,0));
+    if(!P.c){items.push({i,from:P.from,err:P.err});continue}
+    const x=P.c.getContext('2d',{willReadFrequently:true}),Rr=OMR.scanImage(x.getImageData(0,0,P.c.width,P.c.height),p);
+    if(!Rr.ok){items.push({i,from:P.from,err:Rr.error,c:P.c});continue}
+    /* the "Name:" line, straightened, for reading the name */
+    const nc=document.createElement('canvas');nc.width=760;nc.height=96;const nx=nc.getContext('2d'),src=x.getImageData(0,0,P.c.width,P.c.height),out=nx.createImageData(nc.width,nc.height);
+    for(let yy=0;yy<nc.height;yy++)for(let xx=0;xx<nc.width;xx++){const [u,v]=Rr.map(20+xx/nc.width*95,32+yy/nc.height*12),ui=u|0,vi=v|0,o=(yy*nc.width+xx)*4;
+      if(ui>=0&&vi>=0&&ui<src.width&&vi<src.height){const s2=(vi*src.width+ui)*4;out.data[o]=src.data[s2];out.data[o+1]=src.data[s2+1];out.data[o+2]=src.data[s2+2]}else{out.data[o]=out.data[o+1]=out.data[o+2]=255}out.data[o+3]=255}
+    nx.putImageData(out,0,0);
+    /* roll numbers are unique inside a batch: with several batches the name decides between equal roll numbers */
+    const rc=Rr.rollOk?R.filter(d=>String(d.roll_no||'')===Rr.roll):[],byRoll=rc.length===1?rc[0]:null;
+    items.push({i,from:P.from,c:P.c,R:Rr,name:nc,who:byRoll?String(byRoll.id):'',how:byRoll?'roll':'',read:'',rc})}
+  if(closed)return;
+
+  /* 3) names: read by AI for every sheet (small images, one request per 20 sheets); used when the roll number does not match */
+  const ok=items.filter(x=>x.R);let aiNote='';
+  if(ok.length){say(`<p>✍️ Reading the names on ${ok.length} sheet${ok.length>1?'s':''}…</p>`);
+    for(let a=0;a<ok.length&&!closed;a+=20){const part=ok.slice(a,a+20);
+      try{const r=await fn({omr_names:{images:part.map(x=>x.name.toDataURL('image/jpeg',0.8).split(',')[1]),roster:R.map(d=>d.name||'')}});
+        if(r.error)throw new Error(await em(r.error));(r.data.names||[]).forEach((nm,j)=>{const x=part[j];if(!x)return;x.read=nm;
+          if(!x.who){const two=x.rc&&x.rc.length>1,m=omrMatchName(nm,two?x.rc:R);if(m){x.who=String(m.id);x.how=two?'roll':'name'}}else{const m=omrMatchName(nm,R);if(m&&String(m.id)!==x.who)x.clash=m.name}})}
+      catch(e){aiNote=`Names could not be read by AI (${E(e.message||e)}). Sheets with a matching roll number are ready; choose the student by hand for the others.`;break}}}
+  if(closed)return;busy=false;
+
+  /* 4) marks preview with the same rules as the server */
+  const by={};KEY.forEach(k=>{const n=String(k.q).toUpperCase().replace(/^(\s*(QUESTION|QUES|QUE|Q)\s*[.:#-]?\s*)+/,'').replace(/[^0-9A-Z]/g,'');if(/^\d+$/.test(n)&&!by[+n])by[+n]=k});
+  const useOrder=KEY.length===L.qs.length&&L.qs.filter(q=>by[q.q]).length<L.qs.length*0.9;
+  const score=Rr=>{let s=0;L.qs.forEach((q,i)=>{const k=useOrder?KEY[i]:by[q.q],a=Rr.answers[q.q];if(!k||!a||a==='*')return;const want=String(k.answer||'').trim();if(!want)return;
+    const num=q.type==='num',good=num?Math.abs(+a-parseFloat(want))<0.011:a===want.toUpperCase().replace(/[^A-D]/g,'').slice(0,1);s+=good?(num?+p.num_pos:+p.pos):-(num?+p.num_neg:+p.neg)});return s};
+  ok.forEach(x=>x.pv=score(x.R));
+
+  const thumb=x=>{const c=document.createElement('canvas'),s=Math.min(1,1200/Math.max(x.c.width,x.c.height));c.width=Math.round(x.c.width*s);c.height=Math.round(x.c.height*s);const g=c.getContext('2d');g.drawImage(x.c,0,0,c.width,c.height);
+    if(x.R){g.lineWidth=3;x.R.marks.forEach(m=>{g.strokeStyle=m.s==='ok'?'#16A34A':m.s==='multi'?'#E11D48':'#F59E0B';g.beginPath();g.arc(m.b.px*s,m.b.py*s,Math.max(4,m.b.rp*1.3*s),0,7);g.stroke()})}return c};
+  const how={roll:'by roll no.',name:'by name',hand:'chosen by you'};
+  const bnOf=d=>{const b=(typeof STATE!=='undefined'&&STATE.batches||[]).find(z=>String(z.id)===String(d.batch_id));return b?paceBN(b):''};
+  const draw=()=>{
+    const cnt={};ok.forEach(x=>{if(x.who)cnt[x.who]=(cnt[x.who]||0)+1});
+    const ready=ok.filter(x=>x.who&&cnt[x.who]===1&&!x.saved),bad=items.filter(x=>!x.R),dup=ok.filter(x=>x.who&&cnt[x.who]>1),none=ok.filter(x=>!x.who);
+    const missing=R.filter(d=>!ok.some(x=>x.who===String(d.id)));
+    say(`<div class="pm-stats"><div class="pm-st"><b>${items.length}</b><small>sheets</small></div><div class="pm-st"><b>${ok.filter(x=>x.who&&cnt[x.who]===1).length}</b><small>matched</small></div><div class="pm-st"><b style="color:${none.length+dup.length?'#E11D48':'inherit'}">${none.length+dup.length}</b><small>need you</small></div><div class="pm-st"><b>${ok.filter(x=>x.saved).length}</b><small>saved</small></div></div>
+      ${aiNote?`<p style="font-size:12.5px;color:#B45309">${aiNote}</p>`:''}
+      ${dup.length?`<p style="font-size:13px;color:#E11D48">⚠ The same student is chosen for two sheets. Fix the ones marked in red.</p>`:''}
+      <div class="pm-sec">Sheets</div>
+      ${items.map(x=>{if(!x.R)return`<div class="pm-row" style="flex-wrap:wrap"><span style="flex:1"><b>Sheet ${x.i+1}</b> <small class="muted">${E(x.from)}</small><br><small style="color:#E11D48">⚠ ${E(x.err)}</small></span></div>`;
+        const d=R.find(z=>String(z.id)===x.who),old=d&&subOf(d),isDup=x.who&&cnt[x.who]>1,fl=Object.keys(x.R.flags).length,att=L.qs.filter(q=>x.R.answers[q.q]&&x.R.answers[q.q]!=='*').length;
+        return`<div class="pm-card" data-i="${x.i}" style="${isDup||!x.who?'border-color:#E11D48':''}">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Sheet ${x.i+1}</b><small class="muted" style="flex:1">${E(x.from)}</small>${x.saved?'<b style="color:#16A34A">✅ Saved '+E(x.saved)+'</b>':x.err2?`<small style="color:#E11D48">⚠ ${E(x.err2)}</small>`:''}</div>
+          <img src="${x.name.toDataURL('image/jpeg',0.7)}" alt="Name on the sheet" style="width:100%;max-width:520px;border:1px solid var(--line);border-radius:8px;margin-top:6px;background:#fff">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:13px">
+            <span>Roll <b style="letter-spacing:1.5px">${E(x.R.roll)}</b></span>${x.read?`<span class="muted">· name read: <b>${E(x.read)}</b></span>`:''}
+            <select data-who="${x.i}" style="flex:1;min-width:190px" ${x.saved?'disabled':''}><option value="">⚠ Choose the student…</option>${R.map(z=>`<option value="${E(z.id)}"${String(z.id)===x.who?' selected':''}>${E(z.name||'Student')}${z.roll_no?' · '+E(z.roll_no):''}${tests.length>1&&bnOf(z)?' · '+E(bnOf(z)):''}</option>`).join('')}</select></div>
+          <div style="font-size:12.5px;margin-top:6px">${x.who?`<span style="color:#16A34A">✓ ${E(how[x.how]||'')}</span>`:''}${x.clash?` <span style="color:#B45309">· name looks like ${E(x.clash)}, check</span>`:''}${isDup?' <b style="color:#E11D48">· chosen twice</b>':''}${old&&old.status==='done'&&!x.saved?` <span style="color:#B45309">· already has ${E(old.score)}/${E(old.max_marks)}, will be replaced</span>`:''}
+            · ${att} of ${L.qs.length} answered · <b>${x.pv} / ${E(test.max_marks)}</b>${fl?` · <span style="color:#B45309">${fl} bubble${fl>1?'s':''} to check</span>`:''} · <a href="#" data-view="${x.i}">View sheet</a></div>
+          <div data-big="${x.i}"></div></div>`}).join('')}
+      ${missing.length?`<p class="muted" style="font-size:12.5px;margin-top:10px">No sheet yet for: ${missing.map(d=>E(d.name||'Student')).join(', ')}</p>`:''}
+      <div style="position:sticky;bottom:0;background:var(--card);padding:10px 0 0;margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="btn primary" data-saveall ${ready.length?'':'disabled'} style="min-height:44px">✓ Save ${ready.length} sheet${ready.length===1?'':'s'}</button>
+        <span class="muted" style="font-size:12.5px">${none.length+dup.length?`${none.length+dup.length} sheet${none.length+dup.length>1?'s':''} still need a student and will not be saved.`:'All sheets are matched.'}</span><span data-prog style="font-size:12.5px"></span></div>`)};
+  body.onchange=e=>{const s=e.target.closest('[data-who]');if(!s)return;const x=items[+s.dataset.who];x.who=s.value;x.how=s.value?'hand':'';x.clash='';draw()};
+  body.onclick=async e=>{
+    const v=e.target.closest('[data-view]');if(v){e.preventDefault();const x=items[+v.dataset.view],h=body.querySelector(`[data-big="${x.i}"]`);if(h.firstChild){h.innerHTML='';return}const c=thumb(x);c.style.cssText='width:100%;border-radius:8px;margin-top:8px';h.appendChild(c);return}
+    if(!e.target.closest('[data-saveall]'))return;
+    const cnt={};ok.forEach(x=>{if(x.who)cnt[x.who]=(cnt[x.who]||0)+1});
+    const go=ok.filter(x=>x.who&&cnt[x.who]===1&&!x.saved);if(!go.length)return;
+    busy=true;e.target.disabled=true;let n=0,bad=0;const prog=body.querySelector('[data-prog]');
+    for(const x of go){if(closed)return;prog.textContent=`Saving ${++n} of ${go.length}…`;
+      const c=thumb(x);
+      const dd=R.find(z=>String(z.id)===x.who);
+      try{const r=await fn({omr_submit:{test_id:testFor(dd||{}).id,directory_id:x.who,roll:x.R.roll,answers:x.R.answers,flags:x.R.flags,questions:L.qs.map(q=>({q:q.q,type:q.type})),image:c.toDataURL('image/jpeg',0.72).split(',')[1]}});
+        if(r.error)throw new Error(await em(r.error));x.saved=`${r.data.score}/${r.data.max}`;x.err2=''}
+      catch(err){x.err2=String(err.message||err);bad++}}
+    busy=false;draw();toast(bad?`Saved ${go.length-bad}, ${bad} could not be saved`:`Saved ✓ ${go.length} sheets. Marks are now in the students', parents' and admin results.`,bad?1:0)};
+  draw();
+};
+
+/* ===== 19c. OMR made simple: one screen to create the test for many batches with the answer key, print, and check all sheets ===== */
+const OMR_PAT={jee:{type:'jee',n:75,pos:4,neg:1,num_pos:4,num_neg:0,label:'JEE Main',sub:'75 Qs · 60 MCQ + 15 numerical'},
+  neet:{type:'mcq',n:180,pos:4,neg:1,num_pos:4,num_neg:0,label:'NEET',sub:'180 MCQ'},
+  mcq:{type:'mcq',n:50,pos:4,neg:1,num_pos:4,num_neg:0,label:'Custom',sub:'MCQ only, any number'}};
+/* answer key typed in any common way: "ABCDA…", "1A 2C 3B", "1-a, 2-c", "21=5, 22=-3.5" (numericals) */
+function omrParseKey(text,qs){
+  const out={},T=String(text||'').toUpperCase().replace(/[‐–—]/g,'-');
+  const pairs=[...T.matchAll(/(?:^|[^0-9.])(\d{1,3})\s*[).:=\-]?\s*(\(?[A-D]\)?|-?\d+(?:\.\d+)?)(?![0-9A-Z])/g)];
+  const valid=pairs.filter(m=>qs.some(q=>q.q===String(+m[1])));
+  if(valid.length>=Math.min(3,qs.length)){valid.forEach(m=>{const q=qs.find(x=>x.q===String(+m[1]));const v=m[2].replace(/[()]/g,'');
+      if(q.type==='num'?/^-?\d/.test(v):/^[A-D]$/.test(v))out[q.q]=v})}
+  else{/* just the answers in order: letters for MCQ, then numbers for numericals */
+    const L=(T.match(/[A-D]/g)||[]),N=(T.replace(/[A-D]/g,' ').match(/-?\d+(?:\.\d+)?/g)||[]);let li=0,ni=0;
+    qs.forEach(q=>{if(q.type==='num'){if(ni<N.length)out[q.q]=N[ni++]}else if(li<L.length)out[q.q]=L[li++]})}
+  return out}
+const omrKeyText=(ans,qs)=>qs.filter(q=>ans[q.q]).map(q=>q.q+(q.type==='num'?'=':'')+ans[q.q]).join(' ');
+
+PM.omrClassic=PM.omr;
+PM.omr=async function(el,ctx){
+  if(window.__pmOmr&&window.__pmOmr.t)return PM.omrClassic(el,ctx);       // "scan with camera" from a test
+  el.innerHTML='<p class="muted">Loading…</p>';
+  const BB=ctx.batches||[],bn=id=>{const b=BB.find(x=>String(x.id)===String(id));return b?paceBN(b):'Batch'};
+  let TS=[],SUBS=[],KEYS={};
+  const load=async()=>{const [t,s,k]=await Promise.all([paceCloud.from('pace_tests').select('*').eq('answer_mode','omr').order('created_at',{ascending:false}),
+      paceCloud.from('pace_test_submissions').select('test_id,status').eq('status','done'),paceCloud.from('pace_test_keys').select('test_id,key_json,scheme_text,scheme_file')]);
+    TS=(t&&t.data)||[];SUBS=(s&&s.data)||[];KEYS={};((k&&k.data)||[]).forEach(x=>KEYS[x.test_id]=x)};
+  /* the same paper for several batches = one group */
+  const groups=()=>{const m=new Map();TS.forEach(x=>{const g=String(x.title||'').trim().toLowerCase()+'|'+JSON.stringify(x.omr||{});if(!m.has(g))m.set(g,[]);m.get(g).push(x)});return[...m.values()]};
+  let mode='list',F={title:'',batches:new Set(),pat:'jee',n:50,key:'',how:'type',msg:''};
+  const pat=()=>Object.assign({},OMR_PAT[F.pat],F.pat==='mcq'?{n:Math.max(1,Math.min(200,+F.n||50))}:{});
+  const draw=()=>{
+    if(mode==='new'){const P=pat(),L=OMR.layout(P),ans=omrParseKey(F.key,L.qs),got=Object.keys(ans).length,miss=L.qs.filter(q=>!ans[q.q]).map(q=>q.q);
+      el.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">🧾 New OMR test</h2><button class="btn ghost" data-back>✕ Cancel</button></div>
+        <div class="field" style="margin-top:12px"><label>1 · Test name</label><input id="oeT" value="${E(F.title)}" placeholder="e.g. Physics Weekly Test 5"></div>
+        <div class="field"><label>2 · Batches <span class="muted" style="font-weight:400">(tap all that write this test)</span></label><div class="tb-pick">${BB.map(b=>`<label class="tb-c${F.batches.has(String(b.id))?' on':''}"><input type="checkbox" data-b="${E(b.id)}"${F.batches.has(String(b.id))?' checked':''}><span>${E(paceBN(b))}${b.short?' '+E(b.short):''}</span></label>`).join('')}</div></div>
+        <div class="field"><label>3 · Pattern</label><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${Object.entries(OMR_PAT).map(([k,v])=>`<button type="button" class="btn ${F.pat===k?'primary':'ghost'}" data-pat="${k}" style="flex-direction:column;min-height:58px;line-height:1.25"><b>${v.label}</b><small style="font-weight:500;opacity:.85">${v.sub}</small></button>`).join('')}</div>
+          ${F.pat==='mcq'?`<div style="margin-top:8px;font-size:13px">Number of questions <input id="oeN" type="number" min="1" max="200" value="${E(F.n)}" style="width:90px"></div>`:''}
+          <small class="muted">Marking: +${P.pos} right, −${P.neg} wrong${P.type==='jee'?`, numericals +${P.num_pos} / −${P.num_neg}`:''} · out of ${OMR.maxMarks(P)}</small></div>
+        <div class="field"><label>4 · Answer key</label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="pe-chip${F.how==='type'?' act':''}" data-how="type">⌨️ Type it</button><button type="button" class="pe-chip${F.how==='scan'?' act':''}" data-how="scan">🧾 Fill one OMR sheet as the key</button></div>
+          ${F.how==='scan'?`<p class="muted" style="font-size:12.5px;margin:0 0 6px">Print one sheet, fill the correct answers on it, then upload its photo. The answers appear below for checking.</p><button type="button" class="btn ghost" data-kspick style="margin:0 0 8px">📷 Upload the key sheet</button><input type="file" accept="image/*,application/pdf" id="oeKS" hidden>`
+            :`<p class="muted" style="font-size:12.5px;margin:0 0 6px">Type the answers in order, e.g. <b>ABCDBCAD…</b>, or with numbers, e.g. <b>1A 2C 3B</b>.${P.type==='jee'?' Numericals: <b>21=5 22=-3.5</b>.':''} Spaces and commas are fine.</p>`}
+          <textarea id="oeK" rows="4" style="font:15px/1.5 ui-monospace,monospace;letter-spacing:1px" placeholder="${P.type==='jee'?'1A 2C 3B … 21=5 22=12 …':'ABCDBCADAB…'}">${E(F.key)}</textarea>
+          <div style="font-size:13px;margin-top:6px">${got===L.qs.length?`<b style="color:#16A34A">✓ All ${got} answers filled</b>`:`<b style="color:${got?'#B45309':'var(--text-muted)'}">${got} of ${L.qs.length} filled</b>${got?` · missing Q${miss.slice(0,12).join(', Q')}${miss.length>12?'…':''}`:''}`}</div>
+          ${got?`<details style="margin-top:6px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Check the key</summary><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px;margin-top:6px;font:13px ui-monospace,monospace">${L.qs.map(q=>`<span style="padding:3px 6px;border-radius:6px;background:${ans[q.q]?'color-mix(in srgb,#16A34A 12%,var(--card))':'color-mix(in srgb,#E11D48 12%,var(--card))'}">${q.q}: <b>${E(ans[q.q]||'–')}</b></span>`).join('')}</div></details>`:''}</div>
+        <button class="btn primary" data-create style="min-height:48px;width:100%;box-sizing:border-box;justify-content:center">✓ Create for ${F.batches.size||'the chosen'} batch${F.batches.size===1?'':'es'}</button><p class="muted" data-msg style="font-size:13px;margin:8px 0 0">${E(F.msg)}</p></div>`;
+      return}
+    const G=groups();
+    el.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><h2 style="margin:0">🧾 OMR tests</h2><p class="muted" style="margin:2px 0 0;font-size:13px">Create → print → upload the filled sheets. Marks go to students, parents and Results.</p></div><button class="btn primary" data-new style="min-height:44px">➕ New OMR test</button></div></div>
+      ${G.length?G.map((g,i)=>{const x=g[0],P=OMRP(x),done=SUBS.filter(s=>g.some(t=>t.id===s.test_id)).length,keyOk=g.every(t=>(KEYS[t.id]&&((KEYS[t.id].key_json||{}).items||[]).length)||(KEYS[t.id]&&(KEYS[t.id].scheme_text||KEYS[t.id].scheme_file)));
+        return`<div class="card" style="margin-top:12px"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b style="font-size:15.5px;flex:1">${E(x.title)}</b><small class="muted">${E(new Date(x.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))}</small></div>
+          <div class="muted" style="font-size:13px;margin-top:2px">${g.map(t=>E(bn(t.batch_id))).join(', ')} · ${P.type==='jee'?'JEE Main':P.n===180?'NEET':P.n+' MCQ'} · out of ${E(x.max_marks)}</div>
+          <div style="font-size:13px;margin-top:6px">${keyOk?'🔑 Key ready':'<span style="color:var(--coral)">🔑 No answer key</span>'} · ✅ ${done} sheet${done===1?'':'s'} checked</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-upb="${i}">📤 Upload filled sheets</button><input type="file" accept="image/*,application/pdf" multiple data-up="${i}" hidden>
+            <button class="btn ghost" data-print="${i}">🖨️ Print sheet</button><button class="btn ghost" data-cam="${i}">📷 Camera / roll numbers</button></div></div>`}).join('')
+        :'<div class="card" style="margin-top:12px"><p class="muted" style="margin:0">No OMR tests yet. Tap <b>➕ New OMR test</b>.</p></div>'}`};
+  await load();draw();
+  el.oninput=e=>{const t=e.target;if(t.id==='oeT')F.title=t.value;else if(t.id==='oeN'){F.n=t.value;draw();el.querySelector('#oeN').focus()}else if(t.id==='oeK'){F.key=t.value;const p0=t.selectionStart;draw();const k=el.querySelector('#oeK');k.focus();try{k.setSelectionRange(p0,p0)}catch(_){}}};
+  el.onchange=async e=>{const t=e.target;
+    if(t.dataset.b!=null){t.checked?F.batches.add(t.dataset.b):F.batches.delete(t.dataset.b);return draw()}
+    if(t.id==='oeKS'){const f=t.files[0];t.value='';if(!f)return;F.msg='Reading the key sheet…';draw();
+      try{let c;if(/pdf/i.test(f.type)){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          const d=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise,pg=await d.getPage(1),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:1700/Math.max(v0.width,v0.height)});
+          c=document.createElement('canvas');c.width=v.width;c.height=v.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:v}).promise}
+        else{const u=URL.createObjectURL(f),im=new Image();im.src=u;await im.decode();const s=Math.min(1,1700/Math.max(im.naturalWidth,im.naturalHeight));c=document.createElement('canvas');c.width=im.naturalWidth*s;c.height=im.naturalHeight*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u)}
+        const P=pat(),R=OMR.scanImage(c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height),P);
+        if(!R.ok)throw new Error(R.error);const L=OMR.layout(P),A={};L.qs.forEach(q=>{const v=R.answers[q.q];if(v&&v!=='*')A[q.q]=v});
+        F.key=omrKeyText(A,L.qs);F.msg=`Key read from the sheet ✓ ${Object.keys(A).length} answers. Check them below.`}
+      catch(err){F.msg='Could not read the key sheet: '+(err.message||err)}draw();return}
+    if(t.dataset.up!=null){const g=groups()[+t.dataset.up],files=[...t.files];t.value='';if(g&&files.length)PM.omrBulk(g,files,g.map(x=>bn(x.batch_id)).join(', '),async()=>{await load();draw()})}};
+  el.onclick=async e=>{const b=e.target.closest('button,[data-how]');if(!b)return;
+    if(b.dataset.new!=null){mode='new';F={title:'',batches:new Set(),pat:'jee',n:50,key:'',how:'type',msg:''};return draw()}
+    if(b.dataset.back!=null){mode='list';return draw()}
+    if(b.dataset.pat){F.pat=b.dataset.pat;return draw()}
+    if(b.dataset.how){F.how=b.dataset.how;return draw()}
+    if(b.dataset.kspick!=null)return el.querySelector('#oeKS').click();
+    if(b.dataset.upb!=null){const f=el.querySelector(`[data-up="${b.dataset.upb}"]`);if(f)f.click();return}
+    if(b.dataset.print!=null){const g=groups()[+b.dataset.print];return PM.omrSheet(g[0],g.map(x=>bn(x.batch_id)).join(', '))}
+    if(b.dataset.cam!=null){const g=groups()[+b.dataset.cam];let x=g[0];
+      if(g.length>1){const pick=prompt('Which batch?\n'+g.map((t,i)=>`${i+1}. ${bn(t.batch_id)}`).join('\n'),'1');x=g[(+pick||1)-1]||g[0]}
+      window.__pmOmr={b:String(x.batch_id),t:x.id};return PM.omrClassic(el,ctx)}
+    if(b.dataset.create!=null){const P=pat(),L=OMR.layout(P),ans=omrParseKey(F.key,L.qs),m=el.querySelector('[data-msg]');
+      const title=String(F.title||'').trim();if(!title)return m.textContent='Write the test name.';if(!F.batches.size)return m.textContent='Choose at least one batch.';
+      const miss=L.qs.filter(q=>!ans[q.q]);if(miss.length&&!confirm(`${miss.length} answer${miss.length>1?'s are':' is'} missing in the key (Q${miss.slice(0,10).map(q=>q.q).join(', Q')}). Those questions will not be marked. Create anyway?`))return;
+      b.disabled=true;
+      const omr={type:P.type,n:P.n,pos:P.pos,neg:P.neg,num_pos:P.num_pos,num_neg:P.num_neg},max=OMR.maxMarks(omr);
+      const items=L.qs.map(q=>({q:q.q,type:q.type==='num'?'numeric':'mcq',answer:ans[q.q]||'',max:q.type==='num'?P.num_pos:P.pos}));
+      let n=0;for(const bid of F.batches){b.textContent=`Creating ${++n} of ${F.batches.size}…`;
+        const a=await paceCloud.from('pace_tests').insert({batch_id:bid,title,subject:'',max_marks:max,question_text:'',reveal_key:true,answer_mode:'omr',omr}).select('id').single();
+        if(a.error){b.disabled=false;b.textContent='✓ Create';return m.textContent='Could not create for '+bn(bid)+': '+a.error.message}
+        const k=await paceCloud.from('pace_test_keys').upsert({test_id:a.data.id,scheme_text:omrKeyText(ans,L.qs),key_json:{src:'typed',ai:false,items,made_at:new Date().toISOString()}},{onConflict:'test_id'});
+        if(k.error){b.disabled=false;b.textContent='✓ Create';return m.textContent='Test made, but the key could not be saved: '+k.error.message}}
+      toast(`OMR test ready ✓ for ${F.batches.size} batch${F.batches.size>1?'es':''}. Print the sheet and upload the filled ones here.`);mode='list';await load();draw()}};
+};
+
 /* ===== admin menu pages ===== */
 if(typeof NAV_ITEMS!=='undefined'&&typeof render==='function'&&!/[?&](teacher|student)=1/.test(location.search)){
   const add=(id,label,ic)=>{if(!NAV_ITEMS.some(x=>x.id===id))NAV_ITEMS.splice(Math.max(0,NAV_ITEMS.findIndex(x=>x.id==='leave')),0,{id,label,ic})};
-  add('results','Results','🏅');add('upload','Upload answer sheets','📤');add('announce','Announcements','📢');add('review','Review Queue','🧐');add('attend','Attendance','📷');add('tcal','Test Calendar','🗓️');add('doubts','Doubts','❓');add('omr','OMR scanner','🧾');add('aimeter','AI credit meter','💳');
+  add('results','Results','🏅');add('upload','Upload answer sheets','📤');add('announce','Announcements','📢');add('review','Review Queue','🧐');add('attend','Attendance','📷');add('tcal','Test Calendar','🗓️');add('doubts','Doubts','❓');add('omr','OMR tests','🧾');add('aimeter','AI credit meter','💳');
   const prevR=render;
   render=function(){prevR.apply(this,arguments);
     if(!window.__mtChk&&UI.accessRole==='admin'&&ok()){window.__mtChk=1;setTimeout(()=>PM.creditCheck(),2500)}
@@ -5490,8 +5831,8 @@ async function member(user,role){
   }
   function paint(){
     const chip=(k,t)=>`<button class="pe-chip${tab===k?' act':''}" data-tab="${k}">${t}</button>`,tt0=tab==='tt';
-    V.innerHTML=top+`<div class="pg-wrap">${tt0?hero():''}${tt0&&window.PM?'<div id="pgAN"></div>':''}${tt0&&window.PXN?'<div id="pgXN">'+PXN.html(user.id,FG)+'</div>':''}<div class="pe-filter pg-tabs">${chip('tt','📅 Timetable')}${chip('hw','📝 Homework'+(up.length?' <i class="pg-cnt">'+up.length+'</i>':''))}${chip('mat','📚 Materials')}${chip('tst','🧪 Tests')}${window.PM?chip('res','🏅 Results'):''}${isStu?chip('mist','🎯 Mistakes'):''}${isStu?chip('dbt','❓ Doubts'):''}${isStu?chip('fx','🧮 Formulas'):''}</div>${tt0?'<div id="pgNext">'+upNext()+'</div>'+installCard()+'<div id="pgNotif"></div>'+(isStu?'<div id="pgQB"></div><div id="pgDPP"></div><button class="btn ghost" id="pgScan" style="width:100%;margin:0 0 12px;min-height:44px;font-weight:800">📷 Scan attendance QR</button>':'<div id="pgWR"></div>'):''}<div id="pgDoubt">${doubtHTML()}</div>${tab==='hw'?homework():tab==='mat'?materials():tab==='tst'?'<div id="pgTests"></div>':tab==='mist'?'<div id="pgMist"></div>':tab==='dbt'?'<div id="pgDbt"></div>':tab==='res'?'<div id="pgRes"></div>':tab==='fx'?formulas():(isStu?fxTeaser():'')+timetable()}</div>`;
-    $('pgOut').onclick=signOut;if(tab==='mat'&&window.PLIB&&role==='student')PLIB.student($('pgLib'),user);if(tab==='tst'&&window.peTests)window.peTests($('pgTests'),user,role);if(tab==='mist'&&window.peMistakes)window.peMistakes($('pgMist'),user,role);if(tab==='res'&&window.PM)PM.myResults($('pgRes')).catch(e=>{$('pgRes').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='dbt'&&window.PM)PM.studentDoubts($('pgDbt'),user).catch(e=>{$('pgDbt').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='fx')typeset();window.__pgPop=t=>{tab=t;window.__pgTab=t;if(t==='fx'){fday=todayStr();fmode='day'}paint()};if(window.paceNav)paceNav.refresh();if(isStu&&window.peQuizBanner&&$('pgQB'))peQuizBanner($('pgQB'),user);if(window.PM){PM.annCard($('pgAN'));if(isStu){PM.dppCard($('pgDPP'),user);const sc=$('pgScan');if(sc)sc.onclick=()=>PM.scan()}else if($('pgWR'))PM.parentReport($('pgWR')).catch(()=>{})}if(window.PXN&&$('pgXN'))PXN.bind($('pgXN'),user.id);if(window.paceDiwali)setTimeout(()=>paceDiwali(String((P&&P.name)||'').trim().split(/\s+/)[0]),400);if(window.PNS&&$('pgNotif'))PNS.mount($('pgNotif'),{role,url:location.pathname});
+    V.innerHTML=top+`<div class="pg-wrap">${tt0?hero():''}${tt0&&window.PM?'<div id="pgAN"></div>':''}${tt0&&window.PXN?'<div id="pgXN">'+PXN.html(user.id,FG)+'</div>':''}<div class="pe-filter pg-tabs">${chip('tt','📅 Timetable')}${chip('hw','📝 Homework'+(up.length?' <i class="pg-cnt">'+up.length+'</i>':''))}${chip('mat','📚 Materials')}${chip('tst','🧪 Tests')}${window.PM?chip('res','🏅 Results'):''}${isStu?chip('mist','🎯 Mistakes'):''}${window.peDoctor&&(role==='student'||role==='parent')?chip('doc','🩺 Exam Doctor'):''}${isStu?chip('dbt','❓ Doubts'):''}${isStu?chip('fx','🧮 Formulas'):''}</div>${tt0?'<div id="pgNext">'+upNext()+'</div>'+installCard()+'<div id="pgNotif"></div>'+(isStu?'<div id="pgQB"></div><div id="pgDPP"></div><button class="btn ghost" id="pgScan" style="width:100%;margin:0 0 12px;min-height:44px;font-weight:800">📷 Scan attendance QR</button>':'<div id="pgWR"></div>'):''}<div id="pgDoubt">${doubtHTML()}</div>${tab==='hw'?homework():tab==='mat'?materials():tab==='tst'?'<div id="pgTests"></div>':tab==='mist'?'<div id="pgMist"></div>':tab==='doc'?'<div id="pgDoc"></div>':tab==='dbt'?'<div id="pgDbt"></div>':tab==='res'?'<div id="pgRes"></div>':tab==='fx'?formulas():(isStu?fxTeaser():'')+timetable()}</div>`;
+    $('pgOut').onclick=signOut;if(tab==='mat'&&window.PLIB&&role==='student')PLIB.student($('pgLib'),user);if(tab==='tst'&&window.peTests)window.peTests($('pgTests'),user,role);if(tab==='mist'&&window.peMistakes)window.peMistakes($('pgMist'),user,role);if(tab==='doc'&&window.peDoctor)window.peDoctor($('pgDoc'),user,role);if(tab==='res'&&window.PM)PM.myResults($('pgRes')).catch(e=>{$('pgRes').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='dbt'&&window.PM)PM.studentDoubts($('pgDbt'),user).catch(e=>{$('pgDbt').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='fx')typeset();window.__pgPop=t=>{tab=t;window.__pgTab=t;if(t==='fx'){fday=todayStr();fmode='day'}paint()};if(window.paceNav)paceNav.refresh();if(isStu&&window.peQuizBanner&&$('pgQB'))peQuizBanner($('pgQB'),user);if(window.PM){PM.annCard($('pgAN'));if(isStu){PM.dppCard($('pgDPP'),user);const sc=$('pgScan');if(sc)sc.onclick=()=>PM.scan()}else if($('pgWR'))PM.parentReport($('pgWR')).catch(()=>{})}if(window.PXN&&$('pgXN'))PXN.bind($('pgXN'),user.id);if(window.paceDiwali)setTimeout(()=>paceDiwali(String((P&&P.name)||'').trim().split(/\s+/)[0]),400);if(window.PNS&&$('pgNotif'))PNS.mount($('pgNotif'),{role,url:location.pathname});
   }
   V.onclick=e=>{
     const d=e.target.closest('[data-d]'),w=e.target.closest('[data-w]'),k=e.target.closest('[data-tab]'),s=e.target.closest('[data-sub]'),fx=e.target.closest('[data-fx]');
@@ -6530,7 +6871,214 @@ window.PLIB=(function(){
         no_key_pages:ov.querySelector('[data-knk]').checked,pos:+ov.querySelector('[data-kpo]').value||4,neg:ov.querySelector('[data-kne]').value,minutes:+ov.querySelector('[data-kmi]').value||null});
         ov.remove();(window.toast||alert)('Saved ✓ '+r2.n+' questions. The paper is ready for students.');done&&done()}catch(err){b.disabled=false;b.textContent='Save key';alert(err.message)}};
   }
-  return {student,admin,call};
+  /* for Exam Doctor: the paper list, and opening one paper */
+  async function list(user){const d=await call({list:true});if(!d.off){DATA=d;DATA.user=user}return d}
+  function open(p,onClose){if(!DATA)DATA={papers:[p]};attempt(p,onClose||(()=>{}))}
+  return {student,admin,call,list,open};
+})();
+</script>
+
+<!-- ===== PACE Exam Doctor: personal diagnosis after every test + 7-day fix plan (students), short summary (parents) ===== -->
+<style id="pace-doc-css">
+.dx-hero{border-radius:18px;padding:16px 18px;margin:0 0 12px;color:#fff;background:linear-gradient(135deg,#0F766E,#0EA5E9 55%,#6366F1);box-shadow:0 10px 24px color-mix(in srgb,#0EA5E9 30%,transparent)}
+.dx-hero h3{margin:0;font-size:19px}.dx-hero p{margin:4px 0 0;opacity:.93;font-size:13.5px}
+.dx-meter{display:flex;align-items:center;gap:14px;margin-top:12px}
+.dx-ring{--v:0;width:78px;height:78px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(#FDE68A calc(var(--v)*1%),rgba(255,255,255,.22) 0)}
+.dx-ring b{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:#0E7490;font:800 20px 'Space Grotesk',sans-serif}
+.dx-meter div{font-size:13.5px;line-height:1.45}
+.dx-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 12px}
+.dx-card h4{margin:0 0 8px;font-size:15.5px}
+.dx-say{font-size:14px;line-height:1.5;margin:6px 0;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,#0EA5E9 9%,var(--card))}
+.dx-say.bad{background:color-mix(in srgb,#E11D48 10%,var(--card))}.dx-say.good{background:color-mix(in srgb,#16A34A 11%,var(--card))}
+.dx-type{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:13.5px}.dx-type span:first-child{width:24px;text-align:center;font-size:17px}
+.dx-type .bar{flex:1;height:9px;border-radius:99px;background:color-mix(in srgb,var(--c) 15%,var(--card));overflow:hidden}.dx-type .bar i{display:block;height:100%;background:var(--c);border-radius:99px}
+.dx-type em{font-style:normal;color:var(--text-muted);min-width:64px;text-align:right}
+.dx-tip{font-size:13px;color:var(--text-muted);margin:2px 0 6px 34px}
+.dx-ch{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;margin-top:9px}.dx-ch b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dx-chbar{height:8px;border-radius:99px;margin-top:4px;overflow:hidden;background:color-mix(in srgb,var(--c) 15%,var(--card))}.dx-chbar i{display:block;height:100%;background:var(--c);border-radius:99px}
+.dx-day{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.dx-day:last-child{border-bottom:0}
+.dx-day input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:#0EA5E9}
+.dx-day b{display:block;font-size:14px}.dx-day small{display:block;color:var(--text-muted);font-size:12.5px;margin-top:2px;line-height:1.4}
+.dx-day.done b{text-decoration:line-through;opacity:.6}
+.dx-day .btn{min-height:32px;padding:4px 10px;font-size:12.5px;margin-top:6px}
+.dx-pbar{height:8px;border-radius:99px;background:color-mix(in srgb,#0EA5E9 14%,var(--card));margin:4px 0 6px;overflow:hidden}.dx-pbar i{display:block;height:100%;background:#0EA5E9}
+.dx-src{font-size:11.5px;color:var(--text-muted);margin-top:8px}
+</style>
+<script>
+(function(){
+const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pc=(a,b)=>+b>0?Math.max(0,Math.min(100,Math.round(+a/+b*100))):null;
+const avg=L=>L.length?Math.round(L.reduce((a,b)=>a+b,0)/L.length):null;
+const n1=v=>{v=Math.round(+v*10)/10;return String(v)};
+
+/* ---- chapter names: match a test title to the JEE / NEET planner chapter, else a tidy title ---- */
+const STOP=new Set(['and','the','of','for','test','paper','part','dpp','sheet','exercise','ex','chapter','unit','page','pages','practice','mock','with','to','in','on','a','an','i','ii','iii','1','2','3']);
+const toks=s=>String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2&&!STOP.has(w));
+let CH=null;
+function chapters(){if(CH)return CH;CH=[];const P=window.PACE_PLANNER||{};
+  Object.values(P).forEach(tr=>Object.entries(tr||{}).forEach(([sub,L])=>(L||[]).forEach(([n])=>CH.push({n,sub,t:toks(n)}))));return CH}
+function chapterOf(title,subject){
+  const T=toks(title);if(T.length){let best=null,bs=0;
+    for(const c of chapters()){if(!c.t.length)continue;const hit=c.t.filter(w=>T.some(x=>x===w||(w.length>4&&x.startsWith(w.slice(0,5))))).length,s=hit/c.t.length;
+      if(s>bs||(s===bs&&best&&subject&&c.sub===subject&&best.sub!==subject)){bs=s;best=c}}
+    if(best&&bs>=.6)return best.n}
+  /* full-syllabus / mixed tests are not a chapter: they count for the subject only */
+  if(/\b(full|aits|mock|grand|major|minor|unit test|weekly|monthly|cumulative|part test|syllabus|revision test|jee main|jee adv|neet)\b/i.test(String(title||'')))return null;
+  const t=String(title||'').replace(/\(.*?\)/g,' ').replace(/\bpages?\b.*$/i,' ').replace(/\b\d{1,2}[./-]\d{1,2}([./-]\d{2,4})?\b/g,' ').replace(/[-–:]\s*$/,'').replace(/\s+/g,' ').trim();
+  return t||String(title||'Test')}
+
+/* ---- what kind of mistake: from the checker's notes on each question ---- */
+const TYPES={
+  blank:{ic:'⬜',name:'Left unattempted',c:'#64748B',tip:'Attempt every question you have an idea about. Practise timed papers so you reach the end of the paper.'},
+  silly:{ic:'🤦',name:'Silly mistakes (sign, unit, calculation)',c:'#F59E0B',tip:'Before moving on, spend 10 seconds re-checking signs, units and the final calculation.'},
+  concept:{ic:'🧠',name:'Concept / formula not clear',c:'#E11D48',tip:'Re-read the theory, write the key formulas of the chapter on one page, then redo these questions.'},
+  steps:{ic:'🪜',name:'Steps missing / incomplete',c:'#7C3AED',tip:'Write every step and the formula you use: steps earn marks even when the final answer slips.'},
+  wrong:{ic:'❌',name:'Wrong answer / option',c:'#2F6BEB',tip:'Eliminate options and check with units or a quick special case before you mark the answer.'}};
+function typeOf(q){
+  if(q.status==='blank')return'blank';
+  const t=[q.feedback,q.missing,...((q.errors||[]).map(e=>e&&e.note))].filter(Boolean).join(' ').toLowerCase();
+  if(/\bsign\b|\bunits?\b|calculat|arithmetic|careless|copied|copying|decimal|silly|minus|negative sign|simplif|rounding|power of (ten|10)|typo|substitut|numerical (slip|error)|slip/.test(t))return'silly';
+  if(/formula|concept|\blaw\b|principle|definition|theory|wrong method|wrong approach|approach is|incorrect (use|application)|misunderst|confus|not applicable|wrong relation|wrong equation/.test(t))return'concept';
+  if(q.status==='partial'||/incomplete|not shown|missing step|steps? (are |is )?(missing|not)|no working|justif|explain|diagram|derivation|conclusion/.test(t))return'steps';
+  return'wrong'}
+
+/* ---- data ---- */
+async function loadAll(user,role){
+  const out={papers:[],results:[],lib:[]};
+  const jobs=[];
+  if(role==='student'){
+    jobs.push(Promise.all([paceCloud.from('pace_tests').select('id,title,subject,max_marks,created_at'),
+      paceCloud.from('pace_test_submissions').select('id,test_id,score,max_marks,result,graded_at').eq('user_id',user.id).eq('status','done')]).then(([t,s])=>{
+      const T=Object.fromEntries(((t&&t.data)||[]).map(x=>[x.id,x]));
+      out.papers=((s&&s.data)||[]).filter(x=>T[x.test_id]&&+x.max_marks>0).map(x=>({...x,test:T[x.test_id],when:x.graded_at||T[x.test_id].created_at}))}).catch(()=>{}));
+    if(window.PLIB&&PLIB.list)jobs.push(PLIB.list(user).then(d=>{out.lib=((d&&d.papers)||[]).filter(p=>p.mine&&+p.mine.max>0);out.libAll=(d&&d.papers)||[]}).catch(()=>{}));
+  }
+  jobs.push(paceCloud.rpc('my_results').then(r=>{out.results=((r&&r.data)||[]).filter(x=>!x.absent&&x.score!=null&&+x.max_marks>0&&!(role==='student'&&x.source==='app'))}).catch(()=>{}));
+  await Promise.all(jobs);return out}
+
+/* one list of "attempts" with a %, a subject and a chapter, oldest first */
+function attempts(D){
+  const A=[];
+  D.papers.forEach(s=>A.push({src:'paper',when:s.when,title:s.test.title,subject:s.test.subject||'',chapter:chapterOf(s.test.title,s.test.subject),p:pc(s.score,s.max_marks),s}));
+  D.results.forEach(r=>A.push({src:'result',when:r.test_date,title:r.title,subject:r.subject||'',chapter:chapterOf(r.title,r.subject),p:pc(r.score,r.max_marks),r,child:r.child}));
+  D.lib.forEach(p=>A.push({src:'library',when:p.updated_at||p.created_at||'',title:p.chapter||p.title,subject:p.subject||'',chapter:p.chapter||chapterOf(p.title,p.subject),p:pc(p.mine.best,p.mine.max),lib:p}));
+  return A.filter(a=>a.p!=null).sort((a,b)=>String(a.when).localeCompare(String(b.when)))}
+
+function groupBy(A,key){const G=new Map();A.forEach(a=>{const k=key(a);if(!k)return;const o=G.get(k)||{name:k,subject:a.subject,p:[]};o.p.push(a.p);if(!o.subject&&a.subject)o.subject=a.subject;G.set(k,o)});
+  return [...G.values()].map(o=>({...o,v:avg(o.p),n:o.p.length,trend:o.p.length>=2?o.p[o.p.length-1]-avg(o.p.slice(0,-1)):null}))}
+
+/* lost marks by mistake type and by chapter, from the checked papers */
+function lost(D,onlyLast){
+  const S=onlyLast?D.papers.slice().sort((a,b)=>String(b.when).localeCompare(String(a.when))).slice(0,1):D.papers;
+  const byT={},byC={},items=[];
+  S.forEach(s=>((s.result||{}).questions||[]).forEach(q=>{
+    if(q.not_counted||q.optional)return;const m=Math.max(0,(+q.max||0)-(+q.marks||0));if(!m)return;
+    const t=typeOf(q),c=chapterOf(s.test.title,s.test.subject)||s.test.subject||'Mixed';byT[t]=(byT[t]||0)+m;byC[c]=(byC[c]||0)+m;items.push({t,c,m,q,s})}));
+  return{byT,byC,items,total:items.reduce((a,x)=>a+x.m,0),tests:S}}
+
+/* library paper for a chapter: untried first, then the lowest best score */
+function libFor(D,ch,used){
+  const L=(D.libAll||[]).filter(p=>p.id&&!used.has(p.id));if(!L.length||!ch)return null;
+  const T=toks(ch),sc=p=>{const pt=toks((p.chapter||'')+' '+(p.title||''));return T.filter(w=>pt.some(x=>x===w||(w.length>4&&x.startsWith(w.slice(0,5))))).length/Math.max(1,T.length)};
+  const M=L.map(p=>({p,s:sc(p)})).filter(x=>x.s>=.6).sort((a,b)=>(a.p.mine?1:0)-(b.p.mine?1:0)||((a.p.mine?pc(a.p.mine.best,a.p.mine.max):0)-(b.p.mine?pc(b.p.mine.best,b.p.mine.max):0))||b.s-a.s);
+  return M.length?M[0].p:null}
+
+/* ---- 7-day plan (kept on this phone, one per week) ---- */
+const weekStart=()=>{const d=new Date(),k=(d.getDay()+6)%7;d.setDate(d.getDate()-k);return d.toISOString().slice(0,10)};
+function makePlan(D,weak,topType,mistCount){
+  const used=new Set(),W=weak.slice(0,3),day=(t,s,a)=>({t,s,a:a||null});
+  const chDay=c=>{const lp=libFor(D,c.name,used);if(lp)used.add(lp.id);
+    return day(`Fix ${c.name}`,`Revise the theory and formulas (30 min), then redo its mistakes in 🎯 Mistakes.${lp?' Then attempt the library paper "'+(lp.chapter||lp.title)+'".':''} Your score so far: ${c.v}%.`,lp?{lib:lp.id}:{tab:'mist'})};
+  const P=[];
+  P.push(W[0]?chDay(W[0]):day('Revise your latest test','Go through every question you lost marks in and write the correct method.',{tab:'mist'}));
+  P.push(W[1]?chDay(W[1]):day('Formula sheet','Write the key formulas of your current chapters from memory, then check them in 🧮 Formulas.',{tab:'fx'}));
+  P.push(day(`Beat your #1 mistake: ${TYPES[topType]?TYPES[topType].name.toLowerCase():'mistakes'}`,(TYPES[topType]||TYPES.wrong).tip+` Then take the mistakes quiz${mistCount?` (${Math.min(10,mistCount)} questions)`:''}.`,{quiz:1}));
+  P.push(W[2]?chDay(W[2]):day('Practice paper','Attempt one chapter paper from the 📚 Materials library in timed mode.',{tab:'mat'}));
+  const lp2=W[0]?libFor(D,W[0].name,used):null;if(lp2)used.add(lp2.id);
+  P.push(day('Timed paper',lp2?`Attempt "${lp2.chapter||lp2.title}" in timed mode, like the real exam.`:'Attempt any library paper in timed mode, like the real exam.',lp2?{lib:lp2.id}:{tab:'mat'}));
+  P.push(day(W[0]?`Second round: ${W[0].name}`:'Second round','Redo the questions you got wrong this week without looking at the solutions.',{tab:'mist'}));
+  P.push(day('Check-up','Take the mistakes quiz again and come back to Exam Doctor to see your new score.',{quiz:1}));
+  return P}
+
+/* ---------- student / parent page ---------- */
+window.peDoctor=async function(box,user,role){
+  if(!box)return;
+  box.innerHTML='<p class="muted">🩺 Exam Doctor is reading all your tests…</p>';
+  let D;try{D=await loadAll(user,role)}catch(e){box.innerHTML=`<div class="card"><p class="muted" style="margin:0">${E(e.message||e)}</p></div>`;return}
+  if(role!=='student')return parentView(box,D);
+  const A=attempts(D);
+  if(!A.length){box.innerHTML=`<div class="dx-hero"><h3>🩺 Exam Doctor</h3><p>Your diagnosis appears after your first checked test or library paper. Attempt a paper from 📚 Materials to get started!</p></div>`;return}
+  const P=A.map(a=>a.p),recent=P.slice(-5),prev=P.slice(-10,-5),health=avg(recent),dTrend=prev.length?health-avg(prev):null;
+  const chs=groupBy(A,a=>a.chapter).filter(c=>c.n>=1),weak=chs.slice().sort((a,b)=>a.v-b.v).filter(c=>c.v<75),strong=chs.filter(c=>c.v>=75).sort((a,b)=>b.v-a.v);
+  const subs=groupBy(A,a=>a.subject);
+  const Lall=lost(D,false),Llast=lost(D,true);
+  const topType=Object.entries(Lall.byT).sort((a,b)=>b[1]-a[1])[0]?.[0]||'wrong';
+  const mistCount=Lall.items.length;
+
+  /* plain-language diagnosis */
+  const say=[];
+  if(Llast.tests.length&&Llast.total){const s=Llast.tests[0],c=Object.entries(Llast.byC).sort((a,b)=>b[1]-a[1])[0],t=Object.entries(Llast.byT).sort((a,b)=>b[1]-a[1])[0];
+    say.push(['bad',`In <b>${E(s.test.title)}</b> you lost <b>${n1(Llast.total)} marks</b>${t?` — mostly from <b>${E(TYPES[t[0]].name.toLowerCase())}</b> (${n1(t[1])} marks)`:''}.`]);
+    const sil=Llast.byT.silly||0;if(sil&&t&&t[0]!=='silly')say.push(['',`${n1(sil)} marks went on silly mistakes — the easiest marks to win back.`])}
+  const imp=chs.filter(c=>c.trend!=null&&c.trend>=8).sort((a,b)=>b.trend-a.trend)[0];
+  if(imp)say.push(['good',`<b>${E(imp.name)}</b> is improving: <b>+${imp.trend}%</b> over your earlier attempts. Keep going! 🚀`]);
+  const drop=chs.filter(c=>c.trend!=null&&c.trend<=-10).sort((a,b)=>a.trend-b.trend)[0];
+  if(drop)say.push(['bad',`<b>${E(drop.name)}</b> dropped by ${-drop.trend}% — revise it this week.`]);
+  if(weak[0])say.push(['',`Weakest chapter right now: <b>${E(weak[0].name)}</b> at ${weak[0].v}%.`]);
+  if(strong[0])say.push(['good',`Strongest: <b>${E(strong[0].name)}</b> at ${strong[0].v}%. 💪`]);
+  if(!say.length)say.push(['',`You're averaging <b>${health}%</b>. Take more tests and Exam Doctor will spot your patterns.`]);
+
+  /* plan */
+  const PK='pace-doc-plan:'+user.id;let plan=null;
+  try{plan=JSON.parse(localStorage.getItem(PK)||'null')}catch(_){}
+  if(!plan||plan.week!==weekStart()){plan={week:weekStart(),days:makePlan(D,weak,topType,mistCount),done:[]};try{localStorage.setItem(PK,JSON.stringify(plan))}catch(_){}}
+  const savePlan=()=>{try{localStorage.setItem(PK,JSON.stringify(plan))}catch(_){}};
+
+  const typeRows=Object.keys(TYPES).filter(k=>Lall.byT[k]).sort((a,b)=>Lall.byT[b]-Lall.byT[a]);
+  const tMax=Math.max(1,...typeRows.map(k=>Lall.byT[k]));
+  const col=v=>v>=75?'#16A34A':v>=50?'#F59E0B':'#E11D48';
+  const draw=()=>{
+    const nd=plan.done.length,pp=Math.round(nd/plan.days.length*100);
+    box.innerHTML=`<div class="dx-hero"><h3>🩺 Exam Doctor</h3><p>Your personal check-up from ${A.length} test${A.length>1?'s':''} and papers.</p>
+      <div class="dx-meter"><div class="dx-ring" style="--v:${health}"><b>${health}</b></div><div><b style="font-size:15px">${health>=85?'Excellent shape 🏆':health>=70?'Good, with a few weak spots 🌟':health>=50?'Needs some focused work 💪':'Let\'s fix this together 🌱'}</b><br>Score of your last ${recent.length} attempt${recent.length>1?'s':''}${dTrend!=null?` · <b>${dTrend>=0?'📈 +':'📉 '}${dTrend}%</b> vs before`:''}</div></div></div>
+    <div class="dx-card"><h4>🔍 Diagnosis</h4>${say.map(([k,t])=>`<div class="dx-say ${k}">${t}</div>`).join('')}</div>
+    ${typeRows.length?`<div class="dx-card"><h4>🧩 Where your marks go</h4><p class="muted" style="margin:0 0 4px;font-size:12.5px">${n1(Lall.total)} marks lost across your checked papers, by type of mistake.</p>
+      ${typeRows.map(k=>{const T=TYPES[k],v=Lall.byT[k];return`<div class="dx-type" style="--c:${T.c}"><span>${T.ic}</span><span style="min-width:0;flex:0 0 42%">${E(T.name)}</span><div class="bar"><i style="width:${Math.round(v/tMax*100)}%"></i></div><em>${n1(v)} marks</em></div>${k===typeRows[0]?`<div class="dx-tip">💡 ${E(T.tip)}</div>`:''}`}).join('')}</div>`:''}
+    <div class="dx-card"><h4>📅 Your 7-day fix plan</h4><div class="dx-pbar"><i style="width:${pp}%"></i></div><p class="muted" style="margin:0 0 4px;font-size:12.5px">${nd} of ${plan.days.length} days done this week${nd===plan.days.length?' — superb! 🎉':''}</p>
+      ${plan.days.map((d,i)=>`<label class="dx-day${plan.done.includes(i)?' done':''}"><input type="checkbox" data-pd="${i}"${plan.done.includes(i)?' checked':''}><div style="flex:1;min-width:0"><b>Day ${i+1} · ${E(d.t)}</b><small>${E(d.s)}</small>${d.a?`<button type="button" class="btn ghost" data-pa="${i}">${d.a.lib?'▶ Open paper':d.a.quiz?'🧠 Start quiz':d.a.tab==='mist'?'🎯 Open Mistakes':d.a.tab==='fx'?'🧮 Open Formulas':'📚 Open Materials'}</button>`:''}</div></label>`).join('')}
+      <button type="button" class="btn ghost" data-pn style="margin-top:8px">↻ Make a fresh plan</button></div>
+    ${chs.length?`<div class="dx-card"><h4>📊 Chapter health</h4>${chs.slice().sort((a,b)=>a.v-b.v).slice(0,12).map(c=>`<div class="dx-ch"><b>${E(c.name)}${c.subject?` <span class="muted" style="font-weight:500">· ${E(c.subject)}</span>`:''}</b><span style="color:${col(c.v)};font-weight:800">${c.v}%${c.trend!=null&&Math.abs(c.trend)>=5?` ${c.trend>0?'▲':'▼'}`:''}</span></div><div class="dx-chbar" style="--c:${col(c.v)}"><i style="width:${Math.max(4,c.v)}%"></i></div>`).join('')}</div>`:''}
+    ${subs.length>1?`<div class="dx-card"><h4>📚 Subjects</h4>${subs.sort((a,b)=>a.v-b.v).map(c=>`<div class="dx-ch"><b>${E(c.name)}</b><span style="color:${col(c.v)};font-weight:800">${c.v}%</span></div><div class="dx-chbar" style="--c:${col(c.v)}"><i style="width:${Math.max(4,c.v)}%"></i></div>`).join('')}</div>`:''}
+    <p class="dx-src">Based on ${D.papers.length} checked paper${D.papers.length===1?'':'s'}, ${D.results.length} result${D.results.length===1?'':'s'} and ${D.lib.length} library paper${D.lib.length===1?'':'s'}. Updates after every test.</p>`;
+  };
+  box.onclick=async e=>{
+    const cb=e.target.closest('[data-pd]');if(cb){const i=+cb.dataset.pd;plan.done=cb.checked?[...new Set([...plan.done,i])]:plan.done.filter(x=>x!==i);savePlan();
+      if(cb.checked&&plan.done.length===plan.days.length&&window.peConfetti)peConfetti(cb,90);draw();return}
+    if(e.target.closest('[data-pn]')){plan={week:weekStart(),days:makePlan(D,weak,topType,mistCount),done:[]};savePlan();draw();return}
+    const pa=e.target.closest('[data-pa]');if(!pa)return;e.preventDefault();const a=plan.days[+pa.dataset.pa].a||{};
+    if(a.lib&&window.PLIB&&PLIB.open){const p=(D.libAll||[]).find(x=>x.id===a.lib);if(p)return PLIB.open(p)}
+    if(a.quiz){window.__mxQuizNext=1;return window.__pgPop&&window.__pgPop('mist')}
+    if(a.tab&&window.__pgPop)window.__pgPop(a.tab)};
+  draw();
+};
+
+/* parents: a short summary from the child's results */
+function parentView(box,D){
+  const R=D.results;
+  if(!R.length){box.innerHTML=`<div class="dx-hero"><h3>🩺 Exam Doctor</h3><p>A summary of your child's tests appears here once results are added.</p></div>`;return}
+  const kids=[...new Set(R.map(r=>r.child||''))];
+  box.innerHTML=kids.map(k=>{
+    const A=attempts({papers:[],lib:[],results:R.filter(r=>(r.child||'')===k)}),P=A.map(a=>a.p),recent=P.slice(-5),prev=P.slice(-10,-5),h=avg(recent),d=prev.length?h-avg(prev):null;
+    const subs=groupBy(A,a=>a.subject).sort((a,b)=>a.v-b.v),chs=groupBy(A,a=>a.chapter).sort((a,b)=>a.v-b.v);
+    const last=A[A.length-1],weak=(subs.length>1?subs:chs).filter(x=>x.v<70).slice(0,2),strong=(subs.length>1?subs:chs).filter(x=>x.v>=75).slice(-2).reverse();
+    const name=String(k||'Your child').split(/\s+/)[0];
+    return`<div class="dx-hero"><h3>🩺 ${E(name)}'s check-up</h3><div class="dx-meter"><div class="dx-ring" style="--v:${h}"><b>${h}</b></div><div><b style="font-size:15px">${h>=85?'Excellent 🏆':h>=70?'Doing well 🌟':h>=50?'Needs steady practice 💪':'Needs extra support 🌱'}</b><br>Average of the last ${recent.length} test${recent.length>1?'s':''}${d!=null?` · <b>${d>=0?'📈 +':'📉 '}${d}%</b> vs before`:''}</div></div></div>
+      <div class="dx-card"><h4>🔍 In short</h4>
+        <div class="dx-say">Latest: <b>${E(last.title)}</b> — <b>${last.p}%</b>.</div>
+        ${strong.length?`<div class="dx-say good">Strong in <b>${strong.map(x=>E(x.name)).join('</b> and <b>')}</b>.</div>`:''}
+        ${weak.length?`<div class="dx-say bad">Needs work in <b>${weak.map(x=>E(x.name)+' ('+x.v+'%)').join('</b> and <b>')}</b>.</div>`:''}
+        <div class="dx-say">💡 ${h>=75?'Encourage regular revision and timed practice papers to stay at the top.':'Ask '+E(name)+' to follow the 7-day fix plan in their own Exam Doctor — about 1 hour a day.'}</div></div>`}).join('');
+}
 })();
 </script>
 
