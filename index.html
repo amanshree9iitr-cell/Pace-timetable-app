@@ -3463,7 +3463,7 @@ const PCH=window.PCH={rows:[],loaded:false,
           :`<div class="ch-s">📖 <b>${E(a.name)}</b>${nx?` · next class: <b>Lecture ${i.no}${i.total?' of '+i.total:''}</b> on ${E(nice(nx.date))}`:` · next: <b>Lecture ${i.no}</b> (no class scheduled yet)`}</div>`+
            (nx&&i.total&&i.no>i.total?`<div class="ch-warn">⚠ Past the planned ${i.total} lectures — start the next chapter when this one is done.</div>`:'');
         return `<div class="ch-row" data-k="${E(p.k)}"><div class="ch-h"><b>${E(b.label||'Batch')}${b.short?' '+E(b.short):''}${p.subject?' · '+E(p.subject):''}</b><span>${E(b.center||'')}</span></div>${status}
-          <div class="ch-b"><button class="btn ${a?'ghost':'primary'}" data-ch="new">${a?'Change chapter':'Set chapter'}</button>${a?'<button class="btn ghost" data-ch="edit">Edit lecture no. / name</button>':''}</div><div class="ch-fx"></div>${hist(p,a)}</div>`;
+          <div class="ch-b"><button class="btn ${a?'ghost':'primary'}" data-ch="new">${a?'Change chapter':'Set chapter'}</button>${a?'<button class="btn ghost" data-ch="lec">🔢 Lecture no.</button><button class="btn ghost" data-ch="edit">✏️ Fix name</button>':''}</div><div class="ch-fx"></div>${hist(p,a)}</div>`;
     };
     const levels=list=>['11th','12th','Other'].map(L=>{const g=list.filter(p=>lvl(B.get(p.b))===L);
         return g.length?`<div class="ch-lv"><div class="ch-lvh">${L==='Other'?'Other batches':L+' batches'} <span>${g.length}</span></div>${g.map(rowHtml).join('')}</div>`:''}).join('');
@@ -3493,6 +3493,22 @@ const PCH=window.PCH={rows:[],loaded:false,
       const nx=nextOf(p),def=nx?nx.date:t0,a=this.active(p.b,p.code,def);
       const mode=btn.dataset.ch;
       if(mode==='cancel'){fx.innerHTML='';return}
+      /* only the lecture number: the chapter cannot change here */
+      if(mode==='lec'&&a){
+        const refE=nx||{date:t0,start:'23:59',id:'~',teacherId:p.tid,batchId:p.b},iE=this.info(refE,o.classes,codeOf,p.b),cur=iE&&!iE.none?iE.no:(+a.start_no||1),done=cur-(+a.start_no||1);
+        fx.innerHTML=`<form class="ch-f"><div class="field"><label>${nx?'Next class ('+E(nice(nx.date))+') of <b>'+E(a.name)+'</b> is lecture':'Next class of <b>'+E(a.name)+'</b> is lecture'}</label>
+          <div class="ch-step"><button type="button" class="btn ghost" data-sn="-1">−</button><input name="nl" type="number" min="1" max="300" inputmode="numeric" value="${cur}"><button type="button" class="btn ghost" data-sn="1">+</button></div>
+          <small>The chapter stays <b>${E(a.name)}</b>. Every later class counts up from this number.</small></div>
+          <div class="ch-b"><button class="btn primary" type="submit">Save lecture number</button><button class="btn ghost" type="button" data-ch="cancel">Cancel</button></div><div class="ch-msg"></div></form>`;
+        const f=fx.querySelector('form');
+        f.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>{f.nl.value=Math.max(1,Math.min(300,(+f.nl.value||0)+(+b.dataset.sn)))});
+        f.onsubmit=async ev=>{ev.preventDefault();const m=f.querySelector('.ch-msg'),want=Math.max(1,Math.min(300,+f.nl.value||1));
+          const sn=want-done;if(sn<1){m.style.color='var(--coral)';m.textContent=`${done} class${done>1?'es':''} of this chapter already happened, so the next one can't be lecture ${want}. To restart the count, use Change chapter.`;return}
+          m.style.color='';m.textContent='Saving…';
+          const r=await paceCloud.from('pace_chapters').update({start_no:sn,updated_at:new Date().toISOString()}).eq('id',a.id).select('id');
+          if(r.error||!r.data||!r.data.length){m.style.color='var(--coral)';m.textContent='Not saved: '+(r.error?r.error.message:'this login is not allowed to change chapters. Sign in again with the admin account.');return}
+          await this.load();draw();o.onChange&&o.onChange();if(typeof toast==='function')try{toast(`Saved ✓ next class is lecture ${want} of ${a.name}`)}catch(_){}};
+        return}
       if(mode==='new'||mode==='edit'){
         const ed=mode==='edit'&&a;
         const track=window.paceTrack?paceTrack(B.get(p.b)):null,subs=track?paceSubjects(p.subject,track):[],PL=track?PACE_PLANNER[track]:null;
@@ -3509,8 +3525,8 @@ const PCH=window.PCH={rows:[],loaded:false,
           ${track?`<div class="field"><label>Chapter (${track==='neet'?'Medical track sheet':'JEE planner'})</label><select name="c">${opts}<option value="__other"${pick==='__other'?' selected':''}>Other chapter (type the name)</option></select></div>`:''}
           <div class="field ch-oth"${track&&pick!=='__other'?' hidden':''}><label>Chapter name</label><input name="n" maxlength="120" value="${ed&&!inPlan?E(a.name):''}" placeholder="e.g. Thermodynamics"></div>
           <div class="ch-plan"></div>
-          ${ed?`<div class="field"><label>${nx?'Next class ('+E(nice(nx.date))+') is lecture':'Next class is lecture'}</label><div class="ch-step"><button type="button" class="btn ghost" data-sn="-1">−</button><input name="nl" type="number" min="1" max="300" inputmode="numeric" value="${iE&&!iE.none?iE.no:1}"><button type="button" class="btn ghost" data-sn="1">+</button></div><small>Change this if the lecture number shown to students is wrong.</small></div>`:''}
-          <div class="field ch-tot"><label>Planned classes</label><div class="ch-step"><button type="button" class="btn ghost" data-st="-1">−</button><input name="t" type="number" min="1" max="300" inputmode="numeric" value="${tot0}"><button type="button" class="btn ghost" data-st="1">+</button></div><small>Finished early or need 1–2 extra classes? Change it here any time with “Edit lecture no. / name”.</small></div>
+          ${ed?`<p class="muted" style="font-size:12.5px;margin:0 0 6px">Fix the name of the chapter in use (a spelling or the wrong chapter picked). To start the next chapter use <b>Change chapter</b>; for the number use <b>🔢 Lecture no.</b></p>`:''}
+          <div class="field ch-tot"><label>Planned classes</label><div class="ch-step"><button type="button" class="btn ghost" data-st="-1">−</button><input name="t" type="number" min="1" max="300" inputmode="numeric" value="${tot0}"><button type="button" class="btn ghost" data-st="1">+</button></div><small>Finished early or need 1–2 extra classes? Change it any time with “✏️ Fix name”.</small></div>
           <details><summary class="lv-hint" style="cursor:pointer">More options</summary><div class="two" style="margin-top:8px"><div class="field"><label>${ed?'First lecture number':'Next class is lecture'}</label><input name="s" type="number" min="1" max="300" inputmode="numeric" required value="${ed?a.start_no:1}"></div>
           <div class="field"><label>Starts from class on</label><input name="d" type="date" required value="${ed?a.from_date:def}"></div></div><small class="lv-hint">Use “Next class is lecture” only if this chapter was already started before.</small></details>
           <div class="ch-b"><button class="btn primary" type="submit">${ed?'Save changes':'Save chapter'}</button><button class="btn ghost" type="button" data-ch="cancel">Cancel</button></div><div class="ch-msg"></div></form>`;
