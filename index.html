@@ -2200,7 +2200,7 @@ async function initPrivateTeacherView(){
       document.getElementById('teacherUpdated').textContent='Last published: '+(updatedAt?new Date(updatedAt).toLocaleString():'Not available');
       for(let w=0;w<100&&!window.PCH;w++)await new Promise(r=>setTimeout(r,50));
       if(window.PCH){await PCH.load();let cs=document.getElementById('peChap');if(!cs){cs=document.createElement('section');cs.className='card';cs.id='peChap';cs.style.marginTop='16px';scheduleCard.after(cs)}
-        PCH.panel(cs,{classes:payload.classes||[],teachers:[payload.teacher||{}],batches:payload.batches||[],weekly:payload.weeklyPattern||{},codes:[String((payload.teacher||{}).code||'')],self:true,onChange:renderTeacherDay});}
+        if(!cs.querySelector('.ch-f'))PCH.panel(cs,{classes:payload.classes||[],teachers:[payload.teacher||{}],batches:payload.batches||[],weekly:payload.weeklyPattern||{},codes:[String((payload.teacher||{}).code||'')],self:true,onChange:renderTeacherDay});}
       for(let w=0;w<100&&!window.PNS;w++)await new Promise(r=>setTimeout(r,50));
       if(window.PNS){let ns=document.getElementById('peNotif');if(!ns){ns=document.createElement('div');ns.id='peNotif';ns.style.marginTop='16px';scheduleCard.before(ns)}PNS.mount(ns,{role:'teacher',url:location.pathname+'?teacher=1'})}
       for(let w=0;w<100&&!window.PLV;w++)await new Promise(r=>setTimeout(r,50));
@@ -3631,7 +3631,8 @@ if(typeof NAV_ITEMS!=='undefined'&&typeof render==='function'&&!/[?&](teacher|st
       if(UI.accessRole!=='admin'){v.innerHTML='<div class="card"><p class="muted">Admin only.</p></div>';return}
       if(!document.getElementById('chAdmin')){v.innerHTML='<div class="card" id="chAdmin"><p class="muted">Loading chapters…</p></div>';}
       const el=document.getElementById('chAdmin');
-      const go=()=>PCH.panel(el,{classes:STATE.classes,teachers:STATE.teachers,batches:STATE.batches,weekly:STATE.weeklyPattern||{},codes:null,self:false});
+      /* never redraw while a chapter form is open: a background sync would wipe the choice being made */
+      const go=()=>{if(el.querySelector('.ch-f'))return;PCH.panel(el,{classes:STATE.classes,teachers:STATE.teachers,batches:STATE.batches,weekly:STATE.weeklyPattern||{},codes:null,self:false})};
       if(PCH.loaded)go();else PCH.load().then(err=>{if(err&&err!=='offline')el.innerHTML=`<p class="muted">Could not load chapters: ${E(err)}. Run chapters.sql in Supabase.</p>`;else go()});
     }}
   };
