@@ -3452,6 +3452,10 @@ const PCH=window.PCH={rows:[],loaded:false,
     /* layout: teacher → 11th / 12th / Other → batch rows (admin); a teacher sees only their own 11th / 12th / Other */
     const lvl=b=>{const x=String((b&&b.label)||'')+' '+String((b&&b.short)||'');return /\bXII\b|\b12\s*(th)?\b/i.test(x)?'12th':/\bXI\b|\b11\s*(th)?\b/i.test(x)?'11th':'Other'};
     const openT=this._openT||(this._openT=new Set());
+    /* every saved chapter of this teacher + batch, newest first, with delete for mistakes */
+    const hist=(p,a)=>{const H=this.rows.filter(r=>r.batch_id===p.b&&String(r.teacher_code).toUpperCase()===p.code).sort((x,y)=>y.from_date.localeCompare(x.from_date)||String(y.created_at).localeCompare(String(x.created_at)));
+      if(!H.length)return'';
+      return`<details class="ch-hist" style="margin-top:8px"><summary class="muted" style="cursor:pointer;font-size:12.5px">History (${H.length})</summary>${H.map(r=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${a&&r.id===a.id?'▶ ':''}<b>${E(r.name)}</b> · from ${E(nice(r.from_date))} · starts at lecture ${E(r.start_no||1)}${r.from_date>t0?' <em style="color:#B45309;font-style:normal">(future date)</em>':''}</span><button class="btn ghost" data-chdel="${E(r.id)}" style="padding:3px 10px;font-size:12px;min-height:0">Delete</button></div>`).join('')}</details>`};
     const rowHtml=p=>{
         const b=B.get(p.b)||{},nx=nextOf(p),ref=nx||{date:t0,start:'23:59',id:'~',teacherId:p.tid,batchId:p.b};
         const i=this.info(ref,o.classes,codeOf,p.b),a=this.active(p.b,p.code,ref.date);
@@ -3459,7 +3463,7 @@ const PCH=window.PCH={rows:[],loaded:false,
           :`<div class="ch-s">📖 <b>${E(a.name)}</b>${nx?` · next class: <b>Lecture ${i.no}${i.total?' of '+i.total:''}</b> on ${E(nice(nx.date))}`:` · next: <b>Lecture ${i.no}</b> (no class scheduled yet)`}</div>`+
            (nx&&i.total&&i.no>i.total?`<div class="ch-warn">⚠ Past the planned ${i.total} lectures — start the next chapter when this one is done.</div>`:'');
         return `<div class="ch-row" data-k="${E(p.k)}"><div class="ch-h"><b>${E(b.label||'Batch')}${b.short?' '+E(b.short):''}${p.subject?' · '+E(p.subject):''}</b><span>${E(b.center||'')}</span></div>${status}
-          <div class="ch-b"><button class="btn ${a?'ghost':'primary'}" data-ch="new">${a?'Change chapter':'Set chapter'}</button>${a?'<button class="btn ghost" data-ch="edit">Edit lecture no. / name</button>':''}</div><div class="ch-fx"></div></div>`;
+          <div class="ch-b"><button class="btn ${a?'ghost':'primary'}" data-ch="new">${a?'Change chapter':'Set chapter'}</button>${a?'<button class="btn ghost" data-ch="edit">Edit lecture no. / name</button>':''}</div><div class="ch-fx"></div>${hist(p,a)}</div>`;
     };
     const levels=list=>['11th','12th','Other'].map(L=>{const g=list.filter(p=>lvl(B.get(p.b))===L);
         return g.length?`<div class="ch-lv"><div class="ch-lvh">${L==='Other'?'Other batches':L+' batches'} <span>${g.length}</span></div>${g.map(rowHtml).join('')}</div>`:''}).join('');
@@ -3479,6 +3483,11 @@ const PCH=window.PCH={rows:[],loaded:false,
       el.querySelectorAll('details.ch-t').forEach(d=>d.ontoggle=()=>{d.open?openT.add(d.dataset.t):openT.delete(d.dataset.t)});
     };
     el.onclick=async e=>{
+      const del=e.target.closest('[data-chdel]');
+      if(del){const r=this.rows.find(x=>String(x.id)===del.dataset.chdel);if(!r||!confirm(`Delete "${r.name}" (from ${nice(r.from_date)}) from this batch's chapter history?`))return;
+        const d=await paceCloud.from('pace_chapters').delete().eq('id',r.id).select('id');
+        if(d.error||!d.data||!d.data.length){alert('Could not delete: '+(d.error?d.error.message:'this login is not allowed to change chapters'));return}
+        await this.load();draw();o.onChange&&o.onChange();return}
       const btn=e.target.closest('[data-ch]');if(!btn)return;
       const row=btn.closest('.ch-row'),p=pairs.get(row.dataset.k),fx=row.querySelector('.ch-fx');
       const nx=nextOf(p),def=nx?nx.date:t0,a=this.active(p.b,p.code,def);
