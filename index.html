@@ -3432,7 +3432,7 @@ const PCH=window.PCH={rows:[],loaded:false,
   },
   /* the "Chapters" panel: o={classes,teachers,batches,codes:[allowed codes] or null for all,self:bool,onChange} */
   panel(el,o){
-    const t0=today(),hm=nowHM(),lo=(()=>{const d=new Date();d.setDate(d.getDate()-30);return d.toISOString().slice(0,10)})();
+    const t0=today(),t1=(()=>{const d=new Date(t0+'T12:00:00');d.setDate(d.getDate()+1);return d.toISOString().slice(0,10)})(),hm=nowHM(),lo=(()=>{const d=new Date();d.setDate(d.getDate()-30);return d.toISOString().slice(0,10)})();
     const T=new Map((o.teachers||[]).map(t=>[t.id,t])),B=new Map((o.batches||[]).map(b=>[b.id,b]));
     const codeOf=id=>String((T.get(id)||{}).code||'').toUpperCase();
     const allowed=c=>!o.codes||o.codes.map(x=>String(x).toUpperCase()).includes(c);
@@ -3457,7 +3457,7 @@ const PCH=window.PCH={rows:[],loaded:false,
       if(!H.length)return'';
       return`<details class="ch-hist" style="margin-top:8px"><summary class="muted" style="cursor:pointer;font-size:12.5px">History (${H.length})</summary>${H.map(r=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${a&&r.id===a.id?'▶ ':''}<b>${E(r.name)}</b> · from ${E(nice(r.from_date))} · starts at lecture ${E(r.start_no||1)}${r.from_date>t0?' <em style="color:#B45309;font-style:normal">(future date)</em>':''}</span><button class="btn ghost" data-chdel="${E(r.id)}" style="padding:3px 10px;font-size:12px;min-height:0">Delete</button></div>`).join('')}</details>`};
     const rowHtml=p=>{
-        const b=B.get(p.b)||{},nx=nextOf(p),ref=nx||{date:t0,start:'23:59',id:'~',teacherId:p.tid,batchId:p.b};
+        const b=B.get(p.b)||{},nx=nextOf(p),ref=nx||{date:t1,start:'00:00',id:'~',teacherId:p.tid,batchId:p.b};
         const i=this.info(ref,o.classes,codeOf,p.b),a=this.active(p.b,p.code,ref.date);
         const status=!a?`<div class="ch-s none">Chapter not set — students see “Chapter: —”</div>`
           :`<div class="ch-s">📖 <b>${E(a.name)}</b>${nx?` · next class: <b>Lecture ${i.no}${i.total?' of '+i.total:''}</b> on ${E(nice(nx.date))}`:` · next: <b>Lecture ${i.no}</b> (no class scheduled yet)`}</div>`+
@@ -3474,7 +3474,7 @@ const PCH=window.PCH={rows:[],loaded:false,
       else{
         const byT=new Map();P.forEach(p=>{const k=p.code;if(!byT.has(k))byT.set(k,[]);byT.get(k).push(p)});
         body=[...byT.entries()].map(([code,list])=>{
-          const t=T.get(list[0].tid)||{},unset=list.filter(p=>!this.active(p.b,p.code,(nextOf(p)||{date:t0}).date)).length;
+          const t=T.get(list[0].tid)||{},unset=list.filter(p=>!this.active(p.b,p.code,(nextOf(p)||{date:t1}).date)).length;
           const subj=list.find(p=>p.subject)?.subject||t.subject||'';
           return `<details class="ch-t" data-t="${E(code)}"${openT.has(code)?' open':''}><summary><b>${E(t.name||code)} (${E(code)})</b><span>${subj?E(subj)+' · ':''}${list.length} batch${list.length>1?'es':''}${unset?` · <em>${unset} not set</em>`:''}</span></summary>${levels(list)}</details>`;
         }).join('');
@@ -3495,7 +3495,7 @@ const PCH=window.PCH={rows:[],loaded:false,
       if(mode==='cancel'){fx.innerHTML='';return}
       /* only the lecture number: the chapter cannot change here */
       if(mode==='lec'&&a){
-        const refE=nx||{date:t0,start:'23:59',id:'~',teacherId:p.tid,batchId:p.b},iE=this.info(refE,o.classes,codeOf,p.b),cur=iE&&!iE.none?iE.no:(+a.start_no||1),done=cur-(+a.start_no||1);
+        const refE=nx||{date:t1,start:'00:00',id:'~',teacherId:p.tid,batchId:p.b},iE=this.info(refE,o.classes,codeOf,p.b),cur=iE&&!iE.none?iE.no:(+a.start_no||1),done=cur-(+a.start_no||1);
         fx.innerHTML=`<form class="ch-f"><div class="field"><label>${nx?'Next class ('+E(nice(nx.date))+') of <b>'+E(a.name)+'</b> is lecture':'Next class of <b>'+E(a.name)+'</b> is lecture'}</label>
           <div class="ch-step"><button type="button" class="btn ghost" data-sn="-1">−</button><input name="nl" type="number" min="1" max="300" inputmode="numeric" value="${cur}"><button type="button" class="btn ghost" data-sn="1">+</button></div>
           <small>The chapter stays <b>${E(a.name)}</b>. Every later class counts up from this number.</small></div>
@@ -3503,9 +3503,14 @@ const PCH=window.PCH={rows:[],loaded:false,
         const f=fx.querySelector('form');
         f.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>{f.nl.value=Math.max(1,Math.min(300,(+f.nl.value||0)+(+b.dataset.sn)))});
         f.onsubmit=async ev=>{ev.preventDefault();const m=f.querySelector('.ch-msg'),want=Math.max(1,Math.min(300,+f.nl.value||1));
-          const sn=want-done;if(sn<1){m.style.color='var(--coral)';m.textContent=`${done} class${done>1?'es':''} of this chapter already happened, so the next one can't be lecture ${want}. To restart the count, use Change chapter.`;return}
           m.style.color='';m.textContent='Saving…';
-          const r=await paceCloud.from('pace_chapters').update({start_no:sn,updated_at:new Date().toISOString()}).eq('id',a.id).select('id');
+          let r,sn=want-done;
+          if(sn>=1)r=await paceCloud.from('pace_chapters').update({start_no:Math.min(300,sn),updated_at:new Date().toISOString()}).eq('id',a.id).select('id');
+          else{/* a lower number than the classes already taken: restart the count of the same chapter from the next class */
+            const nd=nx?nx.date:t1,fake={id:'~tmp',batch_id:p.b,teacher_code:p.code,name:a.name,start_no:1,from_date:nd,created_at:'~'};
+            this.rows.push(fake);const ii=this.info(refE,o.classes,codeOf,p.b);this.rows=this.rows.filter(x=>x!==fake);
+            const sameDay=ii&&!ii.none?ii.no-1:0;
+            r=await paceCloud.from('pace_chapters').insert({batch_id:p.b,teacher_code:p.code,name:a.name,total:a.total||null,start_no:Math.max(1,Math.min(300,want-sameDay)),from_date:nd,updated_at:new Date().toISOString()}).select('id')}
           if(r.error||!r.data||!r.data.length){m.style.color='var(--coral)';m.textContent='Not saved: '+(r.error?r.error.message:'this login is not allowed to change chapters. Sign in again with the admin account.');return}
           await this.load();draw();o.onChange&&o.onChange();if(typeof toast==='function')try{toast(`Saved ✓ next class is lecture ${want} of ${a.name}`)}catch(_){}};
         return}
@@ -3520,7 +3525,7 @@ const PCH=window.PCH={rows:[],loaded:false,
         const pick=ed?(inPlan?a.name:'__other'):((after||all.find(x=>!used.has(x.n))||all[0]||{}).n||'__other');
         const opts=subs.map(sj=>`<optgroup label="${E(sj)}">${PL[sj].map(([n,h])=>`<option value="${E(n)}" data-c="${paceClasses(h)}" data-h="${h}"${n===pick?' selected':''}>${used.has(n)&&!(ed&&n===a.name)?'✓ ':''}${E(n)} — ${paceClasses(h)} classes</option>`).join('')}</optgroup>`).join('');
         const tot0=ed?(a.total||''):'';
-        const refE=nx||{date:t0,start:'23:59',id:'~',teacherId:p.tid,batchId:p.b},iE=ed?this.info(refE,o.classes,codeOf,p.b):null,doneE=iE&&!iE.none?iE.no-(+a.start_no||1):0;
+        const refE=nx||{date:t1,start:'00:00',id:'~',teacherId:p.tid,batchId:p.b},iE=ed?this.info(refE,o.classes,codeOf,p.b):null,doneE=iE&&!iE.none?iE.no-(+a.start_no||1):0;
         fx.innerHTML=`<form class="ch-f">
           ${track?`<div class="field"><label>Chapter (${track==='neet'?'Medical track sheet':'JEE planner'})</label><select name="c">${opts}<option value="__other"${pick==='__other'?' selected':''}>Other chapter (type the name)</option></select></div>`:''}
           <div class="field ch-oth"${track&&pick!=='__other'?' hidden':''}><label>Chapter name</label><input name="n" maxlength="120" value="${ed&&!inPlan?E(a.name):''}" placeholder="e.g. Thermodynamics"></div>
