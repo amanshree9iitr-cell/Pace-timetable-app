@@ -3511,7 +3511,9 @@ const PCH=window.PCH={rows:[],loaded:false,
           if(!custom){const c=+o.dataset.c;if(!(ed&&first&&a.total))f.t.value=c;plan.innerHTML=`📋 Planner: <b>${o.dataset.h} hours</b> = <b>${c} classes</b> of 3 hours`;}
           else plan.innerHTML='';
           totF.hidden=!ed&&!custom;   /* new planner chapter: number comes from the planner, no need to ask */
+          const nm=custom?(f.n.value.trim()||'…'):f.c.value,sb=f.querySelector('button[type=submit]');if(sb)sb.textContent=(ed?'Save: ':'Start: ')+nm;
         };
+        if(f.n)f.n.addEventListener('input',()=>sync(false));
         if(f.c)f.c.onchange=()=>sync(false);sync(true);
         f.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{f.t.value=Math.max(1,Math.min(300,(+f.t.value||0)+(+b.dataset.st)))});
         f.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>{f.nl.value=Math.max(1,Math.min(300,(+f.nl.value||0)+(+b.dataset.sn)));f.s.value=Math.max(1,(+f.nl.value)-doneE)});
@@ -3528,7 +3530,8 @@ const PCH=window.PCH={rows:[],loaded:false,
           if(!r.data||!r.data.length){m.style.color='var(--coral)';m.textContent='Not saved: this login is not allowed to change chapters. Sign out and sign in again with the admin account, then try again.';return}
           const le=await this.load();if(le){m.style.color='var(--coral)';m.textContent='Saved, but could not reload: '+le;return}
           draw();o.onChange&&o.onChange();
-          if(typeof toast==='function')try{toast('Chapter saved ✓')}catch(_){}
+          const bl=(B.get(p.b)||{}).label||'batch';
+          if(typeof toast==='function')try{toast(`Saved ✓ ${rec.name} for ${bl}${ed?'':' from '+nice(rec.from_date)}`)}catch(_){}
         };
       }
     };
