@@ -5797,10 +5797,10 @@ async function member(user,role){
   const salOf=nm=>{const t=(P.teachers||[]).find(x=>String(x.name||'').trim().toLowerCase()===String(nm||'').trim().toLowerCase());return t&&t.sal||'Sir'};
   const sirName=(nm,sal)=>{nm=String(nm||'').trim();if(!nm)return'';if(/\b(sir|ma'?am|madam|miss|mrs?|dr)\.?$/i.test(nm)||/^(mr|mrs|ms|dr)\.?\s/i.test(nm))return nm;return nm.split(/\s+/)[0]+' '+(sal||salOf(nm))};
   const T=Object.fromEntries((P.teachers||[]).map(t=>[t.id,sirName(t.name,t.sal)])),B=Object.fromEntries((P.batches||[]).map(b=>[b.id,b.label])),many=(P.batches||[]).length>1;
-  let day=todayStr(),tab=window.__pgTab||'home',sub='',fday=todayStr();
+  let day=todayStr(),tab=window.__pgTab||'study',sub='',fday=todayStr();
   const FG=window.paceFormulaGrade?paceFormulaGrade(P.batches):'xii';
   const isStu=role==='student'&&!!window.PACE_FORMULAS&&!!FG;
-  if((tab==='fx'||tab==='mist'||tab==='dbt')&&!isStu)tab='home';
+  if((tab==='fx'||tab==='mist'||tab==='dbt')&&!isStu)tab='study';
   function fxTeaser(){
     const d=window.paceDailyFormulas(todayStr(),FG),tp=[...new Set(d.items.map(x=>x.topic))];
     let st=0,dn=false;try{const o=JSON.parse(localStorage.getItem('pace-fx:'+user.id)||'{}')||{},D=o.done||{};dn=D[todayStr()]!=null;let x=todayStr();if(!dn)x=addD(x,-1);while(D[x]!=null){st++;x=addD(x,-1)}}catch(_){}
@@ -5942,7 +5942,7 @@ async function member(user,role){
   /* ================= formal navy design: Home (progress rings), Study hub, Me, bottom bar ================= */
   const HD={res:null,att:null,loaded:false,busy:false};let hmDay=todayStr();
   const pct=(a,b)=>b>0?Math.round(a/b*100):null;
-  const TITLES={xn:'Exam notices',tt:'Timetable',hw:'Homework',mat:'Materials',tst:'Tests',res:'Results',mist:'Mistakes',doc:'Exam Doctor',dbt:'Doubts',fx:'Formulas',study:'Study',me:'My account'};
+  const TITLES={home:'My progress',xn:'Exam notices',tt:'Timetable',hw:'Homework',mat:'Materials',tst:'Tests',res:'Results',mist:'Mistakes',doc:'Exam Doctor',dbt:'Doubts',fx:'Formulas',study:'Study',me:'My account'};
   async function homeLoad(){
     if(HD.loaded||HD.busy)return;HD.busy=true;
     const [r,a]=await Promise.all([paceCloud.rpc('my_results').then(x=>x.data||[]).catch(()=>[]),paceCloud.rpc('my_attendance',{p_days:42}).then(x=>x.error?null:(x.data||[])).catch(()=>null)]);
@@ -6005,7 +6005,7 @@ async function member(user,role){
   }
   function studyHub(){
     const it=(k,ic,t,s)=>`<button class="hm-tile" data-tab="${k}"><span class="hm-ti">${ic}</span><b>${t}</b><small>${s}</small></button>`;
-    return `<div class="hm-grid">${it('tt','📅','Timetable','Day by day')+it('hw','📝','Homework',up.length?up.length+' due':'Nothing due')+it('mat','📚','Materials','Papers and notes')+it('tst','🧪','Tests','Attempt and results')+
+    return `<div class="hm-grid">${it('home','📊','My progress','Attendance, scores, syllabus')+it('tt','📅','Timetable','Day by day')+it('hw','📝','Homework',up.length?up.length+' due':'Nothing due')+it('mat','📚','Materials','Papers and notes')+it('tst','🧪','Tests','Attempt and results')+
       (isStu?it('mist','🎯','Mistakes','Revise and retry'):'')+(window.peDoctor?it('doc','🩺','Exam Doctor','Diagnosis and plan'):'')+(isStu?it('dbt','❓','Doubts','Ask a teacher'):'')+(isStu?it('fx','🧮','Formulas','Daily set and quiz'):'')+(window.PM?it('res','🏅','Results','All marks'):'')+(window.PXN?it('xn','📢','Exam notices','Dates and updates'):'')}</div>`;
   }
   function meView(){
@@ -6018,10 +6018,12 @@ async function member(user,role){
   function navHTML(){
     const b=(k,ic,t,act)=>`<button class="${act?'on':''}" ${k==='scan'?'data-scan="1"':`data-tab="${k}"`}><span>${ic}</span>${t}</button>`;
     const inStudy=['study','tt','hw','mat','tst','mist','dbt','fx'].includes(tab);
-    return `<nav class="hm-nav">${b('home','🏠','Home',tab==='home')}${b('study','📖','Study',inStudy)}${isStu?b('scan','📷','Scan',false):b('doc','🩺','Doctor',tab==='doc')}${b('res','🏅','Results',tab==='res')}${b('me','👤','Me',tab==='me')}</nav>`;
+    return `<nav class="hm-nav">${b('study','🏠','Home',inStudy)}${b('home','📊','Progress',tab==='home')}${isStu?b('scan','📷','Scan',false):b('doc','🩺','Doctor',tab==='doc')}${b('res','🏅','Results',tab==='res')}${b('me','👤','Me',tab==='me')}</nav>`;
   }
   function pageHead(){
-    if(tab==='home')return'';const back=['study','me','res','xn'].includes(tab)||(tab==='doc'&&!isStu)?'home':'study';
+    if(tab==='study'){const h=new Date().getHours(),nm=String((P&&P.name)||'').trim().split(/\s+/)[0];
+      return `<div class="hm-ph"><h2>${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}${nm?', '+esc(nm):''} 👋</h2></div>`}
+    const back='study';
     return `<div class="hm-ph"><button class="hm-bk" data-tab="${back}" aria-label="Back">‹</button><h2>${esc(TITLES[tab]||'')}</h2></div>`;
   }
   function paint(){
@@ -7344,5 +7346,7 @@ function parentView(box,D){
 #peMember.pe-formal .pg-next{box-shadow:none;border:1px solid #B5D4F4;background:#E6F1FB;color:#042C53}
 :root[data-theme=dark] #peMember.pe-formal .pg-next{background:var(--card);color:var(--text);border-color:var(--line)}
 @media(min-width:780px){.hm-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.hm-nav{max-width:720px;margin:0 auto;border-radius:16px 16px 0 0;border:1px solid var(--line)}}
+
+#peMember:has(.hm-ph) .pg-top .pace-back{display:none!important}
 </style>
 </body></html>
