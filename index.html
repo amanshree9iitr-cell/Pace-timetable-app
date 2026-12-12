@@ -5728,7 +5728,10 @@ async function member(user,role){
   const P=mergeBatches(bt.data,ac.data,role)||(data&&data.payload)||bare,top=`<div class="pg-top"><button type="button" class="pace-back" aria-label="Back"><b>‹</b><span class="bt">Back</span></button><div class="lg">P</div><div><b>PACE IIT &amp; Medical</b><span>${LABEL[role]}${P&&P.name?' · '+esc(P.name):''}</span></div><button class="btn ghost" id="pgOut" style="margin-left:auto">Sign out</button></div>`;
   if(!P){V.innerHTML=top+`<div class="pg-wrap"><div class="card"><h2>Almost there</h2><p class="muted">${error?esc(error.message):'Your timetable will appear as soon as the administrator publishes it.'}</p><button class="btn primary" id="pgRef">Refresh</button></div></div>`;$('pgOut').onclick=signOut;$('pgRef').onclick=()=>member(user,role);return}
   const TC=Object.fromEntries((P.teachers||[]).map(t=>[t.id,String(t.code||'').toUpperCase()])),chap=(c,b)=>{const i=window.PCH&&PCH.info(c,P.classes,id=>TC[id],b||c.batchId);return i&&!i.none?i:null};
-  const T=Object.fromEntries((P.teachers||[]).map(t=>[t.id,t.name])),B=Object.fromEntries((P.batches||[]).map(b=>[b.id,b.label])),many=(P.batches||[]).length>1;
+  /* teacher names always as "Aman Sir" / "Priya Ma'am" */
+  const salOf=nm=>{const t=(P.teachers||[]).find(x=>String(x.name||'').trim().toLowerCase()===String(nm||'').trim().toLowerCase());return t&&t.sal||'Sir'};
+  const sirName=(nm,sal)=>{nm=String(nm||'').trim();if(!nm)return'';if(/\b(sir|ma'?am|madam|miss|mrs?|dr)\.?$/i.test(nm)||/^(mr|mrs|ms|dr)\.?\s/i.test(nm))return nm;return nm.split(/\s+/)[0]+' '+(sal||salOf(nm))};
+  const T=Object.fromEntries((P.teachers||[]).map(t=>[t.id,sirName(t.name,t.sal)])),B=Object.fromEntries((P.batches||[]).map(b=>[b.id,b.label])),many=(P.batches||[]).length>1;
   let day=todayStr(),tab=window.__pgTab||'home',sub='',fday=todayStr();
   const FG=window.paceFormulaGrade?paceFormulaGrade(P.batches):'xii';
   const isStu=role==='student'&&!!window.PACE_FORMULAS&&!!FG;
@@ -5842,7 +5845,7 @@ async function member(user,role){
     const list=(P.doubts||[]).filter(x=>x.d===td).map(x=>({...x,s0:mins(x.e)}));
     const on=list.filter(x=>nm>=x.s0&&nm<x.s0+120).sort((a,b)=>b.m-a.m),soon=list.filter(x=>nm<x.s0).sort((a,b)=>a.s0-b.s0);
     if(!on.length&&!soon.length)return'';
-    const line=x=>`${x.m?'⭐ ':''}<b>${esc(x.n)}</b>${(x.s||[]).length?' · '+esc(x.s.join(', ')):''} · ${esc(x.c)}`;
+    const line=x=>`${x.m?'⭐ ':''}<b>${esc(sirName(x.n,x.sal))}</b>${(x.s||[]).length?' · '+esc(x.s.join(', ')):''} · ${esc(x.c)}`;
     return `<div class="pg-doubt">${on.length?`<div><span class="pg-dot"></span><b>Available for doubts now</b></div>${on.map(x=>`<div>${line(x)} <span class="muted">until ${fmt12(hhmm(x.s0+120))}</span></div>`).join('')}`:''}${soon.length?`<div style="margin-top:${on.length?8:0}px">🕒 <b>Later today</b></div>${soon.map(x=>`<div>${line(x)} <span class="muted">from ${fmt12(x.e)}</span></div>`).join('')}`:''}<div class="muted" style="font-size:11.5px;margin-top:6px">⭐ = teaches your batch</div></div>`;
   }
   function timetable(){
@@ -5860,7 +5863,7 @@ async function member(user,role){
   const t0=todayStr(),up=HW.filter(h=>h.due_date>=t0),old=HW.filter(h=>h.due_date<t0&&h.due_date>=addD(t0,-14)).reverse();
   function hwCard(h){
     const d=h.due_date,tag=d<t0?['Overdue','#D14363']:d===t0?['Due today','#E8890C']:d===addD(t0,1)?['Due tomorrow','#E8890C']:['Due '+fmtDateLong(d).replace(/ \d{4}$/,''),'#2F6BEB'];
-    return `<div class="pg-c" style="--c:${tag[1]}"><em>${esc(tag[0])}</em><b>${esc(h.title)}</b><span>${esc(h.subject||'')}${many&&B[h.batch_id]?' · '+esc(B[h.batch_id]):''} · by ${esc(h.teacher_name||'Teacher')}</span>${h.details?`<p style="margin:6px 0 0;font-size:13px;white-space:pre-wrap">${esc(h.details)}</p>`:''}${safe(h.link)?`<a class="btn ghost" style="margin-top:8px;display:inline-block" href="${esc(safe(h.link))}" target="_blank" rel="noopener noreferrer">Open attachment ↗</a>`:''}</div>`;
+    return `<div class="pg-c" style="--c:${tag[1]}"><em>${esc(tag[0])}</em><b>${esc(h.title)}</b><span>${esc(h.subject||'')}${many&&B[h.batch_id]?' · '+esc(B[h.batch_id]):''} · by ${esc(h.teacher_name?sirName(h.teacher_name):'Teacher')}</span>${h.details?`<p style="margin:6px 0 0;font-size:13px;white-space:pre-wrap">${esc(h.details)}</p>`:''}${safe(h.link)?`<a class="btn ghost" style="margin-top:8px;display:inline-block" href="${esc(safe(h.link))}" target="_blank" rel="noopener noreferrer">Open attachment ↗</a>`:''}</div>`;
   }
   function homework(){
     return (up.length?up.map(hwCard).join(''):'<div class="card"><p class="muted" style="margin:0">No homework due right now 🎉</p></div>')+(old.length?`<h3 style="margin:16px 0 8px;font-size:14px;color:var(--text-muted)">Earlier</h3>`+old.map(hwCard).join(''):'');
@@ -5874,7 +5877,7 @@ async function member(user,role){
   /* ================= formal navy design: Home (progress rings), Study hub, Me, bottom bar ================= */
   const HD={res:null,att:null,loaded:false,busy:false};let hmDay=todayStr();
   const pct=(a,b)=>b>0?Math.round(a/b*100):null;
-  const TITLES={tt:'Timetable',hw:'Homework',mat:'Materials',tst:'Tests',res:'Results',mist:'Mistakes',doc:'Exam Doctor',dbt:'Doubts',fx:'Formulas',study:'Study',me:'My account'};
+  const TITLES={xn:'Exam notices',tt:'Timetable',hw:'Homework',mat:'Materials',tst:'Tests',res:'Results',mist:'Mistakes',doc:'Exam Doctor',dbt:'Doubts',fx:'Formulas',study:'Study',me:'My account'};
   async function homeLoad(){
     if(HD.loaded||HD.busy)return;HD.busy=true;
     const [r,a]=await Promise.all([paceCloud.rpc('my_results').then(x=>x.data||[]).catch(()=>[]),paceCloud.rpc('my_attendance',{p_days:42}).then(x=>x.error?null:(x.data||[])).catch(()=>null)]);
@@ -5894,7 +5897,7 @@ async function member(user,role){
   const ring=(v,label,lab2)=>`<div class="hm-r"><div class="hm-ring" style="--v:${v==null?0:v}"><b>${v==null?'—':v+'%'}</b></div><span>${label}</span>${lab2?`<small>${lab2}</small>`:''}</div>`;
   function ringsHTML(){
     const sc=HD.res&&HD.res.length?Math.round(HD.res.slice(-10).reduce((a,x)=>a+x.score/x.max_marks*100,0)/Math.min(10,HD.res.length)):null;
-    return ring(HD.loaded?attStats():null,'Attendance',HD.loaded&&!HD.att?'soon':'last 30 days')+ring(sc,'Avg score',HD.res?`last ${Math.min(10,HD.res.length)||0} tests`:'')+ring(syllabus(),'Syllabus','chapters begun');
+    return ring(HD.loaded?attStats():null,'Attendance',HD.loaded&&!HD.att?'soon':'last 30 days')+ring(sc,'Avg score',HD.res?(HD.res.length?`last ${Math.min(10,HD.res.length)} test${HD.res.length>1?'s':''}`:'no tests yet'):'')+ring(syllabus(),'Syllabus','chapters begun');
   }
   function progHTML(){
     if(!HD.loaded)return'<p class="muted" style="margin:6px 0">Loading your progress…</p>';
@@ -5926,16 +5929,19 @@ async function member(user,role){
     const tile=(k,ic,t,s,cls2)=>`<button class="hm-tile${cls2?' '+cls2:''}" data-tab="${k}"><span class="hm-ti">${ic}</span><b>${t}</b><small>${s}</small></button>`;
     const dz=(P.doubts||[]).filter(x=>x.d===t0),dz1=dz[0];
     const tiles=role==='student'?
-      tile('doc','🩺','Exam Doctor','Your 7-day fix plan','blue')+tile('mist','🎯','Mistakes','Revise and retry','gold')+tile('hw','📝','Homework',up.length?up.length+' due':'All done ✓')+tile('dbt','❓','Doubts',dz1?esc(String(dz1.n).split(/\s+/)[0])+' free '+fmt12(dz1.e):'Ask a question')
+      tile('doc','🩺','Exam Doctor','Your 7-day fix plan','blue')+tile('mist','🎯','Mistakes','Revise and retry','gold')+tile('hw','📝','Homework',up.length?up.length+' due':'All done ✓')+tile('dbt','❓','Doubts',dz1?esc(sirName(dz1.n,dz1.sal))+' free '+fmt12(dz1.e):'Ask a question')
      :tile('res','🏅','Results','All test marks','blue')+tile('doc','🩺','Exam Doctor','Check-up summary','gold')+tile('hw','📝','Homework',up.length?up.length+' due':'Nothing due')+tile('tst','🧪','Tests','Upcoming and checked');
-    return `<div class="hm-days">${days.map(chipD).join('')}</div><div id="pgNext">${upNext()}</div>${cls}<div class="hm-grid">${tiles}</div>
+    const xh=window.PXN?PXN.html(user.id,FG):'',xt=(xh.match(/data-xn=/g)||[]).length,xnw=(xh.match(/class="xn-new"/g)||[]).length;
+    const xcd=(xh.match(/<div class="xn-cdi"><b>([^<]*)<\/b><small>([^<]*)<\/small><span>([^<]*)<\/span>/)||[]);
+    const xnCard=xt?`<button class="hm-xn" data-tab="xn"><span class="hm-ti">📢</span><div><b>Exam notices${xnw?` <i>${xnw} new</i>`:''}</b><small>${xcd[3]?esc(xcd[3].replace(/&amp;/g,'&'))+' · '+xcd[1]+' '+xcd[2]:xt+' notice'+(xt>1?'s':'')+' · tap to read'}</small></div><span class="hm-ar">›</span></button>`:'';
+    return `${xnCard}<div class="hm-days">${days.map(chipD).join('')}</div><div id="pgNext">${upNext()}</div>${cls}<div class="hm-grid">${tiles}</div>
       ${installCard()}<div id="pgNotif"></div>${isStu?'<div id="pgQB"></div><div id="pgDPP"></div>':'<div id="pgWR"></div>'}
       <h3 class="hm-h3">Your progress</h3><div id="hmProg">${progHTML()}</div>`;
   }
   function studyHub(){
     const it=(k,ic,t,s)=>`<button class="hm-tile" data-tab="${k}"><span class="hm-ti">${ic}</span><b>${t}</b><small>${s}</small></button>`;
     return `<div class="hm-grid">${it('tt','📅','Timetable','Day by day')+it('hw','📝','Homework',up.length?up.length+' due':'Nothing due')+it('mat','📚','Materials','Papers and notes')+it('tst','🧪','Tests','Attempt and results')+
-      (isStu?it('mist','🎯','Mistakes','Revise and retry'):'')+(window.peDoctor?it('doc','🩺','Exam Doctor','Diagnosis and plan'):'')+(isStu?it('dbt','❓','Doubts','Ask a teacher'):'')+(isStu?it('fx','🧮','Formulas','Daily set and quiz'):'')+(window.PM?it('res','🏅','Results','All marks'):'')}</div>`;
+      (isStu?it('mist','🎯','Mistakes','Revise and retry'):'')+(window.peDoctor?it('doc','🩺','Exam Doctor','Diagnosis and plan'):'')+(isStu?it('dbt','❓','Doubts','Ask a teacher'):'')+(isStu?it('fx','🧮','Formulas','Daily set and quiz'):'')+(window.PM?it('res','🏅','Results','All marks'):'')+(window.PXN?it('xn','📢','Exam notices','Dates and updates'):'')}</div>`;
   }
   function meView(){
     const bl=(P.batches||[]).map(b=>`<div class="hm-sb" style="margin:6px 0"><span>${esc(b.label||'Batch')}</span><b style="font-weight:500">${esc(b.center||'')}</b></div>`).join('');
@@ -5950,13 +5956,13 @@ async function member(user,role){
     return `<nav class="hm-nav">${b('home','🏠','Home',tab==='home')}${b('study','📖','Study',inStudy)}${isStu?b('scan','📷','Scan',false):b('doc','🩺','Doctor',tab==='doc')}${b('res','🏅','Results',tab==='res')}${b('me','👤','Me',tab==='me')}</nav>`;
   }
   function pageHead(){
-    if(tab==='home')return'';const back=['study','me','res'].includes(tab)||(tab==='doc'&&!isStu)?'home':'study';
+    if(tab==='home')return'';const back=['study','me','res','xn'].includes(tab)||(tab==='doc'&&!isStu)?'home':'study';
     return `<div class="hm-ph"><button class="hm-bk" data-tab="${back}" aria-label="Back">‹</button><h2>${esc(TITLES[tab]||'')}</h2></div>`;
   }
   function paint(){
     const chip=(k,t)=>`<button class="pe-chip${tab===k?' act':''}" data-tab="${k}">${t}</button>`,tt0=tab==='home';
     V.classList.add('pe-formal');if(!HD.loaded)homeLoad();
-    V.innerHTML=top+`${tt0?homeHead():''}<div class="pg-wrap">${pageHead()}${tt0&&window.PM?'<div id="pgAN"></div>':''}${tt0&&window.PXN?'<div id="pgXN">'+PXN.html(user.id,FG)+'</div>':''}<div class="pe-filter pg-tabs">${chip('tt','📅 Timetable')}${chip('hw','📝 Homework'+(up.length?' <i class="pg-cnt">'+up.length+'</i>':''))}${chip('mat','📚 Materials')}${chip('tst','🧪 Tests')}${window.PM?chip('res','🏅 Results'):''}${isStu?chip('mist','🎯 Mistakes'):''}${window.peDoctor&&(role==='student'||role==='parent')?chip('doc','🩺 Exam Doctor'):''}${isStu?chip('dbt','❓ Doubts'):''}${isStu?chip('fx','🧮 Formulas'):''}</div>${tab==='tt'||tab==='home'?'<div id="pgDoubt">'+doubtHTML()+'</div>':''}${tab==='hw'?homework():tab==='mat'?materials():tab==='tst'?'<div id="pgTests"></div>':tab==='mist'?'<div id="pgMist"></div>':tab==='doc'?'<div id="pgDoc"></div>':tab==='dbt'?'<div id="pgDbt"></div>':tab==='res'?'<div id="pgRes"></div>':tab==='fx'?formulas():tab==='home'?homeBody():tab==='study'?studyHub():tab==='me'?meView():(isStu?fxTeaser():'')+timetable()}</div>${navHTML()}`;
+    V.innerHTML=top+`${tt0?homeHead():''}<div class="pg-wrap">${pageHead()}${tt0&&window.PM?'<div id="pgAN"></div>':''}${tab==='xn'&&window.PXN?'<div id="pgXN">'+(PXN.html(user.id,FG)||'<div class="hm-empty">No exam notices right now.</div>')+'</div>':''}<div class="pe-filter pg-tabs">${chip('tt','📅 Timetable')}${chip('hw','📝 Homework'+(up.length?' <i class="pg-cnt">'+up.length+'</i>':''))}${chip('mat','📚 Materials')}${chip('tst','🧪 Tests')}${window.PM?chip('res','🏅 Results'):''}${isStu?chip('mist','🎯 Mistakes'):''}${window.peDoctor&&(role==='student'||role==='parent')?chip('doc','🩺 Exam Doctor'):''}${isStu?chip('dbt','❓ Doubts'):''}${isStu?chip('fx','🧮 Formulas'):''}</div>${tab==='tt'||tab==='home'?'<div id="pgDoubt">'+doubtHTML()+'</div>':''}${tab==='hw'?homework():tab==='mat'?materials():tab==='tst'?'<div id="pgTests"></div>':tab==='mist'?'<div id="pgMist"></div>':tab==='doc'?'<div id="pgDoc"></div>':tab==='dbt'?'<div id="pgDbt"></div>':tab==='res'?'<div id="pgRes"></div>':tab==='fx'?formulas():tab==='home'?homeBody():tab==='study'?studyHub():tab==='me'?meView():tab==='xn'?'':(isStu?fxTeaser():'')+timetable()}</div>${navHTML()}`;
     $('pgOut').onclick=signOut;if(tab==='mat'&&window.PLIB&&role==='student')PLIB.student($('pgLib'),user);if(tab==='tst'&&window.peTests)window.peTests($('pgTests'),user,role);if(tab==='mist'&&window.peMistakes)window.peMistakes($('pgMist'),user,role);if(tab==='doc'&&window.peDoctor)window.peDoctor($('pgDoc'),user,role);if(tab==='res'&&window.PM)PM.myResults($('pgRes')).catch(e=>{$('pgRes').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='dbt'&&window.PM)PM.studentDoubts($('pgDbt'),user).catch(e=>{$('pgDbt').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='fx')typeset();window.__pgPop=t=>{tab=t;window.__pgTab=t;if(t==='fx'){fday=todayStr();fmode='day'}paint()};if(window.paceNav)paceNav.refresh();if(isStu&&window.peQuizBanner&&$('pgQB'))peQuizBanner($('pgQB'),user);if(window.PM){PM.annCard($('pgAN'));if(isStu){PM.dppCard($('pgDPP'),user);const sc=$('pgScan');if(sc)sc.onclick=()=>PM.scan()}else if($('pgWR'))PM.parentReport($('pgWR')).catch(()=>{})}if(window.PXN&&$('pgXN'))PXN.bind($('pgXN'),user.id);if(window.paceDiwali)setTimeout(()=>paceDiwali(String((P&&P.name)||'').trim().split(/\s+/)[0]),400);if(window.PNS&&$('pgNotif'))PNS.mount($('pgNotif'),{role,url:location.pathname});
   }
   V.onclick=e=>{
@@ -6120,7 +6126,7 @@ async function publishMembers(){
     Object.entries(byT).forEach(([tid,cl])=>{
       const last=cl.reduce((p,c)=>c.end>p.end?c:p,cl[0]),t=STATE.teachers.find(x=>x.id===tid);
       if(last.end>'16:30')return;   /* not free after 4:30: no doubt session for this teacher that day */
-      if(t&&cof(last))doubts.push({d:date,t:tid,n:t.name,c:cof(last),e:last.end,s:[...new Set(cl.map(c=>c.subject).filter(Boolean))]});
+      if(t&&cof(last))doubts.push({d:date,t:tid,n:t.name,sal:t.salutation||'Sir',c:cof(last),e:last.end,s:[...new Set(cl.map(c=>c.subject).filter(Boolean))]});
     });
   });
   /* one timetable per batch: readable by every student/parent of that batch, even on their first login */
@@ -6129,7 +6135,7 @@ async function publishMembers(){
     const b=STATE.batches.find(x=>x.id===bid);if(!b)return null;
     const cl=STATE.classes.filter(c=>c.batchId===bid||c.secondBatchId===bid).map(c=>({id:c.id,date:c.date,batchId:c.batchId,secondBatchId:c.secondBatchId||null,combinedGroupId:c.combinedGroupId||null,teacherId:c.teacherId,subject:c.subject,chapter:c.chapter,lectureNo:c.lectureNo,start:c.start,end:c.end,isDoubt:!!c.isDoubt,isTest:!!c.isTest,isPractice:!!c.isPractice,isCollege:!!c.isCollege,testKind:c.testKind||'',testTopics:c.testTopics||[],note:c.note||null})),
       tids=new Set(cl.map(c=>c.teacherId));
-    return{batch_id:bid,updated_at:new Date().toISOString(),payload:{batches:[{id:b.id,label:b.label,center:b.center}],teachers:STATE.teachers.filter(t=>tids.has(t.id)).map(t=>({id:t.id,name:t.name,code:t.code||''})),classes:cl,
+    return{batch_id:bid,updated_at:new Date().toISOString(),payload:{batches:[{id:b.id,label:b.label,center:b.center}],teachers:STATE.teachers.filter(t=>tids.has(t.id)).map(t=>({id:t.id,name:t.name,code:t.code||'',sal:t.salutation||'Sir'})),classes:cl,
       materials:(STATE.materials||[]).filter(m=>!m.batchId||m.batchId===bid).map(m=>({id:m.id,title:m.title,url:m.url,kind:m.kind,subject:m.subject||''})),
       doubts:doubts.filter(x=>String(x.c).toLowerCase()===String(b.center||'').toLowerCase()).map(x=>({...x,m:tids.has(x.t)?1:0}))}};
   }).filter(Boolean);
@@ -6138,7 +6144,7 @@ async function publishMembers(){
     const ids=new Set(list.map(x=>x.batch_id)),
       classes=STATE.classes.filter(c=>ids.has(c.batchId)||ids.has(c.secondBatchId)).map(c=>({id:c.id,date:c.date,batchId:c.batchId,secondBatchId:c.secondBatchId||null,combinedGroupId:c.combinedGroupId||null,teacherId:c.teacherId,subject:c.subject,chapter:c.chapter,lectureNo:c.lectureNo,start:c.start,end:c.end,isDoubt:!!c.isDoubt,isTest:!!c.isTest,isPractice:!!c.isPractice,isCollege:!!c.isCollege,testKind:c.testKind||'',testTopics:c.testTopics||[],note:c.note||null})),
       tids=new Set(classes.map(c=>c.teacherId)),batches=STATE.batches.filter(b=>ids.has(b.id)),centers=new Set(batches.map(b=>String(b.center||'').toLowerCase()));
-    return{user_id:uid,updated_at:new Date().toISOString(),payload:{name:list[0].name||'',role:list[0].role,batches:batches.map(b=>({id:b.id,label:b.label,center:b.center})),teachers:STATE.teachers.filter(t=>tids.has(t.id)).map(t=>({id:t.id,name:t.name,code:t.code||''})),classes,
+    return{user_id:uid,updated_at:new Date().toISOString(),payload:{name:list[0].name||'',role:list[0].role,batches:batches.map(b=>({id:b.id,label:b.label,center:b.center})),teachers:STATE.teachers.filter(t=>tids.has(t.id)).map(t=>({id:t.id,name:t.name,code:t.code||'',sal:t.salutation||'Sir'})),classes,
       materials:(STATE.materials||[]).filter(m=>!m.batchId||ids.has(m.batchId)).map(m=>({id:m.id,title:m.title,url:m.url,kind:m.kind,subject:m.subject||''})),
       doubts:doubts.filter(x=>centers.has(String(x.c).toLowerCase())).map(x=>({...x,m:tids.has(x.t)?1:0}))}};
   });
@@ -7249,6 +7255,10 @@ function parentView(box,D){
 .hm-tile:active{transform:scale(.98)}.hm-ti{font-size:22px;line-height:1;margin-bottom:4px}.hm-tile b{font-size:14.5px}.hm-tile small{font-size:12px;color:var(--text-muted)}
 .hm-tile.blue{background:#E6F1FB;border-color:#B5D4F4}.hm-tile.blue b{color:#042C53}.hm-tile.blue small{color:#185FA5}
 .hm-tile.gold{background:#FAEEDA;border-color:#FAC775}.hm-tile.gold b{color:#633806}.hm-tile.gold small{color:#854F0B}
+.hm-xn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#E6F1FB;border:1px solid #B5D4F4;border-radius:14px;padding:12px 14px;margin:0 0 12px;font:inherit;color:#042C53;cursor:pointer}
+.hm-xn div{flex:1;min-width:0}.hm-xn b{display:block;font-size:14.5px}.hm-xn small{display:block;font-size:12.5px;color:#185FA5;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-xn i{font-style:normal;font-size:11px;font-weight:700;background:#E24B4A;color:#fff;border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:2px}.hm-ar{font-size:22px;color:#185FA5}
+:root[data-theme=dark] .hm-xn{background:var(--card);border-color:var(--line);color:var(--text)}
 .hm-h3{margin:18px 2px 8px;font-size:17px}
 .hm-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px}
 .hm-ct{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;font-size:14px;margin-bottom:8px}.hm-ct span{font-weight:400;font-size:12px;color:var(--text-muted)}
