@@ -3951,6 +3951,54 @@ const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','
 const LK=uid=>'pace-mist:'+uid;
 const learnt=uid=>{try{return new Set(JSON.parse(localStorage.getItem(LK(uid))||'[]'))}catch(_){return new Set()}};
 const saveL=(uid,S)=>{try{localStorage.setItem(LK(uid),JSON.stringify([...S].slice(-2000)))}catch(_){}};
+/* "I've redone it" is also saved in the cloud (only the student can add or remove their own), so it follows them to every phone */
+async function syncDone(uid){try{const r=await paceCloud.from('pace_mistake_done').select('item_key').eq('user_id',uid);if(r.error)return;const L=learnt(uid);(r.data||[]).forEach(x=>L.add(x.item_key));saveL(uid,L)}catch(_){}}
+const cloudDone=(k,on)=>{try{(on?paceCloud.from('pace_mistake_done').upsert({item_key:k},{onConflict:'user_id,item_key'}):paceCloud.from('pace_mistake_done').delete().eq('item_key',k)).then(()=>{},()=>{})}catch(_){}};
+
+/* ---- the question itself, cut out of the test's question paper PDF (found by its number in the PDF text) ---- */
+const PQ={docs:{},maps:{},shots:{}};
+PQ.doc=async path=>{if(PQ.docs[path])return PQ.docs[path];
+  PQ.docs[path]=(async()=>{const u=await paceCloud.storage.from('test-files').createSignedUrl(path,600);if(u.error)throw u.error;
+    if(!window.pdfjsLib){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
+    const b=await (await fetch(u.data.signedUrl)).arrayBuffer();return pdfjsLib.getDocument({data:new Uint8Array(b),isEvalSupported:false}).promise})();
+  return PQ.docs[path]};
+/* where every question number starts: [{n,page,x,y,col,w,h}] in reading order */
+PQ.map=async path=>{if(PQ.maps[path])return PQ.maps[path];
+  PQ.maps[path]=(async()=>{const d=await PQ.doc(path),cands=[];
+    for(let p=1;p<=Math.min(d.numPages,60);p++){const pg=await d.getPage(p),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();
+      const it=tc.items.filter(i=>String(i.str).trim()).map(i=>({s:String(i.str).trim(),x:i.transform[4],y:vp.height-i.transform[5],h:Math.abs(i.transform[3])||10}));
+      it.forEach((i,k)=>{const m=i.s.match(/^(?:Q(?:ue(?:stion)?)?\.?\s*)?(\d{1,3})\s*[.):]?(?:\s|$)/i);if(!m)return;
+        const n=+m[1];if(!n||n>300)return;if(!/[.):]|^Q/i.test(i.s)&&i.s.length>4)return;
+        /* must start a line: nothing to its left on the same line within 60pt */
+        if(it.some(o=>o!==i&&Math.abs(o.y-i.y)<i.h*.6&&o.x<i.x-2&&o.x>i.x-60))return;
+        cands.push({n,page:p,x:i.x,y:i.y-i.h,w:vp.width,h:vp.height})})}
+    /* two columns when numbers sit in both halves of the page */
+    /* two columns on a page when question numbers sit in both halves of that page */
+    const twoP={};cands.forEach(c=>{const o=twoP[c.page]||(twoP[c.page]={l:0,r:0});c.x>c.w*.45?o.r++:c.x<c.w*.3&&o.l++});
+    const two=Object.values(twoP).some(o=>o.l>=2&&o.r>=2);
+    cands.forEach(c=>{const o=twoP[c.page];c.two=o.l>=2&&o.r>=2;c.col=c.two&&c.x>c.w*.45?1:0});
+    cands.sort((a,b)=>a.page-b.page||a.col-b.col||a.y-b.y);
+    /* keep a rising sequence 1,2,3… so stray numbers in the text are ignored */
+    /* the longest run 1,2,3… wins, so numbered instructions at the top don't count as questions */
+    const chains=[];for(const c of cands){const ch=chains.filter(x=>x.want===c.n).pop();if(ch){ch.list.push(c);ch.want++}
+      if(!ch&&(c.n===1||(!chains.length&&c.n<=3)))chains.push({list:[c],want:c.n+1})}
+    const out=(chains.sort((x,y)=>y.list.length-x.list.length)[0]||{list:[]}).list;
+    out.two=two;return out})();
+  return PQ.maps[path]};
+PQ.shot=async(path,qno)=>{const key=path+'#'+qno;if(PQ.shots[key])return PQ.shots[key];
+  const M=await PQ.map(path),n=+String(qno).replace(/\D/g,''),i=M.findIndex(c=>c.n===n);if(i<0)return null;
+  const c=M[i],nx=M[i+1],d=await PQ.doc(path),pg=await d.getPage(c.page),S=2,vp=pg.getViewport({scale:S});
+  const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);
+  await pg.render({canvasContext:g,viewport:vp}).promise;
+  const x0=c.two?(c.col?c.w*.48:0):0,x1=c.two?(c.col?c.w:c.w*.52):c.w,y0=Math.max(0,c.y-6),y1=nx&&nx.page===c.page&&nx.col===c.col?nx.y-4:c.h*.95;
+  const o=document.createElement('canvas');o.width=Math.round((x1-x0)*S);o.height=Math.max(40,Math.round((y1-y0)*S));
+  const og=o.getContext('2d');og.drawImage(cv,x0*S,y0*S,o.width,o.height,0,0,o.width,o.height);
+  /* cut the empty space under the last question on a page */
+  try{const px=og.getImageData(0,0,o.width,o.height).data;let last=0;
+    for(let y=o.height-1;y>=0&&!last;y-=2)for(let x=8;x<o.width-8;x+=3){const k=(y*o.width+x)*4;if(px[k]<200&&!(x>o.width-14)){last=y;break}}
+    if(last&&last<o.height-30){const t=document.createElement('canvas');t.width=o.width;t.height=last+24;const tg=t.getContext('2d');tg.fillStyle='#fff';tg.fillRect(0,0,t.width,t.height);tg.drawImage(o,0,0);return PQ.shots[key]=t.toDataURL('image/jpeg',.85)}}catch(_){}
+  return PQ.shots[key]=o.toDataURL('image/jpeg',.85)};
+window.pacePQ=PQ;
 const QUOTES=["Mistakes are proof that you are trying. 💪","Every expert was once a beginner. 🌱","Small steps every day lead to big results. 🚀","Don't stop when you're tired, stop when you're done. 🔥",
  "Success is the sum of small efforts, repeated day in and day out. ✨","Your only competition is who you were yesterday. 🏃","Hard work beats talent when talent doesn't work hard. 🏆","The secret of getting ahead is getting started. ⏳",
  "Believe you can and you're halfway there. 🌟","Practice makes progress, not perfect. 📈","Push yourself, because no one else is going to do it for you. 💥","Dream big, study hard, stay focused. 🎯"];
@@ -3959,7 +4007,7 @@ window.paceQuote=quote;
 
 /* load the student's checked papers + test names */
 async function load(uid){
-  const [t,s]=await Promise.all([paceCloud.from('pace_tests').select('id,title,subject,max_marks,created_at').order('created_at',{ascending:false}),
+  const [t,s]=await Promise.all([paceCloud.from('pace_tests').select('id,title,subject,max_marks,created_at,question_file').order('created_at',{ascending:false}),
     paceCloud.from('pace_test_submissions').select('id,test_id,status,score,max_marks,result').eq('user_id',uid).eq('status','done')]);
   const T=Object.fromEntries((t.data||[]).map(x=>[x.id,x]));
   return (s.data||[]).filter(x=>T[x.test_id]).map(x=>({...x,test:T[x.test_id]})).sort((a,b)=>String(b.test.created_at).localeCompare(String(a.test.created_at)));
@@ -3970,6 +4018,7 @@ window.peMistakes=async function(box,user,role){
   if(!box)return;
   if(role!=='student'){box.innerHTML='<div class="card"><p class="muted" style="margin:0">Mistakes are shown in the student\'s own login.</p></div>';return}
   box.innerHTML='<p class="muted">Loading your mistakes…</p>';
+  await syncDone(user.id);
   let subs=[];try{subs=await load(user.id)}catch(e){box.innerHTML=`<div class="card"><p class="muted">${E(e.message||e)}</p></div>`;return}
   const items=[];
   for(const s of subs)for(const q of ((s.result||{}).questions||[])){
@@ -3993,26 +4042,27 @@ window.peMistakes=async function(box,user,role){
     const L=learnt(user.id),all=items.filter(x=>!subj||x.test.subject===subj),todo=all.filter(x=>!L.has(x.k)),done=all.length-todo.length;
     const pct=all.length?Math.round(done/all.length*100):100,subs_=[...new Set(items.map(x=>x.test.subject).filter(Boolean))];
     const shown=showDone?all:todo;let lastT='';
-    box.innerHTML=`<div class="mx-hero"><h3>🎯 My Mistakes</h3><p>${all.length?`${todo.length} to master · ${done} learnt ✓ — turn every mistake into marks!`:'No mistakes yet — keep it up! 🌟'}</p>
+    box.innerHTML=`<div class="mx-hero"><h3>🎯 My Mistakes</h3><p>${all.length?`${todo.length} to redo · ${done} redone ✓ — solve each one again, then tap “I've redone it”.`:'No mistakes yet — keep it up! 🌟'}</p>
       <div class="mx-bar"><i style="width:${pct}%"></i></div><p style="font-size:12px">${pct}% mastered · ${E(quote())}</p>
       ${todo.length?`<button class="btn" data-qs style="margin-top:10px;background:#fff;color:#6D28D9;border:0;font-weight:800">🧠 Start quiz (${Math.min(10,todo.length)} questions)</button>`:''}</div>
       <div class="mx-tools">${subs_.length>1?`<button class="pe-chip${subj?'':' act'}" data-sj="">All</button>${subs_.map(x=>`<button class="pe-chip${subj===x?' act':''}" data-sj="${E(x)}">${E(x)}</button>`).join('')}`:''}
-        ${done?`<button class="pe-chip${showDone?' act':''}" data-sd>${showDone?'Hide':'Show'} learnt (${done})</button>`:''}</div>
+        ${done?`<button class="pe-chip${showDone?' act':''}" data-sd>${showDone?'Hide':'Show'} redone (${done})</button>`:''}</div>
       ${shown.length?shown.map(x=>{const q=x.q,h=lastT!==x.test.id?`<div class="mx-test">${E(x.test.title)}${x.test.subject?' · '+E(x.test.subject):''}</div>`:'';lastT=x.test.id;
         const your=q.your_answer||(String(q.feedback||'').match(/Your answer:?\s*(.+?)(?:\.\s|\. ?$| is )/)||[])[1]||'';
         const corr=String(q.correct_answer||'').split(/\n|Marking:/)[0].trim(),mark=(String(q.correct_answer||'').match(/Marking:([\s\S]*)/)||[])[1];
         return h+`<div class="mx-card${q.status==='partial'?' part':''}${L.has(x.k)?' mx-done':''}" data-k="${E(x.k)}">
           <div class="mx-q">${E(paceQ(q.q))} <small>· ${E(q.marks)}/${E(q.max)} ${x.blank?'· not attempted':q.status==='partial'?'· partly right':'· wrong'}</small></div>
           ${q.question?`<div class="mx-txt">${E(q.question)}</div>`:''}
-          ${your&&!x.blank?`<div class="mx-your">✗ You wrote: ${E(your)}</div>`:''}
+          ${x.test.question_file?`<div class="mx-qimg" data-qimg="${E(x.test.question_file)}|${E(q.q)}"><button class="btn ghost" data-qshow style="font-size:13px">📄 Show the question</button></div>`:''}
+          ${your&&!x.blank?`<div class="mx-your">✗ You marked: ${E(your)}</div>`:''}
           <div class="mx-ans">${corr?`<b>✓ Correct answer:</b> ${E(corr)}`:''}${mark?`<div style="font-size:12.5px;margin-top:4px;opacity:.85">${E(mark.trim())}</div>`:''}${q.feedback&&!/^Your answer/.test(q.feedback)?`<div style="margin-top:6px">💡 ${E(q.feedback)}</div>`:''}${q.missing?`<div style="margin-top:4px">📌 Remember: ${E(q.missing)}</div>`:''}</div>
-          <div class="mx-b"><button class="btn ghost" data-show>👀 Show correct answer</button>${L.has(x.k)?`<button class="btn ghost" data-un>↺ Practise again</button>`:`<button class="btn primary" data-lr>✓ I've learnt this</button>`}</div></div>`}).join('')
+          <div class="mx-b"><button class="btn ghost" data-show>👀 Show correct answer</button>${L.has(x.k)?`<button class="btn ghost" data-un>↺ Put back in my list</button>`:`<button class="btn primary" data-lr>✓ I've redone it</button>`}</div></div>`}).join('')
         :`<div class="card mx-empty"><div>${all.length?'🏆':'🌟'}</div><h3 style="margin:6px 0">${all.length?'All mistakes mastered!':'Nothing to fix yet'}</h3><p class="muted" style="margin:0">${all.length?'Brilliant work. Every corrected mistake is a mark you will win in the exam.':'When your tests are checked, any wrong answers will appear here so you can learn them.'}</p></div>`}`;
   };
   box.onclick=e=>{
     if(e.target.closest('[data-qs]')){const Ls=learnt(user.id);return startQuiz(items.filter(x=>!subj||x.test.subject===subj).filter(x=>!Ls.has(x.k)))}
     if(quiz){if(e.target.closest('[data-qr]')){quiz.open=true;return drawQuiz()}
-      if(e.target.closest('[data-qy]')){const L=learnt(user.id);L.add(quiz.list[quiz.i].k);saveL(user.id,L);quiz.got++;quiz.i++;quiz.open=false;return drawQuiz()}
+      if(e.target.closest('[data-qy]')){const L=learnt(user.id);L.add(quiz.list[quiz.i].k);saveL(user.id,L);cloudDone(quiz.list[quiz.i].k,true);quiz.got++;quiz.i++;quiz.open=false;return drawQuiz()}
       if(e.target.closest('[data-qn]')){quiz.i++;quiz.open=false;return drawQuiz()}
       if(e.target.closest('[data-qa]')){const Ls=learnt(user.id);return startQuiz(items.filter(x=>!Ls.has(x.k)).length?items.filter(x=>!Ls.has(x.k)):items)}
       if(e.target.closest('[data-qx]')){quiz=null;return draw()}return}
@@ -4021,8 +4071,13 @@ window.peMistakes=async function(box,user,role){
     if(e.target.closest('[data-sd]')){showDone=!showDone;return draw()}
     if(!c)return;
     if(e.target.closest('[data-show]')){c.classList.toggle('open');e.target.closest('[data-show]').textContent=c.classList.contains('open')?'🙈 Hide answer':'👀 Show correct answer';return}
-    if(e.target.closest('[data-lr]')){const L=learnt(user.id);L.add(c.dataset.k);saveL(user.id,L);burst(e.target,18);setTimeout(draw,350);return}
-    if(e.target.closest('[data-un]')){const L=learnt(user.id);L.delete(c.dataset.k);saveL(user.id,L);return draw()}};
+    if(e.target.closest('[data-qshow]')){const h=e.target.closest('[data-qimg]'),[path,qn]=h.dataset.qimg.split('|');h.innerHTML='<p class="muted" style="margin:6px 0;font-size:13px">Opening the question paper…</p>';
+      PQ.shot(path,qn).then(u=>{h.innerHTML=u?`<img src="${u}" alt="Question ${E(qn)}" style="width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;margin:6px 0">`
+        :`<p class="muted" style="margin:6px 0;font-size:13px">Couldn't find Q${E(qn)} in the paper automatically. <a href="#" data-qfull="${E(path)}">Open the full question paper ↗</a></p>`})
+      .catch(er=>{h.innerHTML=`<p class="muted" style="margin:6px 0;font-size:13px">Couldn't open the question paper (${E(er.message||er)}).</p>`});return}
+    if(e.target.closest('[data-qfull]')){e.preventDefault();paceCloud.storage.from('test-files').createSignedUrl(e.target.closest('[data-qfull]').dataset.qfull,600).then(r=>{if(r.data)window.open(r.data.signedUrl,'_blank')});return}
+    if(e.target.closest('[data-lr]')){const L=learnt(user.id);L.add(c.dataset.k);saveL(user.id,L);cloudDone(c.dataset.k,true);burst(e.target,18);setTimeout(draw,350);return}
+    if(e.target.closest('[data-un]')){const L=learnt(user.id);L.delete(c.dataset.k);saveL(user.id,L);cloudDone(c.dataset.k,false);return draw()}};
   if(window.__mxQuizNext){window.__mxQuizNext=0;window.__mxStart()}else draw();
 };
 
@@ -5241,7 +5296,7 @@ PM.omr=async function(el,ctx){
     TS=(t&&t.data)||[];SUBS=(s&&s.data)||[];KEYS={};((k&&k.data)||[]).forEach(x=>KEYS[x.test_id]=x)};
   /* the same paper for several batches = one group */
   const groups=()=>{const m=new Map();TS.forEach(x=>{const g=String(x.title||'').trim().toLowerCase()+'|'+JSON.stringify(x.omr||{});if(!m.has(g))m.set(g,[]);m.get(g).push(x)});return[...m.values()]};
-  let mode='list',F={title:'',batches:new Set(),pat:'jee',n:50,key:'',how:'type',msg:''};
+  let mode='list',F={title:'',batches:new Set(),pat:'jee',n:50,key:'',how:'type',msg:'',qp:null};
   const pat=()=>Object.assign({},OMR_PAT[F.pat],F.pat==='mcq'?{n:Math.max(1,Math.min(200,+F.n||50))}:{});
   const draw=()=>{
     if(mode==='new'){const P=pat(),L=OMR.layout(P),ans=omrParseKey(F.key,L.qs),got=Object.keys(ans).length,miss=L.qs.filter(q=>!ans[q.q]).map(q=>q.q);
@@ -5258,6 +5313,8 @@ PM.omr=async function(el,ctx){
           <textarea id="oeK" rows="4" style="font:15px/1.5 ui-monospace,monospace;letter-spacing:1px" placeholder="${P.type==='jee'?'1A 2C 3B … 21=5 22=12 …':'ABCDBCADAB…'}">${E(F.key)}</textarea>
           <div style="font-size:13px;margin-top:6px">${got===L.qs.length?`<b style="color:#16A34A">✓ All ${got} answers filled</b>`:`<b style="color:${got?'#B45309':'var(--text-muted)'}">${got} of ${L.qs.length} filled</b>${got?` · missing Q${miss.slice(0,12).join(', Q')}${miss.length>12?'…':''}`:''}`}</div>
           ${got?`<details style="margin-top:6px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Check the key</summary><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px;margin-top:6px;font:13px ui-monospace,monospace">${L.qs.map(q=>`<span style="padding:3px 6px;border-radius:6px;background:${ans[q.q]?'color-mix(in srgb,#16A34A 12%,var(--card))':'color-mix(in srgb,#E11D48 12%,var(--card))'}">${q.q}: <b>${E(ans[q.q]||'–')}</b></span>`).join('')}</div></details>`:''}</div>
+        <div class="field"><label>5 · Question paper (PDF, optional)</label><button type="button" class="btn ghost" data-qppick>${F.qp?'📄 '+E(F.qp.name)+' · change':'📄 Add question paper'}</button><input type="file" id="oeQP" accept="application/pdf" hidden>
+          <small class="muted" style="display:block;margin-top:4px">Students then see each question they got wrong, cut from this paper, in their 🎯 Mistakes.</small></div>
         <button class="btn primary" data-create style="min-height:48px;width:100%;box-sizing:border-box;justify-content:center">✓ Create for ${F.batches.size||'the chosen'} batch${F.batches.size===1?'':'es'}</button><p class="muted" data-msg style="font-size:13px;margin:8px 0 0">${E(F.msg)}</p></div>`;
       return}
     const G=groups();
@@ -5267,12 +5324,16 @@ PM.omr=async function(el,ctx){
           <div class="muted" style="font-size:13px;margin-top:2px">${g.map(t=>E(bn(t.batch_id))).join(', ')} · ${P.type==='jee'?'JEE Main':P.n===180?'NEET':P.n+' MCQ'} · out of ${E(x.max_marks)}</div>
           <div style="font-size:13px;margin-top:6px">${keyOk?'🔑 Key ready':'<span style="color:var(--coral)">🔑 No answer key</span>'} · ✅ ${done} sheet${done===1?'':'s'} checked</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-upb="${i}">📤 Upload filled sheets</button><input type="file" accept="image/*,application/pdf" multiple data-up="${i}" hidden>
-            <button class="btn ghost" data-print="${i}">🖨️ Print sheet</button><button class="btn ghost" data-cam="${i}">📷 Camera / roll numbers</button></div></div>`}).join('')
+            <button class="btn ghost" data-print="${i}">🖨️ Print sheet</button><button class="btn ghost" data-cam="${i}">📷 Camera / roll numbers</button><button class="btn ghost" data-qpadd="${i}">${x.question_file?'📄 Replace question paper':'📄 Add question paper'}</button><input type="file" accept="application/pdf" data-qpf="${i}" hidden></div></div>`}).join('')
         :'<div class="card" style="margin-top:12px"><p class="muted" style="margin:0">No OMR tests yet. Tap <b>➕ New OMR test</b>.</p></div>'}`};
   await load();draw();
   el.oninput=e=>{const t=e.target;if(t.id==='oeT')F.title=t.value;else if(t.id==='oeN'){F.n=t.value;draw();el.querySelector('#oeN').focus()}else if(t.id==='oeK'){F.key=t.value;const p0=t.selectionStart;draw();const k=el.querySelector('#oeK');k.focus();try{k.setSelectionRange(p0,p0)}catch(_){}}};
   el.onchange=async e=>{const t=e.target;
     if(t.dataset.b!=null){t.checked?F.batches.add(t.dataset.b):F.batches.delete(t.dataset.b);return draw()}
+    if(t.id==='oeQP'){const f=t.files[0];t.value='';if(f&&(!/\.pdf$/i.test(f.name)||f.size>10*1024*1024)){F.msg='The question paper must be a PDF up to 10 MB.';return draw()}F.qp=f||null;return draw()}
+    if(t.dataset.qpf!=null){const g=groups()[+t.dataset.qpf],f=t.files[0];t.value='';if(!g||!f)return;if(!/\.pdf$/i.test(f.name)||f.size>10*1024*1024)return toast('The question paper must be a PDF up to 10 MB',1);
+      toast('Uploading the question paper…');for(const x of g){const r=await paceCloud.storage.from('test-files').upload(x.id+'/question.pdf',f,{contentType:'application/pdf',upsert:true});if(r.error)return toast('Upload failed: '+r.error.message,1);await paceCloud.from('pace_tests').update({question_file:x.id+'/question.pdf'}).eq('id',x.id)}
+      toast('Question paper added ✓ Students will see the questions in their Mistakes.');await load();draw();return}
     if(t.id==='oeKS'){const f=t.files[0];t.value='';if(!f)return;F.msg='Reading the key sheet…';draw();
       try{let c;if(/pdf/i.test(f.type)){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
           const d=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise,pg=await d.getPage(1),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:1700/Math.max(v0.width,v0.height)});
@@ -5284,7 +5345,9 @@ PM.omr=async function(el,ctx){
       catch(err){F.msg='Could not read the key sheet: '+(err.message||err)}draw();return}
     if(t.dataset.up!=null){const g=groups()[+t.dataset.up],files=[...t.files];t.value='';if(g&&files.length)PM.omrBulk(g,files,g.map(x=>bn(x.batch_id)).join(', '),async()=>{await load();draw()})}};
   el.onclick=async e=>{const b=e.target.closest('button,[data-how]');if(!b)return;
-    if(b.dataset.new!=null){mode='new';F={title:'',batches:new Set(),pat:'jee',n:50,key:'',how:'type',msg:''};return draw()}
+    if(b.dataset.new!=null){mode='new';F={title:'',batches:new Set(),pat:'jee',n:50,key:'',how:'type',msg:'',qp:null};return draw()}
+    if(b.dataset.qppick!=null)return el.querySelector('#oeQP').click();
+    if(b.dataset.qpadd!=null){const f=el.querySelector(`[data-qpf="${b.dataset.qpadd}"]`);if(f)f.click();return}
     if(b.dataset.back!=null){mode='list';return draw()}
     if(b.dataset.pat){F.pat=b.dataset.pat;return draw()}
     if(b.dataset.how){F.how=b.dataset.how;return draw()}
@@ -5304,7 +5367,9 @@ PM.omr=async function(el,ctx){
         const a=await paceCloud.from('pace_tests').insert({batch_id:bid,title,subject:'',max_marks:max,question_text:'',reveal_key:true,answer_mode:'omr',omr}).select('id').single();
         if(a.error){b.disabled=false;b.textContent='✓ Create';return m.textContent='Could not create for '+bn(bid)+': '+a.error.message}
         const k=await paceCloud.from('pace_test_keys').upsert({test_id:a.data.id,scheme_text:omrKeyText(ans,L.qs),key_json:{src:'typed',ai:false,items,made_at:new Date().toISOString()}},{onConflict:'test_id'});
-        if(k.error){b.disabled=false;b.textContent='✓ Create';return m.textContent='Test made, but the key could not be saved: '+k.error.message}}
+        if(k.error){b.disabled=false;b.textContent='✓ Create';return m.textContent='Test made, but the key could not be saved: '+k.error.message}
+        if(F.qp){const u=await paceCloud.storage.from('test-files').upload(a.data.id+'/question.pdf',F.qp,{contentType:'application/pdf',upsert:true});
+          if(!u.error)await paceCloud.from('pace_tests').update({question_file:a.data.id+'/question.pdf'}).eq('id',a.data.id)}}
       toast(`OMR test ready ✓ for ${F.batches.size} batch${F.batches.size>1?'es':''}. Print the sheet and upload the filled ones here.`);mode='list';await load();draw()}};
 };
 
