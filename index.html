@@ -5729,10 +5729,10 @@ async function member(user,role){
   if(!P){V.innerHTML=top+`<div class="pg-wrap"><div class="card"><h2>Almost there</h2><p class="muted">${error?esc(error.message):'Your timetable will appear as soon as the administrator publishes it.'}</p><button class="btn primary" id="pgRef">Refresh</button></div></div>`;$('pgOut').onclick=signOut;$('pgRef').onclick=()=>member(user,role);return}
   const TC=Object.fromEntries((P.teachers||[]).map(t=>[t.id,String(t.code||'').toUpperCase()])),chap=(c,b)=>{const i=window.PCH&&PCH.info(c,P.classes,id=>TC[id],b||c.batchId);return i&&!i.none?i:null};
   const T=Object.fromEntries((P.teachers||[]).map(t=>[t.id,t.name])),B=Object.fromEntries((P.batches||[]).map(b=>[b.id,b.label])),many=(P.batches||[]).length>1;
-  let day=todayStr(),tab=window.__pgTab||'tt',sub='',fday=todayStr();
+  let day=todayStr(),tab=window.__pgTab||'home',sub='',fday=todayStr();
   const FG=window.paceFormulaGrade?paceFormulaGrade(P.batches):'xii';
   const isStu=role==='student'&&!!window.PACE_FORMULAS&&!!FG;
-  if(tab==='fx'&&!isStu)tab='tt';
+  if((tab==='fx'||tab==='mist'||tab==='dbt')&&!isStu)tab='home';
   function fxTeaser(){
     const d=window.paceDailyFormulas(todayStr(),FG),tp=[...new Set(d.items.map(x=>x.topic))];
     let st=0,dn=false;try{const o=JSON.parse(localStorage.getItem('pace-fx:'+user.id)||'{}')||{},D=o.done||{};dn=D[todayStr()]!=null;let x=todayStr();if(!dn)x=addD(x,-1);while(D[x]!=null){st++;x=addD(x,-1)}}catch(_){}
@@ -5870,9 +5870,93 @@ async function member(user,role){
     return '<div id="pgLib"></div>'+(subs.length?`<div class="pe-filter"><button class="pe-chip${sub?'':' act'}" data-sub="">All</button>${subs.map(s=>`<button class="pe-chip${sub===s?' act':''}" data-sub="${esc(s)}">${esc(s)}</button>`).join('')}</div>`:'')+
     (L.length?L.map(m=>{const k=KIND[m.kind]||KIND.link;return `<div class="pm-row"><span class="pm-ic" style="--c:${k[1]}">${k[0]}</span><div><b>${esc(m.title)}</b><span>${esc(m.subject||'General')}</span></div>${safe(m.url)?`<a href="${esc(safe(m.url))}" target="_blank" rel="noopener noreferrer" title="Open">↗</a>`:''}</div>`}).join(''):'<div class="card" data-nomat><p class="muted" style="margin:0">No other study materials yet.</p></div>');
   }
+
+  /* ================= formal navy design: Home (progress rings), Study hub, Me, bottom bar ================= */
+  const HD={res:null,att:null,loaded:false,busy:false};let hmDay=todayStr();
+  const pct=(a,b)=>b>0?Math.round(a/b*100):null;
+  const TITLES={tt:'Timetable',hw:'Homework',mat:'Materials',tst:'Tests',res:'Results',mist:'Mistakes',doc:'Exam Doctor',dbt:'Doubts',fx:'Formulas',study:'Study',me:'My account'};
+  async function homeLoad(){
+    if(HD.loaded||HD.busy)return;HD.busy=true;
+    const [r,a]=await Promise.all([paceCloud.rpc('my_results').then(x=>x.data||[]).catch(()=>[]),paceCloud.rpc('my_attendance',{p_days:42}).then(x=>x.error?null:(x.data||[])).catch(()=>null)]);
+    HD.res=r.filter(x=>!x.absent&&x.score!=null&&+x.max_marks>0).sort((x,y)=>String(x.test_date||'').localeCompare(String(y.test_date||'')));HD.att=a;HD.loaded=true;HD.busy=false;
+    if(tab==='home'&&V.classList.contains('open')){const sy=V.scrollTop;paint();V.scrollTop=sy}
+  }
+  function syllabus(){
+    const R=(window.PCH&&PCH.rows)||[],t0=todayStr();let tot=0,done=0;
+    const tracks=[...new Set((P.batches||[]).map(b=>window.paceTrack?paceTrack(b):null).filter(Boolean))];if(!tracks.length||!window.PACE_PLANNER)return null;
+    const seen=new Set(R.filter(r=>(P.batches||[]).some(b=>String(b.id)===String(r.batch_id))&&r.from_date<=t0).map(r=>String(r.name).toLowerCase()));
+    tracks.forEach(tr=>Object.values(PACE_PLANNER[tr]||{}).forEach(L=>L.forEach(([n,l])=>{tot+=+l||1;if(seen.has(String(n).toLowerCase()))done+=+l||1})));
+    return tot?Math.round(done/tot*100):null;
+  }
+  function attStats(){
+    if(!HD.att)return null;const L=HD.att.filter(x=>x.class_date>=addD(todayStr(),-30));let s=0,p=0;L.forEach(x=>{s+=+x.sessions||0;p+=Math.min(+x.present||0,+x.sessions||0)});return s?pct(p,s):null;
+  }
+  const ring=(v,label,lab2)=>`<div class="hm-r"><div class="hm-ring" style="--v:${v==null?0:v}"><b>${v==null?'—':v+'%'}</b></div><span>${label}</span>${lab2?`<small>${lab2}</small>`:''}</div>`;
+  function ringsHTML(){
+    const sc=HD.res&&HD.res.length?Math.round(HD.res.slice(-10).reduce((a,x)=>a+x.score/x.max_marks*100,0)/Math.min(10,HD.res.length)):null;
+    return ring(HD.loaded?attStats():null,'Attendance',HD.loaded&&!HD.att?'soon':'last 30 days')+ring(sc,'Avg score',HD.res?`last ${Math.min(10,HD.res.length)||0} tests`:'')+ring(syllabus(),'Syllabus','chapters begun');
+  }
+  function progHTML(){
+    if(!HD.loaded)return'<p class="muted" style="margin:6px 0">Loading your progress…</p>';
+    let h='';const R=(HD.res||[]).slice(-8);
+    if(R.length>=2){const W=300,H=70,pts=R.map((x,i)=>[8+i*(W-16)/(R.length-1),H-8-(x.score/x.max_marks)*(H-16)]);
+      h+=`<div class="hm-card"><div class="hm-ct">Score trend <span>${R.length} recent tests</span></div><svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Score trend"><polyline points="${pts.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#185FA5" stroke-width="2.4" stroke-linejoin="round"/>${pts.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i===pts.length-1?4:2.6}" fill="${i===pts.length-1?'#EF9F27':'#185FA5'}"><title>${esc(R[i].title)}: ${Math.round(R[i].score/R[i].max_marks*100)}%</title></circle>`).join('')}</svg>
+        <div class="hm-tl"><span>${esc(R[0].title)}</span><b>${Math.round(R[R.length-1].score/R[R.length-1].max_marks*100)}% latest</b></div></div>`}
+    const S={};(HD.res||[]).forEach(x=>{const k=x.subject||'Other';(S[k]=S[k]||[]).push(x.score/x.max_marks*100)});
+    const SL=Object.entries(S).map(([k,v])=>[k,Math.round(v.reduce((a,b)=>a+b,0)/v.length)]).sort((a,b)=>b[1]-a[1]);
+    if(SL.length)h+=`<div class="hm-card"><div class="hm-ct">Subject performance</div>${SL.map(([k,v])=>`<div class="hm-sb"><span>${esc(k)}</span><b>${v}%</b></div><div class="hm-bar"><i style="width:${Math.max(3,v)}%"></i></div>`).join('')}</div>`;
+    if(HD.att&&HD.att.length){const by={};HD.att.forEach(x=>by[x.class_date]=x);
+      const end=todayStr(),start=addD(end,-34),mon=addD(start,-((new Date(start+'T00:00:00').getDay()+6)%7)),cells=[];
+      for(let d=mon;d<=end;d=addD(d,1)){const x=by[d],c=!x?'':(+x.present>=+x.sessions?'p':+x.present>0?'h':'a');cells.push(`<i class="${c}" title="${esc(fmtDateLong(d))}${x?` · ${x.present}/${x.sessions}`:''}"></i>`)}
+      h+=`<div class="hm-card"><div class="hm-ct">Attendance calendar <span>last 5 weeks</span></div><div class="hm-cal">${['M','T','W','T','F','S','S'].map(d=>`<em>${d}</em>`).join('')}${cells.join('')}</div><div class="hm-lg"><i class="p"></i>Present <i class="h"></i>Partly <i class="a"></i>Absent <i></i>No class</div></div>`}
+    return h||'<p class="muted" style="margin:6px 0">Your charts appear after your first test results.</p>';
+  }
+  function homeHead(){
+    const kid=role==='parent'&&HD.res&&HD.res[0]&&HD.res[0].child?String(HD.res[0].child):'';
+    const nm=kid||(P&&P.name)||'',bl=(P.batches||[]).map(b=>[b.label,b.center].filter(Boolean).join(' · ')).filter(Boolean).join(', ');
+    return `<div class="hm-head"><div class="hm-nm">${role==='parent'?(kid?esc(kid.split(/\s+/)[0])+"'s progress":'Your child’s progress'):esc(nm||'Welcome')}</div><div class="hm-sub">${esc(bl)}</div><div class="hm-rings" id="hmRings">${ringsHTML()}</div></div>`;
+  }
+  function homeBody(){
+    const t0=todayStr(),days=[t0];for(let i=1;i<=14&&days.length<6;i++){const d=addD(t0,i);if(P.classes.some(c=>c.date===d))days.push(d)}
+    if(!days.includes(hmDay))hmDay=t0;
+    const L=P.classes.filter(c=>c.date===hmDay).sort((a,b)=>a.start.localeCompare(b.start));
+    const chipD=d=>`<button class="hm-day${d===hmDay?' act':''}" data-hd="${d}">${d===t0?'Today':esc(dayName(d).slice(0,3)+' '+(+d.slice(8)))}</button>`;
+    const nm=c=>c.isCollege?'College lecture':c.isTest?esc(paceClassTitle(c)):c.isDoubt?'Doubt session':c.isPractice?esc(c.subject||'Practice'):esc(c.subject||'Class')+((i=>i?' · '+esc(i.name)+' L'+i.no:'')(chap(c)));
+    const cls=L.length?L.map(c=>`<button class="hm-cls" style="--c:${col(c)}" data-goday="${hmDay}"><em>${fmt12(c.start)} – ${fmt12(c.end)}${T[c.teacherId]?' · '+esc(T[c.teacherId]):''}</em><b>${nm(c)}</b>${c.note?`<small>Note: ${esc(c.note)}</small>`:''}</button>`).join(''):`<div class="hm-empty">No classes ${hmDay===t0?'today':'on this day'} 🎉</div>`;
+    const tile=(k,ic,t,s,cls2)=>`<button class="hm-tile${cls2?' '+cls2:''}" data-tab="${k}"><span class="hm-ti">${ic}</span><b>${t}</b><small>${s}</small></button>`;
+    const dz=(P.doubts||[]).filter(x=>x.d===t0),dz1=dz[0];
+    const tiles=role==='student'?
+      tile('doc','🩺','Exam Doctor','Your 7-day fix plan','blue')+tile('mist','🎯','Mistakes','Revise and retry','gold')+tile('hw','📝','Homework',up.length?up.length+' due':'All done ✓')+tile('dbt','❓','Doubts',dz1?esc(String(dz1.n).split(/\s+/)[0])+' free '+fmt12(dz1.e):'Ask a question')
+     :tile('res','🏅','Results','All test marks','blue')+tile('doc','🩺','Exam Doctor','Check-up summary','gold')+tile('hw','📝','Homework',up.length?up.length+' due':'Nothing due')+tile('tst','🧪','Tests','Upcoming and checked');
+    return `<div class="hm-days">${days.map(chipD).join('')}</div><div id="pgNext">${upNext()}</div>${cls}<div class="hm-grid">${tiles}</div>
+      ${installCard()}<div id="pgNotif"></div>${isStu?'<div id="pgQB"></div><div id="pgDPP"></div>':'<div id="pgWR"></div>'}
+      <h3 class="hm-h3">Your progress</h3><div id="hmProg">${progHTML()}</div>`;
+  }
+  function studyHub(){
+    const it=(k,ic,t,s)=>`<button class="hm-tile" data-tab="${k}"><span class="hm-ti">${ic}</span><b>${t}</b><small>${s}</small></button>`;
+    return `<div class="hm-grid">${it('tt','📅','Timetable','Day by day')+it('hw','📝','Homework',up.length?up.length+' due':'Nothing due')+it('mat','📚','Materials','Papers and notes')+it('tst','🧪','Tests','Attempt and results')+
+      (isStu?it('mist','🎯','Mistakes','Revise and retry'):'')+(window.peDoctor?it('doc','🩺','Exam Doctor','Diagnosis and plan'):'')+(isStu?it('dbt','❓','Doubts','Ask a teacher'):'')+(isStu?it('fx','🧮','Formulas','Daily set and quiz'):'')+(window.PM?it('res','🏅','Results','All marks'):'')}</div>`;
+  }
+  function meView(){
+    const bl=(P.batches||[]).map(b=>`<div class="hm-sb" style="margin:6px 0"><span>${esc(b.label||'Batch')}</span><b style="font-weight:500">${esc(b.center||'')}</b></div>`).join('');
+    return `<div class="hm-card" style="text-align:center"><div class="hm-av">${esc(String((P&&P.name)||'P').trim().charAt(0).toUpperCase())}</div><div class="hm-nm" style="color:var(--text)">${esc((P&&P.name)||'')}</div><div class="muted" style="font-size:13px">${esc(LABEL[role]||'')}</div></div>
+      ${bl?`<div class="hm-card"><div class="hm-ct">My batches</div>${bl}</div>`:''}${installCard()}
+      <button class="btn ghost" data-me="theme" style="width:100%;box-sizing:border-box;margin:0 0 10px;min-height:46px;justify-content:center">🌓 Light / dark mode</button>
+      <button class="btn ghost" data-me="out" style="width:100%;box-sizing:border-box;min-height:46px;justify-content:center;color:var(--coral)">Sign out</button>`;
+  }
+  function navHTML(){
+    const b=(k,ic,t,act)=>`<button class="${act?'on':''}" ${k==='scan'?'data-scan="1"':`data-tab="${k}"`}><span>${ic}</span>${t}</button>`;
+    const inStudy=['study','tt','hw','mat','tst','mist','dbt','fx'].includes(tab);
+    return `<nav class="hm-nav">${b('home','🏠','Home',tab==='home')}${b('study','📖','Study',inStudy)}${isStu?b('scan','📷','Scan',false):b('doc','🩺','Doctor',tab==='doc')}${b('res','🏅','Results',tab==='res')}${b('me','👤','Me',tab==='me')}</nav>`;
+  }
+  function pageHead(){
+    if(tab==='home')return'';const back=['study','me','res'].includes(tab)||(tab==='doc'&&!isStu)?'home':'study';
+    return `<div class="hm-ph"><button class="hm-bk" data-tab="${back}" aria-label="Back">‹</button><h2>${esc(TITLES[tab]||'')}</h2></div>`;
+  }
   function paint(){
-    const chip=(k,t)=>`<button class="pe-chip${tab===k?' act':''}" data-tab="${k}">${t}</button>`,tt0=tab==='tt';
-    V.innerHTML=top+`<div class="pg-wrap">${tt0?hero():''}${tt0&&window.PM?'<div id="pgAN"></div>':''}${tt0&&window.PXN?'<div id="pgXN">'+PXN.html(user.id,FG)+'</div>':''}<div class="pe-filter pg-tabs">${chip('tt','📅 Timetable')}${chip('hw','📝 Homework'+(up.length?' <i class="pg-cnt">'+up.length+'</i>':''))}${chip('mat','📚 Materials')}${chip('tst','🧪 Tests')}${window.PM?chip('res','🏅 Results'):''}${isStu?chip('mist','🎯 Mistakes'):''}${window.peDoctor&&(role==='student'||role==='parent')?chip('doc','🩺 Exam Doctor'):''}${isStu?chip('dbt','❓ Doubts'):''}${isStu?chip('fx','🧮 Formulas'):''}</div>${tt0?'<div id="pgNext">'+upNext()+'</div>'+installCard()+'<div id="pgNotif"></div>'+(isStu?'<div id="pgQB"></div><div id="pgDPP"></div><button class="btn ghost" id="pgScan" style="width:100%;margin:0 0 12px;min-height:44px;font-weight:800">📷 Scan attendance QR</button>':'<div id="pgWR"></div>'):''}<div id="pgDoubt">${doubtHTML()}</div>${tab==='hw'?homework():tab==='mat'?materials():tab==='tst'?'<div id="pgTests"></div>':tab==='mist'?'<div id="pgMist"></div>':tab==='doc'?'<div id="pgDoc"></div>':tab==='dbt'?'<div id="pgDbt"></div>':tab==='res'?'<div id="pgRes"></div>':tab==='fx'?formulas():(isStu?fxTeaser():'')+timetable()}</div>`;
+    const chip=(k,t)=>`<button class="pe-chip${tab===k?' act':''}" data-tab="${k}">${t}</button>`,tt0=tab==='home';
+    V.classList.add('pe-formal');if(!HD.loaded)homeLoad();
+    V.innerHTML=top+`${tt0?homeHead():''}<div class="pg-wrap">${pageHead()}${tt0&&window.PM?'<div id="pgAN"></div>':''}${tt0&&window.PXN?'<div id="pgXN">'+PXN.html(user.id,FG)+'</div>':''}<div class="pe-filter pg-tabs">${chip('tt','📅 Timetable')}${chip('hw','📝 Homework'+(up.length?' <i class="pg-cnt">'+up.length+'</i>':''))}${chip('mat','📚 Materials')}${chip('tst','🧪 Tests')}${window.PM?chip('res','🏅 Results'):''}${isStu?chip('mist','🎯 Mistakes'):''}${window.peDoctor&&(role==='student'||role==='parent')?chip('doc','🩺 Exam Doctor'):''}${isStu?chip('dbt','❓ Doubts'):''}${isStu?chip('fx','🧮 Formulas'):''}</div>${tab==='tt'||tab==='home'?'<div id="pgDoubt">'+doubtHTML()+'</div>':''}${tab==='hw'?homework():tab==='mat'?materials():tab==='tst'?'<div id="pgTests"></div>':tab==='mist'?'<div id="pgMist"></div>':tab==='doc'?'<div id="pgDoc"></div>':tab==='dbt'?'<div id="pgDbt"></div>':tab==='res'?'<div id="pgRes"></div>':tab==='fx'?formulas():tab==='home'?homeBody():tab==='study'?studyHub():tab==='me'?meView():(isStu?fxTeaser():'')+timetable()}</div>${navHTML()}`;
     $('pgOut').onclick=signOut;if(tab==='mat'&&window.PLIB&&role==='student')PLIB.student($('pgLib'),user);if(tab==='tst'&&window.peTests)window.peTests($('pgTests'),user,role);if(tab==='mist'&&window.peMistakes)window.peMistakes($('pgMist'),user,role);if(tab==='doc'&&window.peDoctor)window.peDoctor($('pgDoc'),user,role);if(tab==='res'&&window.PM)PM.myResults($('pgRes')).catch(e=>{$('pgRes').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='dbt'&&window.PM)PM.studentDoubts($('pgDbt'),user).catch(e=>{$('pgDbt').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='fx')typeset();window.__pgPop=t=>{tab=t;window.__pgTab=t;if(t==='fx'){fday=todayStr();fmode='day'}paint()};if(window.paceNav)paceNav.refresh();if(isStu&&window.peQuizBanner&&$('pgQB'))peQuizBanner($('pgQB'),user);if(window.PM){PM.annCard($('pgAN'));if(isStu){PM.dppCard($('pgDPP'),user);const sc=$('pgScan');if(sc)sc.onclick=()=>PM.scan()}else if($('pgWR'))PM.parentReport($('pgWR')).catch(()=>{})}if(window.PXN&&$('pgXN'))PXN.bind($('pgXN'),user.id);if(window.paceDiwali)setTimeout(()=>paceDiwali(String((P&&P.name)||'').trim().split(/\s+/)[0]),400);if(window.PNS&&$('pgNotif'))PNS.mount($('pgNotif'),{role,url:location.pathname});
   }
   V.onclick=e=>{
@@ -5886,6 +5970,11 @@ async function member(user,role){
     if(qa&&Q&&Q.ans==null){Q.ans=+qa.dataset.qa;const q=Q.qs[Q.i];if(q.opts[Q.ans]===q.a)Q.score++;paint();return}
     if(qn&&Q){Q.i++;Q.ans=null;if(Q.i>=Q.qs.length){const t=todayStr();FX.done[t]=Math.max(FX.done[t]??0,Q.score);fxSave()}paint();return}
     if(sb){const k=+sb.dataset.star,i=FX.stars.indexOf(k);if(i>=0)FX.stars.splice(i,1);else FX.stars.push(k);fxSave();paint();return}
+    const hd=e.target.closest('[data-hd]'),gd=e.target.closest('[data-goday]'),sc=e.target.closest('[data-scan]'),me=e.target.closest('[data-me]');
+    if(hd){hmDay=hd.dataset.hd;paint();return}
+    if(gd){day=gd.dataset.goday;const pv=tab;tab='tt';window.__pgTab=tab;if(window.paceNav)paceNav.push({pgTab:tab},{pgTab:pv});paint();window.scrollTo({top:0});return}
+    if(sc){if(window.PM&&PM.scan)PM.scan();return}
+    if(me){if(me.dataset.me==='out')return signOut();const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;try{localStorage.setItem('pace-theme',t)}catch(_){}return}
     if(k){const pv=tab;tab=k.dataset.tab;window.__pgTab=tab;if(tab==='fx'){fday=todayStr();fmode='day'}if(window.paceNav&&pv!==tab)paceNav.push({pgTab:tab},{pgTab:pv});paint();window.scrollTo({top:0})}else if(s){sub=s.dataset.sub;paint()}
     else if(d){day=d.dataset.d;paint()}else if(w){day=addD(day,+w.dataset.w);paint()}
   };
@@ -7123,4 +7212,62 @@ function parentView(box,D){
 })();
 </script>
 
+
+<!-- ===== Formal navy design for the student / parent app ===== -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
+<style id="pace-formal-css">
+#peMember.pe-formal{--navy:#042C53;--navy2:#0C447C;--acc:#185FA5;--gold:#EF9F27;--gold2:#BA7517;background:#F4F6FA}
+:root[data-theme=dark] #peMember.pe-formal{background:var(--paper)}
+#peMember.pe-formal .pg-top{background:var(--navy);border-bottom:0;padding:12px 16px}
+#peMember.pe-formal .pe-day.act{background:#042C53!important;border-color:#042C53!important;color:#fff!important}
+#peMember.pe-formal .pe-day.today:not(.act){border-color:#EF9F27}
+#peMember.pe-formal .pg-top b{font-family:'Source Serif 4',Georgia,serif;font-weight:600;letter-spacing:.3px}
+#peMember.pe-formal .pg-top #pgOut{display:none}
+#peMember.pe-formal .pg-tabs{display:none}
+#peMember.pe-formal .pg-wrap{padding:14px 14px 96px}
+#peMember.pe-formal h2,#peMember.pe-formal h3{font-family:'Source Serif 4',Georgia,serif;font-weight:600}
+#peMember.pe-formal .btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+#peMember.pe-formal .pe-chip.act{background:var(--navy);border-color:var(--navy);color:#fff}
+#peMember.pe-formal .card,#peMember.pe-formal .pg-c{box-shadow:none;border:1px solid var(--line)}
+#peMember.pe-formal .pg-c{border-left:4px solid var(--c)}
+#peMember.pe-formal .mx-hero,#peMember.pe-formal .dx-hero{background:var(--navy);box-shadow:none;border-bottom:3px solid var(--gold)}
+.hm-head{background:var(--navy,#042C53);color:#fff;text-align:center;padding:18px 16px 20px;border-bottom:3px solid var(--gold,#EF9F27)}
+.hm-nm{font:600 21px 'Source Serif 4',Georgia,serif;letter-spacing:.2px}
+.hm-sub{font-size:12.5px;color:#B5D4F4;margin-top:2px}
+.hm-rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:420px;margin:14px auto 0}
+.hm-r{display:flex;flex-direction:column;align-items:center;gap:4px}.hm-r span{font-size:12.5px;color:#E6F1FB}.hm-r small{font-size:10.5px;color:#85B7EB;margin-top:-3px}
+.hm-ring{--v:0;width:74px;height:74px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--gold,#EF9F27) calc(var(--v)*1%),#185FA5 0);transition:background .6s}
+.hm-ring b{width:60px;height:60px;border-radius:50%;background:var(--navy,#042C53);display:grid;place-items:center;font:600 16px 'Source Serif 4',Georgia,serif}
+.hm-days{display:flex;gap:8px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px;scrollbar-width:none}.hm-days::-webkit-scrollbar{display:none}
+.hm-day{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:99px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer}
+.hm-day.act{background:var(--navy,#042C53);border-color:var(--navy,#042C53);color:#fff;font-weight:600}
+.hm-cls{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:0 12px 12px 0;padding:10px 12px;margin:0 0 8px;font:inherit;color:var(--text);cursor:pointer}
+.hm-cls em{display:block;font-style:normal;font-size:12px;color:var(--text-muted)}.hm-cls b{display:block;font-size:14.5px;margin-top:2px}.hm-cls small{display:block;font-size:12px;color:#854F0B;margin-top:2px}
+.hm-empty{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--text-muted);font-size:13.5px;margin-bottom:8px}
+.hm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.hm-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font:inherit;color:var(--text);cursor:pointer;min-height:92px;transition:transform .08s}
+.hm-tile:active{transform:scale(.98)}.hm-ti{font-size:22px;line-height:1;margin-bottom:4px}.hm-tile b{font-size:14.5px}.hm-tile small{font-size:12px;color:var(--text-muted)}
+.hm-tile.blue{background:#E6F1FB;border-color:#B5D4F4}.hm-tile.blue b{color:#042C53}.hm-tile.blue small{color:#185FA5}
+.hm-tile.gold{background:#FAEEDA;border-color:#FAC775}.hm-tile.gold b{color:#633806}.hm-tile.gold small{color:#854F0B}
+.hm-h3{margin:18px 2px 8px;font-size:17px}
+.hm-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.hm-ct{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;font-size:14px;margin-bottom:8px}.hm-ct span{font-weight:400;font-size:12px;color:var(--text-muted)}
+.hm-tl{display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-top:4px}.hm-tl b{color:#854F0B;font-weight:600}
+.hm-sb{display:flex;justify-content:space-between;font-size:13px;margin-top:8px}.hm-sb b{font-weight:600}
+.hm-bar{height:7px;border-radius:99px;background:color-mix(in srgb,#185FA5 14%,var(--card));overflow:hidden;margin-top:4px}.hm-bar i{display:block;height:100%;border-radius:99px;background:#185FA5}
+.hm-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.hm-cal em{font-style:normal;font-size:11px;text-align:center;color:var(--text-muted)}
+.hm-cal i{height:18px;border-radius:4px;background:color-mix(in srgb,var(--text) 7%,var(--card))}.hm-cal i.p{background:#185FA5}.hm-cal i.h{background:#EF9F27}.hm-cal i.a{background:#E24B4A}
+.hm-lg{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--text-muted);margin-top:8px;align-items:center}.hm-lg i{display:inline-block;width:11px;height:11px;border-radius:3px;background:color-mix(in srgb,var(--text) 7%,var(--card));margin-right:-6px}.hm-lg i.p{background:#185FA5}.hm-lg i.h{background:#EF9F27}.hm-lg i.a{background:#E24B4A}
+.hm-ph{display:flex;align-items:center;gap:10px;margin:0 0 12px}.hm-ph h2{margin:0;font-size:20px}
+.hm-bk{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:22px;line-height:1;cursor:pointer}
+.hm-av{width:64px;height:64px;border-radius:50%;margin:4px auto 8px;background:#042C53;color:#fff;display:grid;place-items:center;font:600 26px 'Source Serif 4',Georgia,serif;border:3px solid #EF9F27}
+#peMember .hm-nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex!important;flex-direction:row!important;align-items:stretch;justify-content:space-around;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 18px rgba(4,44,83,.08)}
+#peMember .hm-nav button{flex:1 1 0;min-width:0;width:auto;display:flex;flex-direction:column;align-items:center;gap:1px;background:none;border:0;font:inherit;font-size:11px;color:var(--text-muted);cursor:pointer;padding:4px 0;border-radius:10px}
+.hm-nav button span{font-size:20px;line-height:1.2;filter:grayscale(1);opacity:.7}
+.hm-nav button.on{color:#042C53;font-weight:700}.hm-nav button.on span{filter:none;opacity:1}
+:root[data-theme=dark] .hm-nav button.on{color:#85B7EB}
+#peMember.pe-formal .pg-next{box-shadow:none;border:1px solid #B5D4F4;background:#E6F1FB;color:#042C53}
+:root[data-theme=dark] #peMember.pe-formal .pg-next{background:var(--card);color:var(--text);border-color:var(--line)}
+@media(min-width:780px){.hm-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.hm-nav{max-width:720px;margin:0 auto;border-radius:16px 16px 0 0;border:1px solid var(--line)}}
+</style>
 </body></html>
