@@ -345,6 +345,34 @@ table{border-collapse:separate!important;border-spacing:0!important;width:100%}t
 <script>
 /* ================= State ================= */
 let STATE = JSON.parse(document.getElementById('app-state').textContent); try{const saved=localStorage.getItem('pace-timetable-state-v6');if(saved)STATE=JSON.parse(saved);}catch(e){}
+/* ===== Safe device storage =====
+   localStorage holds only ~5 MB. A big timetable could fail to save there WITHOUT any error being seen, so an old copy
+   came back after the app reopened, and the next change sent that old copy to the cloud (= "schedule deleted").
+   Now every save also goes to IndexedDB (hundreds of MB), and a device whose copy is older than the cloud never uploads it. */
+const PACE_IDB=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('pace-store',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}));
+  const tx=(mode,fn)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction('kv',mode),st=t.objectStore('kv');const q=fn(st);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+  return {get:k=>tx('readonly',st=>st.get(k)).catch(()=>undefined),set:(k,v)=>tx('readwrite',st=>st.put(v,k)).catch(e=>{console.warn('idb',e)}),del:k=>tx('readwrite',st=>st.delete(k)).catch(()=>{})}})();
+function paceSaveLocal(st){
+  PACE_IDB.set('state',st);
+  try{localStorage.setItem('pace-timetable-state-v6',JSON.stringify(st));return true}
+  catch(e){ /* full: drop the spare copies kept in localStorage and try once more */
+    try{localStorage.removeItem('pace-cloud-base');localStorage.removeItem('pace-timetable-before-sync');localStorage.setItem('pace-timetable-state-v6',JSON.stringify(st));return true}
+    catch(_){try{localStorage.removeItem('pace-timetable-state-v6')}catch(__){} return false}}
+}
+/* ids the admin deleted on purpose since the last upload (anything else missing is never removed from the cloud) */
+window.__paceDel=window.__paceDel||{classes:new Set(),batches:new Set(),teachers:new Set()};
+const paceLocalReady=(async()=>{
+  try{const idb=await PACE_IDB.get('state');
+    const lsMissing=!localStorage.getItem('pace-timetable-state-v6');
+    if(idb&&idb.classes&&(lsMissing||+(idb._rev||0)>+(STATE._rev||0)||(+(idb._rev||0)===+(STATE._rev||0)&&(idb.classes||[]).length>(STATE.classes||[]).length&&localStorage.getItem('pace-cloud-dirty')!=='1'))){STATE=idb;try{render()}catch(_){}}
+    else if(!idb&&STATE&&(STATE.classes||[]).length)PACE_IDB.set('state',STATE);
+  }catch(_){}
+  /* this device's copy is OLDER than the last cloud version it had seen: never upload it, load the cloud copy instead */
+  try{const seen=localStorage.getItem('pace-cloud-rev');
+    if(seen!=null&&+(STATE._rev||0)<+seen){PACE_IDB.set('stale-copy',STATE);console.warn('PACE: device copy is older than the cloud ('+(STATE._rev||0)+' < '+seen+'); reloading from cloud');
+      localStorage.setItem('pace-cloud-rev',String(+(STATE._rev||0)));localStorage.removeItem('pace-cloud-base');PACE_IDB.del('base');
+      if(localStorage.getItem('pace-cloud-dirty')==='1'){localStorage.setItem('pace-cloud-stale','1')}}}catch(_){}
+})();
 if(!STATE.topicDefaults) STATE.topicDefaults = {};
 if(!STATE.chapterProgress) STATE.chapterProgress = {};
 if(!STATE.weeklyPattern) STATE.weeklyPattern = {};
@@ -717,9 +745,25 @@ function setSaveFlag(mode){
   else if(mode==='error'){ dot.style.background='var(--coral)'; txt.textContent='Not saved'; }
   else { dot.style.background='var(--teal)'; txt.textContent='Saved on device'; }
 }
+/* 🔒 Days that have passed are locked: nothing can add, change or remove their classes */
+function paceLockPast(newState){
+  if(window.__paceAllowPast){window.__paceAllowPast=false;return newState} /* only the 🛟 recovery tool adds back lost classes */
+  const t=todayStr(),old=new Map((STATE.classes||[]).map(c=>[String(c.id),c])),seen=new Set(),out=[];let blocked=0;
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  for(const c of (newState.classes||[])){const k=String(c.id),o=old.get(k);seen.add(k);
+    if(o&&o.date<t){if(!same(o,c))blocked++;out.push(o)}
+    else if(c.date<t){blocked++;if(o)out.push(o)}
+    else out.push(c)}
+  for(const [k,o] of old)if(!seen.has(k)&&o.date<t){out.push(o);blocked++}
+  if(blocked){newState.classes=out;try{toast(`🔒 Past days are locked: ${blocked} change(s) to earlier days were not made`)}catch(_){}}
+  return newState;
+}
 async function persist(newState){
   setSaveFlag('saving');
-  try{ STATE=newState; localStorage.setItem('pace-timetable-state-v6',JSON.stringify(newState)); try{localStorage.setItem('pace-cloud-dirty','1')}catch(_){} render(); setSaveFlag('synced'); queueCloudSave(); }
+  newState=paceLockPast(newState);
+  try{
+    for(const k of ['classes','batches','teachers']){const now=new Set((newState[k]||[]).map(x=>String(x.id)));(STATE[k]||[]).forEach(x=>{if(!now.has(String(x.id)))window.__paceDel[k].add(String(x.id))})}
+    STATE=newState; paceSaveLocal(newState); try{localStorage.setItem('pace-cloud-dirty','1')}catch(_){} render(); setSaveFlag('synced'); queueCloudSave(); }
   catch(e){ console.error(e); render(); setSaveFlag('error'); toast('Could not save'); }
 }
 
@@ -1222,11 +1266,7 @@ if (deleteAllBtn) {
     toast('Selected day schedule deleted');
   };
 }
-  if(deleteAllBtn) deleteAllBtn.onclick=()=>{
-    if(!confirm('Delete ALL scheduled classes across Vasai and Virar? Teachers, batches, holidays, accounts and settings will be kept.')) return;
-    if(!confirm('Final confirmation: permanently clear every scheduled class from the timetable and cloud-published student/teacher schedules?')) return;
-    const ns=structuredClone(STATE); ns.classes=[]; ns.chapterProgress={}; persist(ns); UI.editingId=null; toast('All scheduled classes deleted');
-  };
+  /* (removed: an old "delete ALL classes" handler replaced the "Delete Selected Day" button, so deleting one day wiped the whole schedule) */
   document.getElementById('copyDayBtn').onclick = ()=>{
     const from = document.getElementById('copyFromDate').value;
     if(!from){ toast('Pick a date to copy from'); return; }
@@ -1985,10 +2025,10 @@ function syncMerge(b,m,t,pref){
 }
 function syncLS(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(_){if(k===SYNC_BASE)try{localStorage.removeItem(k)}catch(_){}}}
 function syncGet(k){try{return localStorage.getItem(k)}catch(_){return null}}
-function syncBase(){try{const s=syncGet(SYNC_BASE);return s?JSON.parse(s):null}catch(_){return null}}
+async function syncBase(){const b=await PACE_IDB.get('base');if(b)return b;try{const s=syncGet(SYNC_BASE);return s?JSON.parse(s):null}catch(_){return null}}
 function syncEmpty(s){return!s||(!(s.batches||[]).length&&!(s.classes||[]).length)}
-function syncKeep(s){syncLS(SYNC_BASE,JSON.stringify(s));syncLS(SYNC_REV,String(+((s&&s._rev)||0)))}
-function syncAdopt(cs,msg){STATE=cs;try{localStorage.setItem('pace-timetable-state-v6',JSON.stringify(cs))}catch(_){}syncKeep(cs);syncLS(SYNC_DIRTY,null);
+function syncKeep(s){PACE_IDB.set('base',s);syncLS(SYNC_BASE,null);syncLS(SYNC_REV,String(+((s&&s._rev)||0)));syncLS('pace-cloud-stale',null);window.__paceDel={classes:new Set(),batches:new Set(),teachers:new Set()}}
+function syncAdopt(cs,msg){STATE=cs;paceSaveLocal(cs);syncKeep(cs);syncLS(SYNC_DIRTY,null);
  cloudEnabled=true;syncLS('pace-cloud-enabled','yes');render();cloudStatus('Synced on all devices ✓');if(msg)toast(msg)}
 function syncUiBusy(){const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return true;
  return[...document.querySelectorAll('.open,.pm-ov')].some(e=>{try{return getComputedStyle(e).position==='fixed'&&e.id!=='sidebar'}catch(_){return false}})}
@@ -1999,19 +2039,21 @@ async function cloudFirstSync(){
  const strip=s=>{const o=Object.assign({},s);delete o._rev;return o};
  if(syncEmpty(STATE)||syncSame(strip(STATE),strip(cs)))return syncAdopt(cs,'');
  if(confirm('This device’s timetable is different from the cloud copy.\n\nOK = use the CLOUD copy (the latest changes from your other devices).\nCancel = keep THIS device’s timetable and send it to all devices.\n\nYou only choose once. After this, all your devices stay in sync by themselves.')){
-  syncLS('pace-timetable-before-sync',JSON.stringify(STATE));return syncAdopt(cs,'🔄 Loaded the latest timetable from the cloud')}
+  PACE_IDB.set('before-sync',STATE);return syncAdopt(cs,'🔄 Loaded the latest timetable from the cloud')}
  syncLS(SYNC_REV,String(+(cs._rev||0)));syncLS(SYNC_BASE,null);syncLS(SYNC_DIRTY,'1');cloudEnabled=true;syncLS('pace-cloud-enabled','yes');await cloudWrite();
 }
 /* check the cloud: bring in changes made on another device (cheap check of the version number only) */
 async function cloudPull(force){
  if(!cloudUser||!paceCloud||cloudSyncing||cloudBusy)return;if(!force&&document.hidden)return;
- cloudSyncing=true;
+ cloudSyncing=true;await paceLocalReady;
  try{
   if(syncGet(SYNC_REV)==null){await cloudFirstSync();return}
   const {data,error}=await paceCloud.from('pace_app_state').select('rev:state->>_rev').eq('id','main').maybeSingle();
   if(error)throw error;if(!data)return;
   if(!cloudEnabled){cloudEnabled=true;syncLS('pace-cloud-enabled','yes')}
-  const cRev=+(data.rev||0),dirty=syncGet(SYNC_DIRTY)==='1';
+  const cRev=+(data.rev||0),dirty=syncGet(SYNC_DIRTY)==='1'&&syncGet('pace-cloud-stale')!=='1';
+  if(syncGet('pace-cloud-stale')==='1'&&cRev!==+syncGet(SYNC_REV)){ /* old copy with unsent edits: keep everything from BOTH (nothing is removed) */
+   const row=await cloudRead();if(row&&row.state&&!syncEmpty(row.state)){STATE=syncMerge(SYNC_NOBASE,STATE,row.state,'t');paceSaveLocal(STATE);syncLS(SYNC_REV,String(+(row.state._rev||0)));syncLS('pace-cloud-stale',null);syncLS(SYNC_DIRTY,'1');render();toast('🔄 This device was out of date: merged with the cloud copy');queueCloudSave()}return}
   if(dirty){if(!cloudEnabled){cloudEnabled=true;syncLS('pace-cloud-enabled','yes')}queueCloudSave();return}
   if(cRev===+syncGet(SYNC_REV))return;
   if(!force&&syncUiBusy())return; /* the admin is typing or has a form open: try again in a few seconds */
@@ -2021,6 +2063,7 @@ async function cloudPull(force){
 }
 async function cloudWrite(){
  if(!cloudEnabled||!cloudUser||cloudBusy){cloudPending=true;return;}
+ await paceLocalReady;if(syncGet('pace-cloud-stale')==='1'){cloudPending=false;return cloudPull(true)}
  if(syncGet(SYNC_REV)==null){cloudPending=false;return cloudPull(true);}
  cloudBusy=true;cloudStatus('Syncing schedule…');
  try{
@@ -2028,8 +2071,15 @@ async function cloudWrite(){
   for(let attempt=0;attempt<4&&!saved;attempt++){
    const row=await cloudRead(),cs=row&&row.state,cRev=+((cs&&cs._rev)||0);
    if(cs&&!syncEmpty(cs)&&cRev!==+syncGet(SYNC_REV)){ /* another device saved after this one last synced: merge */
-    const base=syncBase();STATE=syncMerge(base||SYNC_NOBASE,STATE,cs,'m');merged=true;
-    try{localStorage.setItem('pace-timetable-state-v6',JSON.stringify(STATE))}catch(_){}}
+    const base=await syncBase();STATE=syncMerge(base||SYNC_NOBASE,STATE,cs,'m');merged=true;
+    paceSaveLocal(STATE)}
+   /* last safety net: never let an upload remove items the admin did not delete on this device */
+   if(cs&&!syncEmpty(cs)){let kept=0;const add={};
+    for(const k of ['classes','batches','teachers']){const mine=new Set((STATE[k]||[]).map(x=>String(x.id)));
+     const lost=(cs[k]||[]).filter(x=>!mine.has(String(x.id))&&!window.__paceDel[k].has(String(x.id)));
+     if(lost.length){add[k]=lost;kept+=lost.length}}
+    if(kept){STATE=Object.assign({},STATE);for(const k in add)STATE[k]=(STATE[k]||[]).concat(add[k]);paceSaveLocal(STATE);merged=true;
+     console.warn('PACE sync guard kept',kept,'items this device was missing',add);try{toast(`🛟 Kept ${kept} item(s) this device was missing`)}catch(_){}}}
    const cur=STATE,next=Object.assign({},cur,{_rev:cRev+1});let res;
    if(!row)res=await paceCloud.from('pace_app_state').insert({id:'main',state:next,updated_by:cloudUser.id}).select('id');
    else{let q=paceCloud.from('pace_app_state').update({state:next,updated_by:cloudUser.id,updated_at:new Date().toISOString()}).eq('id','main');
@@ -2037,7 +2087,7 @@ async function cloudWrite(){
    if(res.error){if(attempt<3&&/duplicate|conflict/i.test(res.error.message))continue;throw res.error}
    if(!res.data||!res.data.length)continue; /* someone saved at the same moment: merge again */
    saved=true;syncKeep(next);
-   if(STATE===cur){STATE=next;syncLS(SYNC_DIRTY,null);try{localStorage.setItem('pace-timetable-state-v6',JSON.stringify(STATE))}catch(_){}}
+   if(STATE===cur){STATE=next;syncLS(SYNC_DIRTY,null);paceSaveLocal(STATE)}
    else cloudPending=true; /* the admin changed something while this was saving */
   }
   if(!saved)throw new Error('The cloud was busy. Will try again.');
@@ -2736,10 +2786,11 @@ function profile(v){
   <div class="pl-r" data-a="week"><span>🗓️</span>Weekly timetable<em>›</em></div>
   <div class="pl-r" data-a="mat"><span>📁</span>Study materials<em>${(STATE.materials||[]).length}</em></div>
   <div class="pl-r"><span>☁️</span>Cloud sync<em>${esc(cs)}</em></div>
-  ${UI.accessRole==='admin'?`<div class="pl-r" data-a="sync"><span>🔄</span>Sync now<em>›</em></div><div class="pl-r" data-a="restore"><span>⬇️</span>Restore from cloud<em>›</em></div><div class="pl-r" data-a="google"><span>🔗</span>${esc(($('#googleLogin')||{}).textContent||'Google')}<em>›</em></div>`:''}
+  ${UI.accessRole==='admin'?`<div class="pl-r" data-a="recover"><span>🛟</span>Recover missing classes<em>›</em></div><div class="pl-r" data-a="sync"><span>🔄</span>Sync now<em>›</em></div><div class="pl-r" data-a="restore"><span>⬇️</span>Restore from cloud<em>›</em></div><div class="pl-r" data-a="google"><span>🔗</span>${esc(($('#googleLogin')||{}).textContent||'Google')}<em>›</em></div>`:''}
   <div class="pl-r"><span>📊</span>Data<em>${STATE.classes.length} classes · ${STATE.teachers.length} teachers · ${STATE.batches.length} batches</em></div>
   <div class="pl-r" data-a="out" style="color:var(--coral);border:0"><span>⎋</span>Switch role / Log out</div></div>`;
   v.onclick=e=>{const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
+    if(k==='recover'){window.paceRecover&&window.paceRecover();return}
     if(k==='sync'||k==='restore'||k==='google'){const x=$(k==='sync'?'#cloudUpload':k==='restore'?'#cloudDownload':'#googleLogin');if(x)x.click();return}
     if(k==='dark'){$('#peTheme').click();profile(v)}else if(k==='search')$('#peSearch').click();
     else if(k==='week'){UI.tab='weekly';render()}else if(k==='mat'){UI.tab='materials';render()}else if(k==='out'){window.peSignOut?window.peSignOut():login()}};
@@ -6048,6 +6099,9 @@ async function member(user,role){
   function paint(){
     const chip=(k,t)=>`<button class="pe-chip${tab===k?' act':''}" data-tab="${k}">${t}</button>`,tt0=tab==='home';
     V.classList.add('pe-formal');if(!HD.loaded)homeLoad();
+    /* students and parents get the dark look unless they picked light themselves (Me → Light / dark mode) */
+    if(!window.__peDarkSet){window.__peDarkSet=1;let m=null;try{m=localStorage.getItem('pace-member-theme')}catch(_){}
+      const want=m||'dark';if(document.documentElement.dataset.theme!==want){document.documentElement.setAttribute('data-theme',want);document.documentElement.style.colorScheme=want}}
     V.innerHTML=top+`${tt0?homeHead():''}<div class="pg-wrap">${pageHead()}${tt0&&window.PM?'<div id="pgAN"></div>':''}${tab==='xn'&&window.PXN?'<div id="pgXN">'+(PXN.html(user.id,FG)||'<div class="hm-empty">No exam notices right now.</div>')+'</div>':''}<div class="pe-filter pg-tabs">${chip('tt','📅 Timetable')}${chip('hw','📝 Homework'+(up.length?' <i class="pg-cnt">'+up.length+'</i>':''))}${chip('mat','📚 Materials')}${chip('tst','🧪 Tests')}${window.PM?chip('res','🏅 Results'):''}${isStu?chip('mist','🎯 Mistakes'):''}${window.peDoctor&&(role==='student'||role==='parent')?chip('doc','🩺 Exam Doctor'):''}${isStu?chip('dbt','❓ Doubts'):''}${isStu?chip('fx','🧮 Formulas'):''}</div>${tab==='tt'||tab==='home'?'<div id="pgDoubt">'+doubtHTML()+'</div>':''}${tab==='hw'?homework():tab==='mat'?materials():tab==='tst'?'<div id="pgTests"></div>':tab==='mist'?'<div id="pgMist"></div>':tab==='doc'?'<div id="pgDoc"></div>':tab==='dbt'?'<div id="pgDbt"></div>':tab==='res'?'<div id="pgRes"></div>':tab==='fx'?formulas():tab==='home'?homeBody():tab==='study'?studyHub():tab==='me'?meView():tab==='xn'?'':(isStu?fxTeaser():'')+timetable()}</div>${navHTML()}`;
     $('pgOut').onclick=signOut;if(tab==='mat'&&window.PLIB&&role==='student')PLIB.student($('pgLib'),user);if(tab==='tst'&&window.peTests)window.peTests($('pgTests'),user,role);if(tab==='mist'&&window.peMistakes)window.peMistakes($('pgMist'),user,role);if(tab==='doc'&&window.peDoctor)window.peDoctor($('pgDoc'),user,role);if(tab==='res'&&window.PM)PM.myResults($('pgRes')).catch(e=>{$('pgRes').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='dbt'&&window.PM)PM.studentDoubts($('pgDbt'),user).catch(e=>{$('pgDbt').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='fx')typeset();window.__pgPop=t=>{tab=t;window.__pgTab=t;if(t==='fx'){fday=todayStr();fmode='day'}paint()};if(window.paceNav)paceNav.refresh();if(isStu&&window.peQuizBanner&&$('pgQB'))peQuizBanner($('pgQB'),user);if(window.PM){PM.annCard($('pgAN'));if(isStu){PM.dppCard($('pgDPP'),user);const sc=$('pgScan');if(sc)sc.onclick=()=>PM.scan()}else if($('pgWR'))PM.parentReport($('pgWR')).catch(()=>{})}if(window.PXN&&$('pgXN'))PXN.bind($('pgXN'),user.id);if(window.paceDiwali)setTimeout(()=>paceDiwali(String((P&&P.name)||'').trim().split(/\s+/)[0]),400);if(window.PNS&&$('pgNotif'))PNS.mount($('pgNotif'),{role,url:location.pathname});
   }
@@ -6066,7 +6120,7 @@ async function member(user,role){
     if(hd){hmDay=hd.dataset.hd;paint();return}
     if(gd){day=gd.dataset.goday;const pv=tab;tab='tt';window.__pgTab=tab;if(window.paceNav)paceNav.push({pgTab:tab},{pgTab:pv});paint();window.scrollTo({top:0});return}
     if(sc){if(window.PM&&PM.scan)PM.scan();return}
-    if(me){if(me.dataset.me==='out')return signOut();const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;try{localStorage.setItem('pace-theme',t)}catch(_){}return}
+    if(me){if(me.dataset.me==='out')return signOut();const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;try{localStorage.setItem('pace-theme',t);localStorage.setItem('pace-member-theme',t)}catch(_){}paint();return}
     if(k){const pv=tab;tab=k.dataset.tab;window.__pgTab=tab;if(tab==='fx'){fday=todayStr();fmode='day'}if(window.paceNav&&pv!==tab)paceNav.push({pgTab:tab},{pgTab:pv});paint();window.scrollTo({top:0})}else if(s){sub=s.dataset.sub;paint()}
     else if(d){day=d.dataset.d;paint()}else if(w){day=addD(day,+w.dataset.w);paint()}
   };
@@ -7677,6 +7731,54 @@ function apply(){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tht]');if(b&&document.body.classList.contains('th-on')){e.preventDefault();go(b.dataset.tht)}});
 setInterval(apply,700);setTimeout(apply,300);
+})();
+</script>
+
+<script>
+/* 🛟 Recover missing classes: looks in every copy kept on THIS device and offers to add back classes the timetable no longer has */
+window.paceRecover=async function(){
+  const E=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const srcs=[];const add=(n,st)=>{if(st&&Array.isArray(st.classes)&&st.classes.length)srcs.push([n,st])};
+  add('older copy on this device',await PACE_IDB.get('stale-copy'));add('copy before first sync',await PACE_IDB.get('before-sync'));add('last synced copy',await PACE_IDB.get('base'));
+  try{add('older saved copy',JSON.parse(localStorage.getItem('pace-timetable-before-sync')||'null'))}catch(_){}
+  try{add('saved copy',JSON.parse(localStorage.getItem('pace-timetable-state-v6')||'null'))}catch(_){}
+  const have=new Set((STATE.classes||[]).map(c=>String(c.id))),bIds=new Set((STATE.batches||[]).map(b=>String(b.id))),tIds=new Set((STATE.teachers||[]).map(t=>String(t.id)));
+  const miss=new Map();srcs.forEach(([n,st])=>(st.classes||[]).forEach(c=>{const k=String(c.id);if(!have.has(k)&&!miss.has(k)&&bIds.has(String(c.batchId))&&(!c.teacherId||tIds.has(String(c.teacherId))))miss.set(k,c)}));
+  const byDate={};[...miss.values()].forEach(c=>{(byDate[c.date]=byDate[c.date]||[]).push(c)});
+  const dates=Object.keys(byDate).sort();
+  const ov=document.createElement('div');ov.className='pm-ov';
+  ov.innerHTML=`<div class="pm-box" style="max-width:560px"><div class="pm-h"><b>🛟 Recover missing classes</b><button class="btn ghost" data-x>✕</button></div><div class="pm-body">
+   ${dates.length?`<p style="margin-top:0">This device still has <b>${miss.size}</b> class(es) that the timetable no longer has, on <b>${dates.length}</b> day(s). Untick any day you deleted on purpose, then add the rest back.</p>
+   <label class="pm-row" style="justify-content:flex-start;gap:10px"><input type="checkbox" data-all checked style="width:20px;height:20px;min-height:0;flex:0 0 20px"> <b>All days</b></label>
+   <div style="max-height:46vh;overflow:auto">${dates.map(d=>`<label class="pm-row" style="justify-content:flex-start;gap:10px"><input type="checkbox" data-d="${d}" checked style="width:20px;height:20px;min-height:0;flex:0 0 20px"><span style="flex:1;text-align:left">${E(typeof fmtDateLong==='function'?fmtDateLong(d):d)}</span><small class="muted">${byDate[d].length} class(es)</small></label>`).join('')}</div>
+   <button class="btn primary" data-go style="width:100%;min-height:46px;justify-content:center;margin-top:10px">Add the ticked classes back</button>`
+   :`<p style="margin-top:0">Nothing to recover on this device: every class it has is already in the timetable.</p><p class="muted" style="font-size:13px">Try this on your other phone or iPad too, before updating the app there. If no device has them, the cloud history (from timetable-history.sql) can bring back an older copy.</p>`}
+  </div></div>`;
+  document.body.appendChild(ov);
+  ov.onchange=e=>{if(e.target.dataset.all!=null)ov.querySelectorAll('[data-d]').forEach(x=>x.checked=e.target.checked)};
+  ov.onclick=e=>{if(e.target.closest('[data-x]'))return ov.remove();
+    if(e.target.closest('[data-go]')){const pick=[...ov.querySelectorAll('[data-d]:checked')].flatMap(x=>byDate[x.dataset.d]);if(!pick.length)return;
+      const ns=structuredClone(STATE),now=new Set((ns.classes||[]).map(c=>String(c.id))),fresh=pick.filter(c=>!now.has(String(c.id)));
+      if(!fresh.length){ov.remove();return toast('Those classes are already back in the timetable.')}
+      ns.classes=(ns.classes||[]).concat(fresh.map(c=>structuredClone(c)));window.__paceAllowPast=true;persist(ns);pick.length=fresh.length;ov.remove();toast(`🛟 Added back ${pick.length} class(es). Lecture numbers recount automatically.`)}};
+};
+</script>
+
+<script>
+/* 🔒 Schedule page: a day that has passed shows its classes read-only */
+(function(){
+if(typeof render!=='function'||typeof UI==='undefined')return;
+const prev=render;
+render=function(){prev.apply(this,arguments);
+  try{if(UI.tab!=='schedule')return;const v=document.getElementById('view'),pick=document.getElementById('scheduleDatePick');if(!v||!pick)return;
+    const d=pick.value,t=todayStr();if(!d||d>=t)return;
+    v.querySelectorAll('[data-edit],[data-del]').forEach((b,i)=>{if(b.closest('table')){if(b.hasAttribute('data-edit'))b.outerHTML='<span title="Locked" style="opacity:.6">🔒</span>';else b.remove()}});
+    const f=document.getElementById('classForm'),fc=f&&f.closest('.card');if(fc&&!fc.dataset.locked){fc.dataset.locked='1';fc.style.display='none';
+      const n=document.createElement('div');n.className='card';n.style.cssText='border:1px solid color-mix(in srgb,#185FA5 35%,transparent);background:color-mix(in srgb,#185FA5 7%,var(--card))';
+      n.innerHTML=`<h2 style="margin:0 0 4px">🔒 This day is locked</h2><p class="muted" style="margin:0">${fmtDateLong(d)} has passed, so its schedule is final and can't be edited or deleted. This keeps lecture numbers and teacher hours correct.</p>`;fc.before(n)}
+    const da=document.getElementById('deleteAllSchedule');if(da)da.style.display='none';
+    const cp=document.getElementById('copyDayBtn');if(cp){const r=cp.closest('.row');if(r)r.style.display='none'}
+  }catch(e){console.warn(e)}};
 })();
 </script>
 </body></html>
