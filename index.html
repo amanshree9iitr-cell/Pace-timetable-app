@@ -956,6 +956,8 @@ function removeSubject(name){
 }
 
 /* ================= Message builders ================= */
+/* teachers who never get an automatic 4:30 doubt session (Teachers & Batches → Doubts). RB Ma'am is off by default. */
+function paceNoDoubts(t){if(typeof t==='string')t=(STATE.teachers||[]).find(x=>x.id===t);return !!t&&(t.noDoubts===true||(t.noDoubts===undefined&&String(t.code||'').trim().toUpperCase()==='RB'))}
 function facultyMessage(teacherId,date){const t=teacherById(teacherId);if(!t)return '';const e=classesFor(date).filter(c=>c.teacherId===teacherId).sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end));if(!e.length)return null;let out=`Good Evening\n*${t.name.split(' ')[0]} ${t.salutation||'Sir'}*\n\nDate:- ${fmtDateLong(date)}\nDay:- ${dayName(date)}\n`;e.forEach(c=>{const b=batchById(c.batchId),batch=c.customBatchLabel||(b?b.label:'Batch'),center=b?b.center:(c.customCenter||'Other');out+=`\n*${center} Center*\n`;out+=c.isDoubt?`_${fmt12(c.start)} - ${fmt12(c.end)}: Doubt Session_\n`:`${fmt12(c.start)} - ${fmt12(c.end)}: ${batch}${c.subject?' ('+c.subject+')':''}\n`;});if(e.some(c=>!c.isDoubt&&c.end==='16:30')&&!e.some(c=>!c.isDoubt&&c.end>'16:30')&&!e.some(c=>c.isDoubt&&c.start==='16:30'))out+=`\n_*4:30 PM - 6:00 PM: Doubt Session*_\n`;return out+'\nThank you.';}
 function studentMessage(batchId,date){
  const b=batchById(batchId);if(!b)return '';
@@ -987,7 +989,7 @@ function studentMessage(batchId,date){
      }
    });
  }
- if(main.some(c=>c.end==='16:30')&&!d.some(c=>c.start==='16:30'))out+=`\n_*4:30 PM - 6:00 PM: Doubt Session*_\n`;
+ if(!paceNoDoubts(t)&&main.some(c=>c.end==='16:30')&&!d.some(c=>c.start==='16:30'))out+=`\n_*4:30 PM - 6:00 PM: Doubt Session*_\n`;
  d.forEach(c=>{
    const code=teacherById(c.teacherId)?.code||'';
    out+=`\n_*${fmt12(c.start)} - ${fmt12(c.end)}: Doubt Session${c.subject?' ('+c.subject+(code?' '+code:'')+')':''}*_\n`;
@@ -1714,6 +1716,25 @@ function normalizeAiCenter(v){
  return String(v||'').trim();
 }
 function normalizeAiTeacherCode(v){return String(v||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');}
+/* match a written batch name to a real batch, forgiving spelling: "Rep", "Repeaters", "REP NEET", "Dropper",
+   "12th J-1", "XII-JEE-1"… Before this, anything not spelt exactly like the batch became an unlinked "custom" batch,
+   so it showed in the faculty timetable but never in that batch's student timetable (this hit the repeaters batch). */
+function paceBatchKey(v){let x=' '+String(v||'').toUpperCase().replace(/[–—_.\/]/g,' ').replace(/-/g,' ')+' ';
+  x=x.replace(/\bXII\b/g,' 12 ').replace(/\bXI\b/g,' 11 ').replace(/\bIX\b/g,' 9 ').replace(/\bX\b/g,' 10 ').replace(/(\d+)\s*(ST|ND|RD|TH)\b/g,'$1 ')
+   .replace(/\b(REPEATERS?|REPEAT|REPS?|DROPPERS?|DROP|DROPOUT)\b/g,' REP ').replace(/\b(JEE|J)\b/g,' J ').replace(/\bBATCH(ES)?\b/g,' ')
+   .replace(/(\d)([A-Z])/g,'$1 $2').replace(/([A-Z])(\d)/g,'$1 $2');
+  return x.replace(/[^A-Z0-9 ]/g,' ').split(/\s+/).filter(Boolean).join(' ')}
+function paceFindBatch(raw,center){
+  const B=STATE.batches||[],cl=String(center||'').trim().toLowerCase(),k=paceBatchKey(raw);if(!k)return null;
+  const keyOf=b=>paceBatchKey([b.label,b.name,b.short].filter(Boolean).join(' '));
+  const same=b=>[b.label,b.name,b.short].some(v=>v&&paceBatchKey(v)===k);
+  const stream=/\bNEET\b/.test(k)?'NEET':/\bJ\b/.test(k)?'J':'';
+  const pick=list=>{let h=list.filter(same);if(h.length===1)return h[0];
+    /* "Rep", "Repeaters NEET", "Dropper"…: the one repeater batch (of that stream, if written) */
+    if(/\bREP\b/.test(k)){h=list.filter(b=>/\bREP\b/.test(keyOf(b))&&(!stream||new RegExp('\\b'+stream+'\\b').test(keyOf(b))));if(h.length===1)return h[0]}
+    return null};
+  const here=cl?B.filter(b=>String(b.center||'').trim().toLowerCase()===cl):B;
+  return pick(here)||((!cl||!here.length)?pick(B):null)}
 function normalizeAiBatch(v){
  const x=String(v||'').trim().toUpperCase().replace(/[–—]/g,'-').replace(/\s+/g,' ');
  if(!x) return '';
@@ -1818,6 +1839,7 @@ function renderAIImport(view){
       (!center || x.center.toLowerCase()===center)
     );
     if(!b) b=STATE.batches.find(x=>x.label.toLowerCase()===batchLabel);
+    if(!b) b=paceFindBatch(String(r.batch||'').replace(/\([^()]*\)/g,' '),center);
     if(!b && paceIsAll12(String(r.batch||'').replace(/\([^()]*\)/g,' '))){
       const t12=STATE.teachers.find(x=>x.code.toLowerCase()===normalizeAiTeacherCode(r.teacherCode).toLowerCase());
       const cen=(STATE.batches.find(x=>x.center.toLowerCase()===center)||{}).center||r.center||'';
@@ -1889,10 +1911,11 @@ function renderSetup(view){
       <div class="card">
         <div class="cardhead"><h2>Teachers</h2></div>
         <table>
-          <thead><tr><th>Name</th><th>Code</th><th>Title</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Code</th><th>Title</th><th>4:30 doubts</th><th></th></tr></thead>
           <tbody>
             ${STATE.teachers.map(t=>`<tr>
               <td>${esc(t.name)}</td><td>${esc(t.code)}</td><td>${esc(t.salutation||'Sir')}</td>
+              <td><button class="btn ghost" data-tdoubt="${t.id}" style="padding:4px 10px;font-size:13px">${paceNoDoubts(t)?'🚫 No doubts':'✓ Doubts'}</button></td>
               <td style="text-align:right;"><button class="icon" data-deltea="${t.id}">🗑️</button></td>
             </tr>`).join('')}
           </tbody>
@@ -3102,7 +3125,7 @@ function process(rows){
     const isTest=!isCollege&&(isMajor||isTopic||/\b(exam|test)\b/i.test(txt)),isPractice=!isTest&&!isCollege&&/\bpract(?:ice|ise)s?\b/i.test(txt),noTeacher=isTest||isPractice||isCollege;
     const twtName=(()=>{if(!isTopic)return'';const clean=x=>String(x||'').replace(/\b(topic\s*[-\s]?wise\s*test|twt|test)\b/ig,'').replace(/[(\[{].*$/,'').replace(/^[\s:\-–,.]+|[\s:\-–,.]+$/g,'').trim();
       return clean(r.chapter)||clean(String(txt).split(/\b(?:topic\s*[-\s]?wise\s*test|twt)\b/i)[1])})();
-    let b=STATE.batches.find(x=>x.label.toLowerCase()===bl.toLowerCase()&&(!cl||x.center.toLowerCase()===cl))||STATE.batches.find(x=>x.label.toLowerCase()===bl.toLowerCase());
+    let b=STATE.batches.find(x=>x.label.toLowerCase()===bl.toLowerCase()&&(!cl||x.center.toLowerCase()===cl))||STATE.batches.find(x=>x.label.toLowerCase()===bl.toLowerCase())||(paceIsAll12(bl)?null:paceFindBatch(bl,cl));
     const all12=!b&&paceIsAll12(bl);
     if(!b&&cl&&!all12){const cb=STATE.batches.filter(x=>x.center.toLowerCase()===cl);if(cb.length===1)b=cb[0]}
     const t=noTeacher?null:STATE.teachers.find(x=>x.code.toLowerCase()===code.toLowerCase());
@@ -3218,7 +3241,7 @@ facultyMessage=function(teacherId,date){
     if(center!==last){out+=`\n*${center} Center*\n`;last=center}
     out+=c.isDoubt?`_${fmt12(c.start)} - ${fmt12(c.end)}: Doubt Session_\n`:`${fmt12(c.start)} - ${fmt12(c.end)}: ${batch}${c.subject?' ('+c.subject+')':''}\n`;
   });
-  if(e.some(c=>!c.isDoubt&&c.end==='16:30')&&!e.some(c=>!c.isDoubt&&c.end>'16:30')&&!e.some(c=>c.isDoubt&&c.start==='16:30'))out+=`\n_*4:30 PM - 6:00 PM: Doubt Session*_\n`;
+  if(!paceNoDoubts(t)&&e.some(c=>!c.isDoubt&&c.end==='16:30')&&!e.some(c=>!c.isDoubt&&c.end>'16:30')&&!e.some(c=>c.isDoubt&&c.start==='16:30'))out+=`\n_*4:30 PM - 6:00 PM: Doubt Session*_\n`;
   return out+'\nThank you.';
 };
 })();
@@ -3634,12 +3657,12 @@ if(typeof facultyMessage==='function'&&typeof STATE!=='undefined'){
   const centreOf=c=>{const x=batchById(c.batchId);return String((x&&x.center)||c.customCenter||'').trim().toLowerCase()};
   const doubtCodesAt=(centre,date)=>{const by={},out=[];centre=String(centre||'').trim().toLowerCase();if(!centre)return out;
     classesFor(date).filter(c=>c.teacherId&&!c.isTest&&!c.isCollege).forEach(c=>(by[c.teacherId]=by[c.teacherId]||[]).push(c));
-    Object.entries(by).forEach(([tid,cl])=>{const main=cl.filter(c=>!c.isDoubt);if(main.some(c=>c.end>'16:30'))return;
+    Object.entries(by).forEach(([tid,cl])=>{const main=cl.filter(c=>!c.isDoubt);if(main.some(c=>c.end>'16:30'))return;if(paceNoDoubts(tid)&&!cl.some(c=>c.isDoubt))return;
       const set=cl.find(c=>c.isDoubt&&c.start==='16:30'),last=main.filter(c=>c.end==='16:30')[0];
       const at=set?centreOf(set):last?centreOf(last):'';if(at!==centre)return;
       const t=teacherById(tid);if(t)out.push(who(t))});
     return [...new Set(out.filter(Boolean))].sort()};
-  const isXII=b=>/\bXII\b|\b12\s*(th)?\b/i.test(String(b.label||'')+' '+String(b.short||''));
+  const isXII=b=>/\bXII\b|\b12\s*(th)?\b|repeat|dropper|\brep\b/i.test(String(b.label||'')+' '+String(b.short||'')+' '+String(b.name||''));
   const noteOf=c=>c&&c.note?`(Note: - *${String(c.note).trim()}*)\n`:'';
   studentMessage=function(batchId,date){
     const b=batchById(batchId);if(!b)return '';
@@ -3669,7 +3692,7 @@ if(typeof facultyMessage==='function'&&typeof STATE!=='undefined'){
       return out+'\nThank You';
     }
     d.forEach(c=>{out+=`\n*Doubt Session*\nTime: ${fmt12(c.start)} - ${fmt12(c.end)}\n${noteOf(c)}`});
-    if(main.some(c=>c.end==='16:30'&&!c.isTest&&!c.isCollege)&&!d.some(c=>c.start==='16:30'))out+=DOUBT;
+    if(main.some(c=>c.end==='16:30'&&!c.isTest&&!c.isCollege&&!paceNoDoubts(c.teacherId))&&!d.some(c=>c.start==='16:30'))out+=DOUBT;
     return out+'\nThank You';
   };
   facultyMessage=function(teacherId,date){
@@ -3692,7 +3715,7 @@ if(typeof facultyMessage==='function'&&typeof STATE!=='undefined'){
       const same=L.every(x=>x===L[0]);
       out+=`Chapter: ${same?L[0]:bs.map((x,k)=>x.label+' – '+L[k]).join('; ')}\n`;
     });
-    if(e.some(c=>!c.isDoubt&&c.end==='16:30')&&!e.some(c=>!c.isDoubt&&c.end>'16:30')&&!e.some(c=>c.isDoubt&&c.start==='16:30'))out+=DOUBT;
+    if(e.some(c=>!c.isDoubt&&c.end==='16:30'&&!paceNoDoubts(c.teacherId))&&!e.some(c=>!c.isDoubt&&c.end>'16:30')&&!e.some(c=>c.isDoubt&&c.start==='16:30'))out+=DOUBT;
     return out+'\nThank you.';
   };
 }
@@ -6265,7 +6288,7 @@ async function publishMembers(){
     STATE.classes.filter(c=>c.date===date&&c.teacherId&&!c.isDoubt&&!c.isTest&&c.end).forEach(c=>(byT[c.teacherId]=byT[c.teacherId]||[]).push(c));
     Object.entries(byT).forEach(([tid,cl])=>{
       const last=cl.reduce((p,c)=>c.end>p.end?c:p,cl[0]),t=STATE.teachers.find(x=>x.id===tid);
-      if(last.end>'16:30')return;   /* not free after 4:30: no doubt session for this teacher that day */
+      if(last.end>'16:30'||paceNoDoubts(t))return;   /* not free after 4:30, or no doubt sessions for this teacher */
       if(t&&cof(last))doubts.push({d:date,t:tid,n:t.name,sal:t.salutation||'Sir',c:cof(last),e:last.end,s:[...new Set(cl.map(c=>c.subject).filter(Boolean))]});
     });
   });
@@ -7779,6 +7802,27 @@ render=function(){prev.apply(this,arguments);
     const da=document.getElementById('deleteAllSchedule');if(da)da.style.display='none';
     const cp=document.getElementById('copyDayBtn');if(cp){const r=cp.closest('.row');if(r)r.style.display='none'}
   }catch(e){console.warn(e)}};
+})();
+</script>
+
+<script>
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tdoubt]');if(!b)return;e.preventDefault();
+  const ns=structuredClone(STATE),t=ns.teachers.find(x=>x.id===b.dataset.tdoubt);if(!t)return;
+  t.noDoubts=!paceNoDoubts(t);persist(ns);toast(`${t.name}: ${t.noDoubts?'no automatic doubt sessions':'doubt sessions on'}`)});
+</script>
+
+<script>
+/* one-time tidy-up: classes saved earlier under a misspelt batch name ("Rep", "Repeaters"…) are linked to the real batch,
+   so they appear in that batch's student timetable. Only today and later (past days stay locked). */
+(function(){
+  let done=false;
+  const run=()=>{if(done||typeof UI==='undefined'||UI.accessRole!=='admin'||!(STATE.batches||[]).length)return;done=true;
+    const t=todayStr(),ns=structuredClone(STATE);let n=0;const names=new Set();
+    ns.classes.forEach(c=>{if(c.batchId||!c.customBatchLabel||c.date<t||paceIsAll12(c.customBatchLabel))return;
+      const b=paceFindBatch(c.customBatchLabel,c.customCenter);if(!b)return;
+      c.batchId=b.id;names.add(b.label);c.customBatchLabel=null;c.customCenter=null;n++});
+    if(n){persist(ns);toast(`🔗 Linked ${n} class(es) to ${[...names].join(', ')} so they show in the student timetable`)}};
+  const prev=render;render=function(){prev.apply(this,arguments);try{setTimeout(run,1500)}catch(_){}};
 })();
 </script>
 </body></html>
