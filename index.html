@@ -1200,7 +1200,7 @@ function renderSchedule(view){
           <h2>Timetable</h2>
           <input type="date" id="scheduleDatePick" value="${date}" style="width:auto;">
         </div>
-        <div class="row" style="margin-bottom:12px;">
+        <div class="row pace-copyrow" style="margin-bottom:12px;">
           <div class="field" style="flex:2;">
             <label>Copy another day's schedule into ${fmtDateLong(date)}</label>
             <div class="row" style="gap:8px;">
@@ -1428,9 +1428,8 @@ function renderFaculty(view){
       <div class="msg-head">
         <span class="who">${esc(t.name)} (${esc(t.code)})</span>
         ${msg ? `<div class="share-row">
-          <button class="btn primary" data-copy="${t.id}">Copy Message</button>
-          <button class="btn ghost" data-select="${t.id}">Select Text</button>
-          <button class="btn ghost" data-wa="${t.id}">Share on WhatsApp</button>
+          <button class="btn primary" data-wa="${t.id}">📤 WhatsApp</button>
+          <button class="btn ghost" data-copy="${t.id}">Copy</button>
         </div>` : ''}
       </div>
       ${msg ? `<textarea class="wa-message" data-msg="${t.id}" readonly spellcheck="false" style="width:100%;min-height:230px;margin-top:10px;resize:vertical;font:14px/1.55 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;white-space:pre-wrap;">${esc(msg)}</textarea>` : `<div class="msg-empty">No classes scheduled for this date.</div>`}
@@ -1478,9 +1477,8 @@ function renderStudents(view){
       <div class="msg-head">
         <span class="who">${esc(b.name)} — ${esc(b.label)}</span>
         ${msg ? `<div class="share-row">
-          <button class="btn primary" data-copy="${b.id}">Copy Message</button>
-          <button class="btn ghost" data-select="${b.id}">Select Text</button>
-          <button class="btn ghost" data-wa="${b.id}">Share on WhatsApp</button>
+          <button class="btn primary" data-wa="${b.id}">📤 WhatsApp</button>
+          <button class="btn ghost" data-copy="${b.id}">Copy</button>
         </div>` : ''}
       </div>
       ${msg ? `<textarea class="wa-message" data-msg="${b.id}" readonly spellcheck="false" style="width:100%;min-height:230px;margin-top:10px;resize:vertical;font:14px/1.55 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;white-space:pre-wrap;">${esc(msg)}</textarea>` : `<div class="msg-empty">No classes scheduled for this date.</div>`}
@@ -7827,6 +7825,34 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tdoubt]');
       c.batchId=b.id;names.add(b.label);c.customBatchLabel=null;c.customCenter=null;n++});
     if(n){persist(ns);toast(`🔗 Linked ${n} class(es) to ${[...names].join(', ')} so they show in the student timetable`)}};
   const prev=render;render=function(){prev.apply(this,arguments);try{setTimeout(run,1500)}catch(_){}};
+})();
+</script>
+
+<script>
+/* Tidy Schedule page: timetable first, "Add a class" opens the form, rarely used day actions folded under "More" */
+(function(){
+if(typeof render!=='function'||typeof UI==='undefined')return;
+const prev=render;
+render=function(){prev.apply(this,arguments);
+  try{if(UI.tab!=='schedule')return;const v=document.getElementById('view'),f=document.getElementById('classForm'),pick=document.getElementById('scheduleDatePick');if(!v||!f||!pick)return;
+    const fc=f.closest('.card'),tc=pick.closest('.card');if(!fc||!tc||fc.dataset.locked)return;
+    const editing=!!UI.editingId,open=editing||UI.__addOpen;
+    /* timetable above the form */
+    if(fc.compareDocumentPosition(tc)&Node.DOCUMENT_POSITION_FOLLOWING)fc.parentNode.insertBefore(tc,fc);
+    fc.style.display=open?'':'none';
+    if(!open){const b=document.createElement('button');b.className='btn primary';b.type='button';b.textContent='➕ Add a class on '+fmtDateLong(pick.value);
+      b.style.cssText='display:flex;width:100%;box-sizing:border-box;min-height:50px;justify-content:center;margin:0 0 14px;font-size:15px';
+      b.onclick=()=>{UI.__addOpen=true;render();const ff=document.getElementById('classForm');if(ff)ff.closest('.card').scrollIntoView({behavior:'smooth',block:'start'})};
+      tc.before(b)}
+    else if(!editing){const x=document.createElement('button');x.className='btn ghost';x.type='button';x.textContent='✕ Close';x.style.cssText='float:right;margin-top:-4px';
+      x.onclick=()=>{UI.__addOpen=false;render()};const h=fc.querySelector('h2');if(h)h.after(x)}
+    /* rarely used actions for the day */
+    const del=document.getElementById('deleteAllSchedule'),cp=v.querySelector('.pace-copyrow');
+    if((del&&del.style.display!=='none')||cp){const d=document.createElement('details');d.style.cssText='margin-top:14px;border-top:1px solid var(--line);padding-top:10px';
+      d.innerHTML='<summary class="muted" style="cursor:pointer;font-size:13.5px">⋯ More for this day: copy another day, delete this day</summary><div style="margin-top:10px"></div>';
+      const box=d.lastChild;if(cp)box.appendChild(cp);if(del&&del.style.display!=='none'){const w=del.parentElement;box.appendChild(w);w.style.justifyContent='flex-start'}
+      tc.appendChild(d)}
+  }catch(e){console.warn(e)}};
 })();
 </script>
 </body></html>
