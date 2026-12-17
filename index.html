@@ -6098,8 +6098,14 @@ async function member(user,role){
   }
   function studyHub(){
     const it=(k,ic,t,s)=>`<button class="hm-tile" data-tab="${k}"><span class="hm-ti">${ic}</span><b>${t}</b><small>${s}</small></button>`;
-    return `<div class="hm-grid">${it('home','📊','My progress','Attendance, scores, syllabus')+it('tt','📅','Timetable','Day by day')+it('hw','📝','Homework',up.length?up.length+' due':'Nothing due')+it('mat','📚','Materials','Papers and notes')+it('tst','🧪','Tests','Attempt and results')+
-      (isStu?it('mist','🎯','Mistakes','Revise and retry'):'')+(window.peDoctor?it('doc','🩺','Exam Doctor','Diagnosis and plan'):'')+(isStu?it('dbt','❓','Doubts','Ask a teacher'):'')+(isStu?it('fx','🧮','Formulas','Daily set and quiz'):'')+(window.PM?it('res','🏅','Results','All marks'):'')+(window.PXN?it('xn','📢','Exam notices','Dates and updates'):'')}</div>`;
+    /* three sections, like the admin Home: tap a heading to open its buttons */
+    const F=[['day','📅','Classes and homework',[['tt','📅','Timetable','Day by day'],['hw','📝','Homework',up.length?up.length+' due':'Nothing due'],window.PXN&&['xn','📢','Exam notices','Dates and updates']]],
+      ['tst','🧪','Tests and results',[['tst','🧪','Tests','Attempt and results'],window.PM&&['res','🏅','Results','All marks'],isStu&&['mist','🎯','Mistakes','Revise and retry'],window.peDoctor&&['doc','🩺','Exam Doctor','Diagnosis and plan'],['home','📊',isStu?'My progress':'Progress','Attendance, scores, syllabus']]],
+      ['study','📚','Study',[['mat','📚','Materials','Papers and notes'],isStu&&['fx','🧮','Formulas','Daily set and quiz'],isStu&&['dbt','❓','Doubts','Ask a teacher']]]];
+    const op=window.__peFold||'';
+    return F.map(([k,ic,name,list])=>{const xs=list.filter(Boolean);if(!xs.length)return'';
+      return `<div class="ah-fold${op===k?' on':''}"><button class="ah-fh" data-pfold="${k}"><i>${ic}</i><span><b>${name}</b><small>${xs.map(x=>x[2]).join(' · ')}</small></span><em>${op===k?'▴':'▾'}</em></button>
+        ${op===k?`<div class="hm-grid" style="padding:0 12px 12px">${xs.map(x=>it(...x)).join('')}</div>`:''}</div>`}).join('');
   }
   function meView(){
     const bl=(P.batches||[]).map(b=>`<div class="hm-sb" style="margin:6px 0"><span>${esc(b.label||'Batch')}</span><b style="font-weight:500">${esc(b.center||'')}</b></div>`).join('');
@@ -6129,6 +6135,7 @@ async function member(user,role){
     $('pgOut').onclick=signOut;if(tab==='mat'&&window.PLIB&&role==='student')PLIB.student($('pgLib'),user);if(tab==='tst'&&window.peTests)window.peTests($('pgTests'),user,role);if(tab==='mist'&&window.peMistakes)window.peMistakes($('pgMist'),user,role);if(tab==='doc'&&window.peDoctor)window.peDoctor($('pgDoc'),user,role);if(tab==='res'&&window.PM)PM.myResults($('pgRes')).catch(e=>{$('pgRes').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='dbt'&&window.PM)PM.studentDoubts($('pgDbt'),user).catch(e=>{$('pgDbt').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='fx')typeset();window.__pgPop=t=>{tab=t;window.__pgTab=t;if(t==='fx'){fday=todayStr();fmode='day'}paint()};if(window.paceNav)paceNav.refresh();if(isStu&&window.peQuizBanner&&$('pgQB'))peQuizBanner($('pgQB'),user);if(window.PM){PM.annCard($('pgAN'));if(isStu){PM.dppCard($('pgDPP'),user);const sc=$('pgScan');if(sc)sc.onclick=()=>PM.scan()}else if($('pgWR'))PM.parentReport($('pgWR')).catch(()=>{})}if(window.PXN&&$('pgXN'))PXN.bind($('pgXN'),user.id);if(window.paceDiwali)setTimeout(()=>paceDiwali(String((P&&P.name)||'').trim().split(/\s+/)[0]),400);if(window.PNS&&$('pgNotif'))PNS.mount($('pgNotif'),{role,url:location.pathname});
   }
   V.onclick=e=>{
+    const pf=e.target.closest('[data-pfold]');if(pf){window.__peFold=window.__peFold===pf.dataset.pfold?'':pf.dataset.pfold;paint();return}
     const d=e.target.closest('[data-d]'),w=e.target.closest('[data-w]'),k=e.target.closest('[data-tab]'),s=e.target.closest('[data-sub]'),fx=e.target.closest('[data-fx]');
     if(fx){const nd=addD(fday,+fx.dataset.fx);if(nd<=todayStr()){fday=nd;paint()}return}
     const ins=e.target.closest('[data-inst]');
@@ -7724,7 +7731,7 @@ const $=id=>document.getElementById(id),E=x=>String(x==null?'':x).replace(/[&<>"
 const PAGES=[
  ['tt','teacherScheduleCard','📅','Timetable'],['att','peAtt','📷','Attendance'],['tst','peTT','🧪','Tests'],['dbt','peDbt','❓','Doubts'],
  ['hw','peHw','📝','Homework'],['ch','peChap','📖','Chapters'],['ann','peAnn','📢','Announcements'],['lv','peLeave','🏖️','Holidays'],['me','thMe','👤','My account']];
-let tab='home',sig='';
+let tab='home',sig='',thFold='';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const info=()=>{const P=window.__tPayload||{},T=P.teacher||{},cl=(P.classes||[]).filter(c=>c.date===today()&&!c.isDoubt);
   const n=new Set(cl.map(c=>c.start+'-'+c.end)).size,dt=($('peDbt')||{}).textContent||'',tt=($('peTT')||{}).textContent||'';
@@ -7759,14 +7766,21 @@ function apply(){
   top.innerHTML=tab==='home'?`<div class="lg"></div><div><h1>${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}, ${E(first)} ${E(I.sal)}</h1><p>${I.n?I.n+' class'+(I.n>1?'es':'')+' today':'No classes today'}</p></div>`
     :`<button class="bk" data-tht="home" aria-label="Back">‹</button><div><h1>${E(pg?pg[3]:'')}</h1><p>${E(I.name)} ${E(I.sal)}</p></div>`;
   let hub=$('thHub');if(!hub){hub=document.createElement('div');hub.id='thHub';top.after(hub)}
-  hub.innerHTML=`<div class="ah-grid">${PAGES.filter(p=>$(p[1])).map(p=>`<button class="ah-t" data-tht="${p[0]}"><i>${p[2]}</i><b>${p[3]}${p[0]==='dbt'&&I.dbt?`<em>${I.dbt}</em>`:p[0]==='tst'&&I.tst?`<em>${I.tst}</em>`:''}</b><small>${E(S[p[0]])}</small></button>`).join('')}</div>`;
+  /* three sections, like the admin Home: tap a heading to open its buttons */
+  const tile=p=>`<button class="ah-t" data-tht="${p[0]}"><i>${p[2]}</i><b>${p[3]}${p[0]==='dbt'&&I.dbt?`<em>${I.dbt}</em>`:p[0]==='tst'&&I.tst?`<em>${I.tst}</em>`:''}</b><small>${E(S[p[0]])}</small></button>`;
+  const byK=Object.fromEntries(PAGES.filter(p=>$(p[1])).map(p=>[p[0],p]));
+  const FOLD=[['cls','📅','My classes',['tt','att','ch','hw']],['tsd','📝','Tests and doubts',['tst','dbt']],['ntc','📢','Notices and leave',['ann','lv']]];
+  hub.innerHTML=FOLD.map(([k,ic,name,ids])=>{const xs=ids.map(i=>byK[i]).filter(Boolean);if(!xs.length)return'';const badge=ids.reduce((a,i)=>a+(i==='dbt'?I.dbt:i==='tst'?I.tst:0),0);
+    return `<div class="ah-fold${thFold===k?' on':''}"><button class="ah-fh" data-thf="${k}"><i>${ic}</i><span><b>${name}${badge?` <em style="font-style:normal;background:#E24B4A;color:#fff;border-radius:99px;padding:0 7px;font-size:12px">${badge}</em>`:''}</b><small>${xs.map(p=>p[3]).join(' · ')}</small></span><em>${thFold===k?'▴':'▾'}</em></button>
+      ${thFold===k?`<div class="ah-grid ah-top">${xs.map(tile).join('')}</div>`:''}</div>`}).join('');
   hub.classList.toggle('th-show',tab==='home');
   const mn=$('thMeN');if(mn)mn.textContent=I.name+' '+I.sal;
   let nav=$('thNav');if(!nav){nav=document.createElement('nav');nav.id='thNav';document.body.appendChild(nav)}
   const B=(k,ic,t,c)=>`<button data-tht="${k}" class="${tab===k?'on':''}"><span>${ic}</span>${c?`<i>${c}</i>`:''}${t}</button>`;
   nav.innerHTML=B('home','🏠','Home')+B('tt','📅','Timetable')+B('tst','🧪','Tests',I.tst)+B('dbt','❓','Doubts',I.dbt)+B('me','👤','Me');
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-tht]');if(b&&document.body.classList.contains('th-on')){e.preventDefault();go(b.dataset.tht)}});
+document.addEventListener('click',e=>{const f=e.target.closest('[data-thf]');if(f&&document.body.classList.contains('th-on')){thFold=thFold===f.dataset.thf?'':f.dataset.thf;sig='';apply();return}
+  const b=e.target.closest('[data-tht]');if(b&&document.body.classList.contains('th-on')){e.preventDefault();go(b.dataset.tht)}});
 setInterval(apply,700);setTimeout(apply,300);
 })();
 </script>
