@@ -3484,9 +3484,13 @@ const PCH=window.PCH={rows:[],loaded:false,
     this.rows=all.reverse();this.loaded=true;return '';
   },
   /* the chapter in force for (batch, teacher code) on a date */
+  /* a setting is replaced when a LATER change (saved after it) starts on the same day or earlier.
+     Before, an old setting with a later start date kept winning, so "Change chapter" seemed not to work. */
+  replaced(r){const code=String(r.teacher_code).toUpperCase();
+    return this.rows.some(s=>s!==r&&s.batch_id===r.batch_id&&String(s.teacher_code).toUpperCase()===code&&String(s.created_at)>String(r.created_at)&&s.from_date<=r.from_date)},
   active(batchId,code,date){
     code=String(code||'').toUpperCase();
-    const L=this.rows.filter(r=>r.batch_id===batchId&&String(r.teacher_code).toUpperCase()===code&&r.from_date<=date);
+    const L=this.rows.filter(r=>r.batch_id===batchId&&String(r.teacher_code).toUpperCase()===code&&r.from_date<=date&&!this.replaced(r));
     L.sort((a,b)=>a.from_date.localeCompare(b.from_date)||String(a.created_at).localeCompare(String(b.created_at)));
     return L[L.length-1]||null;
   },
@@ -3532,7 +3536,7 @@ const PCH=window.PCH={rows:[],loaded:false,
     /* every saved chapter of this teacher + batch, newest first, with delete for mistakes */
     const hist=(p,a)=>{const H=this.rows.filter(r=>r.batch_id===p.b&&String(r.teacher_code).toUpperCase()===p.code).sort((x,y)=>y.from_date.localeCompare(x.from_date)||String(y.created_at).localeCompare(String(x.created_at)));
       if(!H.length)return'';
-      return`<details class="ch-hist" style="margin-top:8px"><summary class="muted" style="cursor:pointer;font-size:12.5px">History (${H.length})</summary>${H.map(r=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${a&&r.id===a.id?'▶ ':''}<b>${E(r.name)}</b> · from ${E(nice(r.from_date))} · starts at lecture ${E(r.start_no||1)}${r.from_date>t0?' <em style="color:#B45309;font-style:normal">(future date)</em>':''}</span><button class="btn ghost" data-chdel="${E(r.id)}" style="padding:3px 10px;font-size:12px;min-height:0">Delete</button></div>`).join('')}</details>`};
+      return`<details class="ch-hist" style="margin-top:8px"><summary class="muted" style="cursor:pointer;font-size:12.5px">History (${H.length})</summary>${H.map(r=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1${this.replaced(r)?';opacity:.5;text-decoration:line-through':''}"${this.replaced(r)?' title="Replaced by a newer change"':''}>${a&&r.id===a.id?'▶ ':''}<b>${E(r.name)}</b> · from ${E(nice(r.from_date))} · starts at lecture ${E(r.start_no||1)}${r.from_date>t0?' <em style="color:#B45309;font-style:normal">(future date)</em>':''}</span><button class="btn ghost" data-chdel="${E(r.id)}" style="padding:3px 10px;font-size:12px;min-height:0">Delete</button></div>`).join('')}</details>`};
     const rowHtml=p=>{
         const b=B.get(p.b)||{},nx=nextOf(p),ref=nx||{date:t1,start:'00:00',id:'~',teacherId:p.tid,batchId:p.b};
         const i=this.info(ref,o.classes,codeOf,p.b),a=this.active(p.b,p.code,ref.date);
@@ -3597,7 +3601,7 @@ const PCH=window.PCH={rows:[],loaded:false,
         const used=new Set(this.rows.filter(r=>r.batch_id===p.b&&String(r.teacher_code).toUpperCase()===p.code).map(r=>r.name));
         const all=subs.flatMap(sj=>PL[sj].map(([n,h])=>({sj,n,h,c:paceClasses(h)})));
         const inPlan=ed&&all.some(x=>x.n===a.name);
-        const last=this.rows.filter(r=>r.batch_id===p.b&&String(r.teacher_code).toUpperCase()===p.code).sort((x,y)=>x.from_date.localeCompare(y.from_date)||String(x.created_at).localeCompare(String(y.created_at))).pop();
+        const last=this.rows.filter(r=>r.batch_id===p.b&&String(r.teacher_code).toUpperCase()===p.code&&!this.replaced(r)).sort((x,y)=>x.from_date.localeCompare(y.from_date)||String(x.created_at).localeCompare(String(y.created_at))).pop();
         const li=last?all.findIndex(x=>x.n===last.name):-1,after=li>=0?all.slice(li+1).find(x=>!used.has(x.n)):null;
         const pick=ed?(inPlan?a.name:'__other'):((after||all.find(x=>!used.has(x.n))||all[0]||{}).n||'__other');
         const opts=subs.map(sj=>`<optgroup label="${E(sj)}">${PL[sj].map(([n,h])=>`<option value="${E(n)}" data-c="${paceClasses(h)}" data-h="${h}"${n===pick?' selected':''}>${used.has(n)&&!(ed&&n===a.name)?'✓ ':''}${E(n)} — ${paceClasses(h)} classes</option>`).join('')}</optgroup>`).join('');
