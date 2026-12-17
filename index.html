@@ -7685,7 +7685,8 @@ function home(v){
   let all='';for(const [g,ids] of GROUPS){const xs=ids.map(i=>byId[i]).filter(Boolean);if(xs.length)all+=`<div class="ah-sec">${g}</div><div class="ah-list">${xs.map(row).join('')}</div>`}
   const rest=items.filter(x=>!used.has(x.id));if(rest.length)all+=`<div class="ah-sec">More</div><div class="ah-list">${rest.map(row).join('')}</div>`;
   const nOther=items.filter(x=>!FOLDERS.some(f=>f[3].includes(x.id))).length;
-  out+=`<div class="ah-sec">Everything else</div>${all}`;void nOther;
+  /* other pages are reached from ☰ Menu; Home shows only the three sections */
+  void all;void nOther;
   v.innerHTML=out;
   v.onclick=e=>{const fh=e.target.closest('[data-fold]');if(fh){const k=fh.dataset.fold,o=sessionStorage.getItem('pace-ah-open')||'';try{sessionStorage.setItem('pace-ah-open',o===k?'':k)}catch(_){}home(v);return}
     if(e.target.closest('[data-ahall]')){const o=sessionStorage.getItem('pace-ah-all')==='1';try{sessionStorage.setItem('pace-ah-all',o?'0':'1')}catch(_){}home(v);if(!o)setTimeout(()=>{const a=document.getElementById('ahAll');if(a)a.scrollIntoView({behavior:'smooth',block:'start'})},50);return}
