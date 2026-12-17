@@ -1036,7 +1036,6 @@ const NAV_ITEMS = [
   {id:'aiimport', label:'AI Import', ic:'🤖'},
   {id:'faculty', label:'Faculty Timetables', ic:'🧑‍🏫'},
   {id:'students', label:'Student Timetables', ic:'🎓'},
-  {id:'predict', label:'Weekly Plan', ic:'🔮'},
   {id:'reports', label:'Hours & Reports', ic:'📊'},
   {id:'setup', label:'Teachers & Batches', ic:'⚙️'},
 ];
@@ -3724,7 +3723,7 @@ if(typeof facultyMessage==='function'&&typeof STATE!=='undefined'){
 
 /* ---------- admin: Chapters screen + one-time clean-up + keep chapters fresh ---------- */
 if(typeof NAV_ITEMS!=='undefined'&&typeof render==='function'&&!/[?&](teacher|student)=1/.test(location.search)){
-  if(!NAV_ITEMS.some(x=>x.id==='chapters'))NAV_ITEMS.splice(Math.max(0,NAV_ITEMS.findIndex(x=>x.id==='predict')),0,{id:'chapters',label:'Chapters',ic:'📖'});
+  if(!NAV_ITEMS.some(x=>x.id==='chapters'))NAV_ITEMS.splice(Math.max(0,NAV_ITEMS.findIndex(x=>x.id==='reports')),0,{id:'chapters',label:'Chapters',ic:'📖'});
   /* delete all old per-class chapter names / lecture numbers once (also after restoring an old cloud copy) */
   function wipeOld(){
     if(STATE.chapterReset2026||!(STATE.classes||[]).length)return;
@@ -3869,7 +3868,7 @@ const PLV=window.PLV={
 
 /* admin menu item + screen */
 if(typeof NAV_ITEMS!=='undefined'&&typeof render==='function'&&!/[?&](teacher|student)=1/.test(location.search)){
-  if(!NAV_ITEMS.some(x=>x.id==='leave'))NAV_ITEMS.splice(Math.max(0,NAV_ITEMS.findIndex(x=>x.id==='predict')),0,{id:'leave',label:'Leave Requests',ic:'🏖️'});
+  if(!NAV_ITEMS.some(x=>x.id==='leave'))NAV_ITEMS.splice(Math.max(0,NAV_ITEMS.findIndex(x=>x.id==='reports')),0,{id:'leave',label:'Leave Requests',ic:'🏖️'});
   const prevR=render;
   render=function(){prevR.apply(this,arguments);
     if(UI.tab==='leave'){const v=document.getElementById('view');if(!v)return;
@@ -7616,6 +7615,11 @@ window.paceMistPaper={open,download,collect,plan,pdfFor};
 .ah-t{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px;cursor:pointer;color:var(--text);font:inherit;min-height:92px;box-sizing:border-box;width:100%}
 .ah-t:active{transform:scale(.98)}.ah-t>i{font-style:normal;font-size:24px;line-height:1.2}.ah-t b{font-size:14.5px}.ah-t small{font-size:12px;color:var(--text-muted);line-height:1.3}
 .ah-top .ah-t{min-height:84px}
+.ah-fold{background:var(--card);border:1px solid var(--line);border-radius:18px;margin:0 0 12px;overflow:hidden}
+.ah-fold.on{border-color:color-mix(in srgb,#185FA5 45%,var(--line))}
+.ah-fh{display:flex;align-items:center;gap:14px;width:100%;padding:16px 18px;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.ah-fh>i{font-style:normal;font-size:30px}.ah-fh span{flex:1}.ah-fh b{display:block;font-size:19px}.ah-fh small{display:block;color:var(--text-muted);font-size:12.5px;margin-top:2px}
+.ah-fh em{font-style:normal;color:#185FA5;font-size:18px}.ah-fold .ah-grid{padding:0 14px 14px}
 .ah-all{display:block;width:100%;margin:14px 0 4px;padding:13px;border-radius:14px;border:1px dashed color-mix(in srgb,#185FA5 45%,transparent);background:color-mix(in srgb,#185FA5 7%,var(--card));color:#185FA5;font:inherit;font-weight:800;cursor:pointer}
 .ah-list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .ah-r{display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
@@ -7649,9 +7653,11 @@ body.th-on #shell main{padding-top:0!important;padding-bottom:96px!important}
 /* ---------- Admin: grouped tile home (A2) ---------- */
 (function(){
 if(typeof NAV_ITEMS==='undefined'||typeof render!=='function'||/[?&](teacher=1|app=student)/.test(location.search))return;
+/* the two main folders at the top of Home */
+const FOLDERS=[['sch','📅','Schedule',['aiimport','schedule','faculty','students']],['tst','📝','Tests',['tests','omr','upload','results','tcal']]];
 const GROUPS=[
- ['Timetable',['schedule','weekly','aiimport','faculty','students','predict']],
- ['Tests and results',['tests','omr','upload','review','results','tcal','aimeter']],
+ ['Timetable',['weekly']],
+ ['Tests and results',['review','aimeter']],
  ['Students and parents',['members','attend','doubts','announce','notices','materials']],
  ['Teachers',['setup','chapters','leave','reports','access']],
  ['Account',['profile']]];
@@ -7670,18 +7676,20 @@ function home(v){
   const tile=x=>{used.add(x.id);return `<button class="ah-t" data-ah="${x.id}"><i>${x.ic||'•'}</i><b>${esc_(x.label)}</b><small>${esc_(SUB[x.id]||'')}</small></button>`};
   let out=`<div class="ah-hero"><h2>${h<12?'Good morning':h<17?'Good afternoon':'Good evening'} 👋</h2><p>${esc_(dayName(t0))}, ${esc_(fmtDateLong(t0))}</p>
     <div class="ah-st"><div><b>${cls.length}</b><small>Classes today</small></div><div><b>${tch}</b><small>Teachers today</small></div><div><b>${(STATE.batches||[]).length}</b><small>Batches</small></div></div></div>`;
-  /* the 6 pages used most on this device (starts with the usual ones) */
-  const U=use(),DEF=['schedule','aiimport','faculty','omr','results','doubts'];
-  const top=items.map((x,i)=>({x,n:(U[x.id]||0)+(DEF.includes(x.id)?0.5-DEF.indexOf(x.id)*0.01:0),i})).sort((a,b)=>b.n-a.n||a.i-b.i).slice(0,6).map(o=>o.x);
-  out+=`<div class="ah-sec">Used most</div><div class="ah-grid ah-top">${top.map(tile).join('')}</div>`;
-  used.clear();
+  /* 📅 Schedule and 📝 Tests: tap a heading to open its buttons */
+  const op=sessionStorage.getItem('pace-ah-open')||'';
+  out+=FOLDERS.map(([k,ic,name,ids])=>{const xs=ids.map(i=>byId[i]).filter(Boolean);if(!xs.length)return'';
+    return `<div class="ah-fold${op===k?' on':''}"><button class="ah-fh" data-fold="${k}"><i>${ic}</i><span><b>${name}</b><small>${xs.map(x=>esc_(x.label.replace(/\s*\(.*\)/,''))).join(' · ')}</small></span><em>${op===k?'▴':'▾'}</em></button>
+      ${op===k?`<div class="ah-grid ah-top">${xs.map(tile).join('')}</div>`:''}</div>`}).join('');
+  used.clear();FOLDERS.forEach(f=>f[3].forEach(i=>used.add(i)));
   const row=x=>{used.add(x.id);return `<button class="ah-r" data-ah="${x.id}"><i>${x.ic||'•'}</i><span>${esc_(x.label)}<small>${esc_(SUB[x.id]||'')}</small></span><b>›</b></button>`};
   let all='';for(const [g,ids] of GROUPS){const xs=ids.map(i=>byId[i]).filter(Boolean);if(xs.length)all+=`<div class="ah-sec">${g}</div><div class="ah-list">${xs.map(row).join('')}</div>`}
   const rest=items.filter(x=>!used.has(x.id));if(rest.length)all+=`<div class="ah-sec">More</div><div class="ah-list">${rest.map(row).join('')}</div>`;
-  const openAll=sessionStorage.getItem('pace-ah-all')==='1';
-  out+=`<button class="ah-all" data-ahall>${openAll?'▴ Hide all features':'▦ All features ('+items.length+')'}</button><div id="ahAll"${openAll?'':' hidden'}>${all}</div>`;
+  const nOther=items.filter(x=>!FOLDERS.some(f=>f[3].includes(x.id))).length;
+  out+=`<div class="ah-sec">Everything else</div>${all}`;void nOther;
   v.innerHTML=out;
-  v.onclick=e=>{if(e.target.closest('[data-ahall]')){const o=sessionStorage.getItem('pace-ah-all')==='1';try{sessionStorage.setItem('pace-ah-all',o?'0':'1')}catch(_){}home(v);if(!o)setTimeout(()=>{const a=document.getElementById('ahAll');if(a)a.scrollIntoView({behavior:'smooth',block:'start'})},50);return}
+  v.onclick=e=>{const fh=e.target.closest('[data-fold]');if(fh){const k=fh.dataset.fold,o=sessionStorage.getItem('pace-ah-open')||'';try{sessionStorage.setItem('pace-ah-open',o===k?'':k)}catch(_){}home(v);return}
+    if(e.target.closest('[data-ahall]')){const o=sessionStorage.getItem('pace-ah-all')==='1';try{sessionStorage.setItem('pace-ah-all',o?'0':'1')}catch(_){}home(v);if(!o)setTimeout(()=>{const a=document.getElementById('ahAll');if(a)a.scrollIntoView({behavior:'smooth',block:'start'})},50);return}
     const b=e.target.closest('[data-ah]');if(b)go(b.dataset.ah)};
 }
 function bar(){
@@ -7690,12 +7698,16 @@ function bar(){
   if(!on){if(b)b.remove();return}
   if(!b){b=document.createElement('nav');b.id='ahBar';document.body.appendChild(b);
     b.onclick=e=>{const k=e.target.closest('button');if(!k)return;if(k.dataset.k==='menu'){const t=document.getElementById('mobileMenuToggle');if(t)t.click();return}go(k.dataset.k)}}
-  const tl={schedule:1,weekly:1,aiimport:1,faculty:1,students:1,predict:1},ts={tests:1,omr:1,upload:1,review:1,results:1,tcal:1,aimeter:1},st={members:1,attend:1,doubts:1,announce:1,notices:1,materials:1};
+  const tl={schedule:1,weekly:1,aiimport:1,faculty:1,students:1},ts={tests:1,omr:1,upload:1,review:1,results:1,tcal:1,aimeter:1},st={members:1,attend:1,doubts:1,announce:1,notices:1,materials:1};
   const B=(k,ic,t,a)=>`<button data-k="${k}" class="${a?'on':''}"><span>${ic}</span>${t}</button>`;
   b.innerHTML=B('home','🏠','Home',UI.tab==='home')+B('schedule','📅','Timetable',!!tl[UI.tab])+B('tests','📝','Tests',!!ts[UI.tab])+B('members','🎓','Students',!!st[UI.tab])+B('menu','☰','Menu',false);
 }
 let lastTab=UI.tab;const prev=render;
 render=function(){
+  {const i=NAV_ITEMS.findIndex(x=>x.id==='predict');if(i>=0)NAV_ITEMS.splice(i,1);const h=NAV_ITEMS.findIndex(x=>x.id==='home');if(h>0)NAV_ITEMS.unshift(NAV_ITEMS.splice(h,1)[0]);if(UI.tab==='predict')UI.tab='home';
+   /* side menu in the same order as Home: Schedule pages, then Tests pages, then the rest */
+   const ORD=['home','aiimport','schedule','faculty','students','tests','omr','upload','results','tcal'];const pos=x=>{const i=ORD.indexOf(x.id);return i<0?100:i};
+   const cur=NAV_ITEMS.map((x,i)=>[x,i]).sort((a,b)=>pos(a[0])-pos(b[0])||a[1]-b[1]).map(x=>x[0]);cur.forEach((x,i)=>NAV_ITEMS[i]=x)}
   if(UI.tab==='home'&&UI.accessRole!=='admin')UI.tab=UI.accessRole==='teacher'?'faculty':'schedule';
   prev.apply(this,arguments);
   if(UI.tab!==lastTab){lastTab=UI.tab;if(UI.accessRole==='admin')count(UI.tab)}
