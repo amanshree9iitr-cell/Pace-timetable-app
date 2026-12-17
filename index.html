@@ -2735,7 +2735,7 @@ const addD=(s,n)=>{const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);retu
 const monOf=s=>addD(s,-((new Date(s+'T00:00:00').getDay()+6)%7));
 const mins=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
 const mut=fn=>{const ns=structuredClone(STATE);fn(ns);persist(ns)};
-NAV_ITEMS.splice(NAV_ITEMS.findIndex(x=>x.id==='schedule')+1,0,{id:'weekly',ic:'🗓️',label:'Weekly View'});
+/* Weekly View page removed (Dec 2026) */
 NAV_ITEMS.push({id:'materials',ic:'📁',label:'Materials'},{id:'profile',ic:'👤',label:'Profile'});
 const SUBJ={Physics:'#2F6BEB',Chemistry:'#1E9E5A',Maths:'#7C5CE8',Biology:'#E8890C'};
 /* colour by subject; when the class has no subject (pasted/photo imports), use the teacher's subject */
@@ -2803,7 +2803,6 @@ function profile(v){
   v.innerHTML=`<div class="card" style="max-width:560px"><div class="pl-top"><span class="pe-ava">${w.n.split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase()}</span><div><h2>${esc(w.n)}</h2><span>${w.s}</span></div></div>
   <div class="pl-r" data-a="dark"><span>🌙</span>Dark mode<span class="pl-sw${dark?' on':''}"></span></div>
   <div class="pl-r" data-a="search"><span>🔍</span>Search everything<em>Ctrl K</em></div>
-  <div class="pl-r" data-a="week"><span>🗓️</span>Weekly timetable<em>›</em></div>
   <div class="pl-r" data-a="mat"><span>📁</span>Study materials<em>${(STATE.materials||[]).length}</em></div>
   <div class="pl-r"><span>☁️</span>Cloud sync<em>${esc(cs)}</em></div>
   ${UI.accessRole==='admin'?`<div class="pl-r" data-a="recover"><span>🛟</span>Recover missing classes<em>›</em></div><div class="pl-r" data-a="sync"><span>🔄</span>Sync now<em>›</em></div><div class="pl-r" data-a="restore"><span>⬇️</span>Restore from cloud<em>›</em></div><div class="pl-r" data-a="google"><span>🔗</span>${esc(($('#googleLogin')||{}).textContent||'Google')}<em>›</em></div>`:''}
@@ -7654,9 +7653,9 @@ body.th-on #shell main{padding-top:0!important;padding-bottom:96px!important}
 (function(){
 if(typeof NAV_ITEMS==='undefined'||typeof render!=='function'||/[?&](teacher=1|app=student)/.test(location.search))return;
 /* the two main folders at the top of Home */
-const FOLDERS=[['sch','📅','Schedule',['aiimport','schedule','faculty','students']],['tst','📝','Tests',['tests','omr','upload','results','tcal']]];
+const FOLDERS=[['sch','📅','Schedule',['aiimport','schedule','faculty','students']],['tst','📝','Tests',['tests','omr','upload','results','tcal']],
+ ['ppl','👥','Students and faculty',['members','setup','chapters','access','reports','leave']]];
 const GROUPS=[
- ['Timetable',['weekly']],
  ['Tests and results',['review','aimeter']],
  ['Students and parents',['members','attend','doubts','announce','notices','materials']],
  ['Teachers',['setup','chapters','leave','reports','access']],
@@ -7698,15 +7697,15 @@ function bar(){
   if(!on){if(b)b.remove();return}
   if(!b){b=document.createElement('nav');b.id='ahBar';document.body.appendChild(b);
     b.onclick=e=>{const k=e.target.closest('button');if(!k)return;if(k.dataset.k==='menu'){const t=document.getElementById('mobileMenuToggle');if(t)t.click();return}go(k.dataset.k)}}
-  const tl={schedule:1,weekly:1,aiimport:1,faculty:1,students:1},ts={tests:1,omr:1,upload:1,review:1,results:1,tcal:1,aimeter:1},st={members:1,attend:1,doubts:1,announce:1,notices:1,materials:1};
+  const tl={schedule:1,aiimport:1,faculty:1,students:1},ts={tests:1,omr:1,upload:1,review:1,results:1,tcal:1,aimeter:1},st={members:1,attend:1,doubts:1,announce:1,notices:1,materials:1};
   const B=(k,ic,t,a)=>`<button data-k="${k}" class="${a?'on':''}"><span>${ic}</span>${t}</button>`;
   b.innerHTML=B('home','🏠','Home',UI.tab==='home')+B('schedule','📅','Timetable',!!tl[UI.tab])+B('tests','📝','Tests',!!ts[UI.tab])+B('members','🎓','Students',!!st[UI.tab])+B('menu','☰','Menu',false);
 }
 let lastTab=UI.tab;const prev=render;
 render=function(){
-  {const i=NAV_ITEMS.findIndex(x=>x.id==='predict');if(i>=0)NAV_ITEMS.splice(i,1);const h=NAV_ITEMS.findIndex(x=>x.id==='home');if(h>0)NAV_ITEMS.unshift(NAV_ITEMS.splice(h,1)[0]);if(UI.tab==='predict')UI.tab='home';
+  {const i=NAV_ITEMS.findIndex(x=>x.id==='predict');if(i>=0)NAV_ITEMS.splice(i,1);const h=NAV_ITEMS.findIndex(x=>x.id==='home');if(h>0)NAV_ITEMS.unshift(NAV_ITEMS.splice(h,1)[0]);if(UI.tab==='predict'||UI.tab==='weekly')UI.tab='home';
    /* side menu in the same order as Home: Schedule pages, then Tests pages, then the rest */
-   const ORD=['home','aiimport','schedule','faculty','students','tests','omr','upload','results','tcal'];const pos=x=>{const i=ORD.indexOf(x.id);return i<0?100:i};
+   const ORD=['home','aiimport','schedule','faculty','students','tests','omr','upload','results','tcal','members','setup','chapters','access','reports','leave'];const pos=x=>{const i=ORD.indexOf(x.id);return i<0?100:i};
    const cur=NAV_ITEMS.map((x,i)=>[x,i]).sort((a,b)=>pos(a[0])-pos(b[0])||a[1]-b[1]).map(x=>x[0]);cur.forEach((x,i)=>NAV_ITEMS[i]=x)}
   if(UI.tab==='home'&&UI.accessRole!=='admin')UI.tab=UI.accessRole==='teacher'?'faculty':'schedule';
   prev.apply(this,arguments);
