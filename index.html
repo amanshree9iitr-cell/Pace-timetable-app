@@ -4406,7 +4406,7 @@ PM.calendar=async function(el,ctx){
   const B=ctx.batches||[],bn=id=>{const b=B.find(x=>String(x.id)===String(id));return b?paceBN(b):'Batch'};
   const t=await paceCloud.from('pace_tests').select('*').order('created_at',{ascending:false}),from=istDay(-1),to=istDay(60),ev=[];
   (t.data||[]).forEach(x=>{const d=x.due_at?new Date(Date.parse(x.due_at)+5.5*3600e3).toISOString().slice(0,10):null;if(d&&d>=from&&d<=to)ev.push({d,b:x.batch_id,t:'📝 '+x.title+' (submit by '+new Date(x.due_at).toLocaleTimeString('en-IN',{timeStyle:'short'})+')'})});
-  (ctx.classes||[]).forEach(c=>{if(c&&(c.isTest||c.testKind)&&c.date>=from&&c.date<=to)[c.batchId,c.secondBatchId].filter(Boolean).forEach(b=>ev.push({d:c.date,b,t:'🧪 '+(c.testKind==='major'?'Major Test':c.testKind==='topic'?'Topic-wise Test'+(c.twtName?' – '+c.twtName:''):(c.subject||'Test'))+' · '+String(c.start||'').slice(0,5)}))});
+  (ctx.classes||[]).forEach(c=>{if(c&&(c.isTest||c.testKind)&&c.date>=from&&c.date<=to)[c.batchId,c.secondBatchId].filter(Boolean).forEach(b=>ev.push({d:c.date,b,t:'✍️ '+(c.testKind==='major'?'Major Test':c.testKind==='topic'?'Topic-wise Test'+(c.twtName?' – '+c.twtName:''):(c.subject||'Test'))+' · '+String(c.start||'').slice(0,5)}))});
   const by={};ev.forEach(e=>(by[e.d]=by[e.d]||[]).push(e));
   const days=Object.keys(by).sort();
   el.innerHTML=`<div class="card"><h2 style="margin:0 0 4px">🗓️ Test calendar</h2><p class="muted" style="margin:0 0 6px;font-size:13px">All tests for the next 60 days: timetable tests and AI-checked tests with a deadline. <span style="color:#BE123C;font-weight:700">Red</span> = a batch has two tests on the same day.</p>
@@ -6088,7 +6088,7 @@ async function member(user,role){
     const dz=(P.doubts||[]).filter(x=>x.d===t0),dz1=dz[0];
     const tiles=role==='student'?
       tile('doc','🩺','Exam Doctor','Your 7-day fix plan','blue')+tile('mist','🎯','Mistakes','Revise and retry','gold')+tile('hw','📝','Homework',up.length?up.length+' due':'All done ✓')+tile('dbt','❓','Doubts',dz1?esc(sirName(dz1.n,dz1.sal))+' free '+fmt12(dz1.e):'Ask a question')
-     :tile('res','🏅','Results','All test marks','blue')+tile('doc','🩺','Exam Doctor','Check-up summary','gold')+tile('hw','📝','Homework',up.length?up.length+' due':'Nothing due')+tile('tst','🧪','Tests','Upcoming and checked');
+     :tile('res','🏅','Results','All test marks','blue')+tile('doc','🩺','Exam Doctor','Check-up summary','gold')+tile('hw','📝','Homework',up.length?up.length+' due':'Nothing due')+tile('tst','✍️','Tests','Upcoming and checked');
     const xh=window.PXN?PXN.html(user.id,FG):'',xt=(xh.match(/data-xn=/g)||[]).length,xnw=(xh.match(/class="xn-new"/g)||[]).length;
     const xcd=(xh.match(/<div class="xn-cdi"><b>([^<]*)<\/b><small>([^<]*)<\/small><span>([^<]*)<\/span>/)||[]);
     const xnCard=xt?`<button class="hm-xn" data-tab="xn"><span class="hm-ti">📢</span><div><b>Exam notices${xnw?` <i>${xnw} new</i>`:''}</b><small>${xcd[3]?esc(xcd[3].replace(/&amp;/g,'&'))+' · '+xcd[1]+' '+xcd[2]:xt+' notice'+(xt>1?'s':'')+' · tap to read'}</small></div><span class="hm-ar">›</span></button>`:'';
@@ -6100,7 +6100,7 @@ async function member(user,role){
     const it=(k,ic,t,s)=>`<button class="hm-tile" data-tab="${k}"><span class="hm-ti">${ic}</span><b>${t}</b><small>${s}</small></button>`;
     /* three sections, like the admin Home: tap a heading to open its buttons */
     const F=[['day','📅','Classes and homework',[['tt','📅','Timetable','Day by day'],['hw','📝','Homework',up.length?up.length+' due':'Nothing due'],window.PXN&&['xn','📢','Exam notices','Dates and updates']]],
-      ['tst','🧪','Tests and results',[['tst','🧪','Tests','Attempt and results'],window.PM&&['res','🏅','Results','All marks'],isStu&&['mist','🎯','Mistakes','Revise and retry'],window.peDoctor&&['doc','🩺','Exam Doctor','Diagnosis and plan'],['home','📊',isStu?'My progress':'Progress','Attendance, scores, syllabus']]],
+      ['tst','✍️','Tests and results',[['tst','✍️','Tests','Attempt and results'],window.PM&&['res','🏅','Results','All marks'],isStu&&['mist','🎯','Mistakes','Revise and retry'],window.peDoctor&&['doc','🩺','Exam Doctor','Diagnosis and plan'],['home','📊',isStu?'My progress':'Progress','Attendance, scores, syllabus']]],
       ['study','📚','Study',[['mat','📚','Materials','Papers and notes'],isStu&&['fx','🧮','Formulas','Daily set and quiz'],isStu&&['dbt','❓','Doubts','Ask a teacher']]]];
     const op=window.__peFold||'';
     return F.map(([k,ic,name,list])=>{const xs=list.filter(Boolean);if(!xs.length)return'';
@@ -6131,7 +6131,7 @@ async function member(user,role){
     /* students and parents get the dark look unless they picked light themselves (Me → Light / dark mode) */
     if(!window.__peDarkSet){window.__peDarkSet=1;let m=null;try{m=localStorage.getItem('pace-member-theme')}catch(_){}
       const want=m||'dark';if(document.documentElement.dataset.theme!==want){document.documentElement.setAttribute('data-theme',want);document.documentElement.style.colorScheme=want}}
-    V.innerHTML=top+`${tt0?homeHead():''}<div class="pg-wrap">${pageHead()}${tt0&&window.PM?'<div id="pgAN"></div>':''}${tab==='xn'&&window.PXN?'<div id="pgXN">'+(PXN.html(user.id,FG)||'<div class="hm-empty">No exam notices right now.</div>')+'</div>':''}<div class="pe-filter pg-tabs">${chip('tt','📅 Timetable')}${chip('hw','📝 Homework'+(up.length?' <i class="pg-cnt">'+up.length+'</i>':''))}${chip('mat','📚 Materials')}${chip('tst','🧪 Tests')}${window.PM?chip('res','🏅 Results'):''}${isStu?chip('mist','🎯 Mistakes'):''}${window.peDoctor&&(role==='student'||role==='parent')?chip('doc','🩺 Exam Doctor'):''}${isStu?chip('dbt','❓ Doubts'):''}${isStu?chip('fx','🧮 Formulas'):''}</div>${tab==='tt'||tab==='home'?'<div id="pgDoubt">'+doubtHTML()+'</div>':''}${tab==='hw'?homework():tab==='mat'?materials():tab==='tst'?'<div id="pgTests"></div>':tab==='mist'?'<div id="pgMist"></div>':tab==='doc'?'<div id="pgDoc"></div>':tab==='dbt'?'<div id="pgDbt"></div>':tab==='res'?'<div id="pgRes"></div>':tab==='fx'?formulas():tab==='home'?homeBody():tab==='study'?studyHub():tab==='me'?meView():tab==='xn'?'':(isStu?fxTeaser():'')+timetable()}</div>${navHTML()}`;
+    V.innerHTML=top+`${tt0?homeHead():''}<div class="pg-wrap">${pageHead()}${tt0&&window.PM?'<div id="pgAN"></div>':''}${tab==='xn'&&window.PXN?'<div id="pgXN">'+(PXN.html(user.id,FG)||'<div class="hm-empty">No exam notices right now.</div>')+'</div>':''}<div class="pe-filter pg-tabs">${chip('tt','📅 Timetable')}${chip('hw','📝 Homework'+(up.length?' <i class="pg-cnt">'+up.length+'</i>':''))}${chip('mat','📚 Materials')}${chip('tst','✍️ Tests')}${window.PM?chip('res','🏅 Results'):''}${isStu?chip('mist','🎯 Mistakes'):''}${window.peDoctor&&(role==='student'||role==='parent')?chip('doc','🩺 Exam Doctor'):''}${isStu?chip('dbt','❓ Doubts'):''}${isStu?chip('fx','🧮 Formulas'):''}</div>${tab==='tt'||tab==='home'?'<div id="pgDoubt">'+doubtHTML()+'</div>':''}${tab==='hw'?homework():tab==='mat'?materials():tab==='tst'?'<div id="pgTests"></div>':tab==='mist'?'<div id="pgMist"></div>':tab==='doc'?'<div id="pgDoc"></div>':tab==='dbt'?'<div id="pgDbt"></div>':tab==='res'?'<div id="pgRes"></div>':tab==='fx'?formulas():tab==='home'?homeBody():tab==='study'?studyHub():tab==='me'?meView():tab==='xn'?'':(isStu?fxTeaser():'')+timetable()}</div>${navHTML()}`;
     $('pgOut').onclick=signOut;if(tab==='mat'&&window.PLIB&&role==='student')PLIB.student($('pgLib'),user);if(tab==='tst'&&window.peTests)window.peTests($('pgTests'),user,role);if(tab==='mist'&&window.peMistakes)window.peMistakes($('pgMist'),user,role);if(tab==='doc'&&window.peDoctor)window.peDoctor($('pgDoc'),user,role);if(tab==='res'&&window.PM)PM.myResults($('pgRes')).catch(e=>{$('pgRes').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='dbt'&&window.PM)PM.studentDoubts($('pgDbt'),user).catch(e=>{$('pgDbt').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='fx')typeset();window.__pgPop=t=>{tab=t;window.__pgTab=t;if(t==='fx'){fday=todayStr();fmode='day'}paint()};if(window.paceNav)paceNav.refresh();if(isStu&&window.peQuizBanner&&$('pgQB'))peQuizBanner($('pgQB'),user);if(window.PM){PM.annCard($('pgAN'));if(isStu){PM.dppCard($('pgDPP'),user);const sc=$('pgScan');if(sc)sc.onclick=()=>PM.scan()}else if($('pgWR'))PM.parentReport($('pgWR')).catch(()=>{})}if(window.PXN&&$('pgXN'))PXN.bind($('pgXN'),user.id);if(window.paceDiwali)setTimeout(()=>paceDiwali(String((P&&P.name)||'').trim().split(/\s+/)[0]),400);if(window.PNS&&$('pgNotif'))PNS.mount($('pgNotif'),{role,url:location.pathname});
   }
   V.onclick=e=>{
@@ -6991,7 +6991,7 @@ window.PLIB=(function(){
   let DATA=null;
   async function student(el,user){
     if(!el)return;
-    try{DATA=await call({list:true})}catch(e){el.innerHTML=/not set up/.test(e.message)?'':`<div class="card" style="margin-bottom:12px"><p class="muted" style="margin:0">🧪 Test library: ${h(e.message)}</p></div>`;return}
+    try{DATA=await call({list:true})}catch(e){el.innerHTML=/not set up/.test(e.message)?'':`<div class="card" style="margin-bottom:12px"><p class="muted" style="margin:0">✍️ Test library: ${h(e.message)}</p></div>`;return}
     if(DATA.off||!(DATA.papers||[]).length){el.innerHTML='';return}
     DATA.user=user;paintList(el);
   }
@@ -7002,7 +7002,7 @@ window.PLIB=(function(){
     const G=new Map();list.forEach(p=>{const g=groupOf(p),k=g.sub+'#'+g.key;if(!G.has(k))G.set(k,{...g,items:[]});G.get(k).items.push(p)});
     const groups=[...G.values()].sort((a,b)=>a.sub===b.sub?a.key.localeCompare(b.key,'en',{numeric:true}):subs.indexOf(a.sub)-subs.indexOf(b.sub));
     const done=P.filter(p=>p.mine).length;
-    el.innerHTML=`<div class="card plib-home" style="margin-bottom:14px"><div class="cardhead"><h2>🧪 NEET test library</h2></div>
+    el.innerHTML=`<div class="card plib-home" style="margin-bottom:14px"><div class="cardhead"><h2>✍️ NEET test library</h2></div>
       <p class="muted" style="font-size:13px;margin:0 0 10px">${P.length} chapter-wise papers. Read and answer inside the app; you get your marks, the answer key and solutions right after you submit.${done?` You have tried ${done}.`:''}</p>
       <input class="plib-search" type="search" placeholder="Search a chapter, e.g. Electrostatics" value="${h(ST.q)}" aria-label="Search papers">
       ${q?'':`<div class="pe-filter" style="margin-bottom:10px">${subs.map(s=>`<button type="button" class="pe-chip${s===ST.sub?' act':''}" data-lsub="${h(s)}">${h(s)}</button>`).join('')}</div>`}
@@ -7104,8 +7104,8 @@ window.PLIB=(function(){
   async function admin(el,batches){
     if(!el)return;
     if(!AD.data||Date.now()-AD.at>20000){
-      el.innerHTML='<div class="card"><p class="muted" style="margin:0">🧪 Loading the NEET test library…</p></div>';
-      try{AD.data=await call({admin_list:true});AD.at=Date.now()}catch(e){el.innerHTML=`<div class="card"><div class="cardhead"><h2>🧪 NEET test library</h2></div><p class="muted" style="font-size:13px">${h(e.message)}</p>${setupHelp()}</div>`;return}
+      el.innerHTML='<div class="card"><p class="muted" style="margin:0">✍️ Loading the NEET test library…</p></div>';
+      try{AD.data=await call({admin_list:true});AD.at=Date.now()}catch(e){el.innerHTML=`<div class="card"><div class="cardhead"><h2>✍️ NEET test library</h2></div><p class="muted" style="font-size:13px">${h(e.message)}</p>${setupHelp()}</div>`;return}
     }
     paintAdmin(el,batches||[]);
   }
@@ -7121,7 +7121,7 @@ window.PLIB=(function(){
     if(AD.f==='help'&&!help)AD.f='ready';
     const q=AD.q.trim().toLowerCase(),L=R.filter(F[AD.f]||F.all).filter(r=>!q||(r.name+' '+(r.chapter||'')+' '+(r.subject||'')).toLowerCase().includes(q));
     const where=r=>[r.subject||'',r.chapter_code||'',r.chapter||(r.grp==='mixed'?'Mixed':'')].filter(Boolean).join(' · ')||(r.path||[]).join(' / ');
-    el.innerHTML=`<div class="card"><div class="cardhead"><h2>🧪 NEET test library</h2><button type="button" class="btn ghost" data-lr style="margin-left:auto">↻ Refresh</button></div>
+    el.innerHTML=`<div class="card"><div class="cardhead"><h2>✍️ NEET test library</h2><button type="button" class="btn ghost" data-lr style="margin-left:auto">↻ Refresh</button></div>
       <p class="muted" style="font-size:13px;margin:0 0 10px">Chapter-wise papers students attempt inside the app. They cannot download them; the answer key and solution pages are cut off and shown only after they submit.</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${['ready','wait','help','dup','keyfile','hidden','all'].map(k=>{const n=k==='all'?R.length:R.filter(F[k]).length;return n||k==='all'||k==='ready'?`<button type="button" class="pe-chip${AD.f===k?' act':''}" data-lf="${k}">${{ready:'✅ Ready',wait:'⏳ Being prepared',help:'⚠ Needs you',dup:'Duplicates',keyfile:'Key files',hidden:'Hidden',all:'All'}[k]} ${n}</button>`:''}).join('')}</div>
       ${busy?`<p style="font-size:13px;margin:0 0 10px">⏳ ${busy} paper${busy>1?'s are':' is'} still being read by the AI. This runs by itself every minute while the Drive script is on. <button type="button" class="btn ghost" data-lp>▶ Read some now</button></p>`:''}
@@ -7729,7 +7729,7 @@ try{render()}catch(_){}
 if(!/[?&]teacher=1/.test(location.search))return;
 const $=id=>document.getElementById(id),E=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PAGES=[
- ['tt','teacherScheduleCard','📅','Timetable'],['att','peAtt','📷','Attendance'],['tst','peTT','🧪','Tests'],['dbt','peDbt','❓','Doubts'],
+ ['tt','teacherScheduleCard','📅','Timetable'],['att','peAtt','📷','Attendance'],['tst','peTT','✍️','Tests'],['dbt','peDbt','❓','Doubts'],
  ['hw','peHw','📝','Homework'],['ch','peChap','📖','Chapters'],['ann','peAnn','📢','Announcements'],['lv','peLeave','🏖️','Holidays'],['me','thMe','👤','My account']];
 let tab='home',sig='',thFold='';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -7777,7 +7777,7 @@ function apply(){
   const mn=$('thMeN');if(mn)mn.textContent=I.name+' '+I.sal;
   let nav=$('thNav');if(!nav){nav=document.createElement('nav');nav.id='thNav';document.body.appendChild(nav)}
   const B=(k,ic,t,c)=>`<button data-tht="${k}" class="${tab===k?'on':''}"><span>${ic}</span>${c?`<i>${c}</i>`:''}${t}</button>`;
-  nav.innerHTML=B('home','🏠','Home')+B('tt','📅','Timetable')+B('tst','🧪','Tests',I.tst)+B('dbt','❓','Doubts',I.dbt)+B('me','👤','Me');
+  nav.innerHTML=B('home','🏠','Home')+B('tt','📅','Timetable')+B('tst','✍️','Tests',I.tst)+B('dbt','❓','Doubts',I.dbt)+B('me','👤','Me');
 }
 document.addEventListener('click',e=>{const f=e.target.closest('[data-thf]');if(f&&document.body.classList.contains('th-on')){thFold=thFold===f.dataset.thf?'':f.dataset.thf;sig='';apply();return}
   const b=e.target.closest('[data-tht]');if(b&&document.body.classList.contains('th-on')){e.preventDefault();go(b.dataset.tht)}});
