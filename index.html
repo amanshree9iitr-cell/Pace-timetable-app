@@ -7651,6 +7651,19 @@ body.th-on #shell main{padding-top:0!important;padding-bottom:96px!important}
 #thTop .lg{flex:0 0 44px;height:44px;border-radius:12px;background:#fff url(icon-512.png) center/cover;border:2px solid rgba(255,255,255,.7)}
 #thTop h1{margin:0;font-family:'Source Serif 4',Georgia,serif;font-size:20px;color:#fff;line-height:1.2}#thTop p{margin:2px 0 0;color:#B5D4F4;font-size:13px}
 #thTop .bk{flex:0 0 40px;height:40px;border-radius:12px;border:0;background:#fff;color:#042C53;font-size:24px;line-height:1;cursor:pointer}
+/* teacher home extras */
+.tx-up{background:linear-gradient(135deg,#0C447C,#185FA5);color:#fff;border-radius:20px;padding:16px 18px;margin:0 0 14px;box-shadow:0 8px 24px rgba(4,44,83,.18)}
+.tx-k{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#B5D4F4;font-weight:800}.tx-t{font-size:21px;font-weight:800;margin:4px 0 2px}
+.tx-b{color:#E6F1FB;font-size:14px}.tx-c{margin-top:6px;font-size:13.5px;color:#FAC775}.tx-w{margin-top:8px;font-size:15px;font-weight:700}
+.tx-live{color:#97C459}.tx-a{display:flex;gap:8px;margin-top:12px}.tx-a button{flex:1;border:0;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;font:inherit;font-weight:700;font-size:13.5px;padding:10px 6px;cursor:pointer}
+.tx-sec{margin:16px 2px 8px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+.tx-line{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}.tx-d{flex:0 0 auto;min-width:82px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px}
+.tx-d i{font-style:normal;font-weight:800;margin-right:4px}.tx-d b{font-size:13.5px}.tx-d small{display:block;color:var(--text-muted);font-size:12px;margin-top:2px}
+.tx-d.done{opacity:.6}.tx-d.done i{color:#3B6D11}.tx-d.now{border-color:#185FA5;box-shadow:0 0 0 2px color-mix(in srgb,#185FA5 30%,transparent)}.tx-d.now i{color:#185FA5}
+.tx-st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}.tx-st div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.tx-st b{display:block;font-size:20px}.tx-st small{color:var(--text-muted);font-size:11.5px}
+.tx-p{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}.tx-pr{display:flex;justify-content:space-between;gap:8px;font-size:13.5px}
+.tx-pr em{font-style:normal;color:#185FA5;font-weight:800;white-space:nowrap}.tx-bar{height:6px;background:color-mix(in srgb,#185FA5 12%,transparent);border-radius:4px;margin-top:7px}.tx-bar div{height:6px;border-radius:4px;background:#EF9F27}
 #thNav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:space-around;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
 #thNav button{flex:1;background:none;border:0;color:var(--text-muted);font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;cursor:pointer}
 #thNav button span{font-size:20px;filter:grayscale(1);opacity:.75}#thNav button.on{color:#185FA5;font-weight:700}#thNav button.on span{filter:none;opacity:1}
@@ -7734,6 +7747,41 @@ const PAGES=[
  ['hw','peHw','📝','Homework'],['ch','peChap','📖','Chapters'],['ann','peAnn','📢','Announcements'],['lv','peLeave','🏖️','Holidays'],['me','thMe','👤','My account']];
 let tab='home',sig='',thFold='';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+/* ===== the livelier teacher Home: up next with countdown, today's line-up, this month, syllabus progress ===== */
+const hmOf=x=>{const m=String(x||'').match(/(\d{1,2}):(\d{2})/);return m?+m[1]*60+ +m[2]:0};
+const f12=x=>{const t=hmOf(x),h=Math.floor(t/60),m=t%60;return `${(h%12)||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`};
+function thExtra(){
+  const P=window.__tPayload||{},T=P.teacher||{},B=new Map((P.batches||[]).map(b=>[b.id,b])),code=String(T.code||'').toUpperCase();
+  const bn=id=>{const b=B.get(id)||{};return (b.label||'Batch')+(b.center?' · '+b.center:'')};
+  const mine=(P.classes||[]).filter(c=>!c.isDoubt);const td=today(),nowM=new Date().getHours()*60+new Date().getMinutes();
+  const uniq=a=>{const s=new Set();return a.filter(c=>{const k=c.date+'|'+c.start+'|'+c.batchId;if(s.has(k))return false;s.add(k);return true})};
+  const tdy=uniq(mine.filter(c=>c.date===td)).sort((a,b)=>hmOf(a.start)-hmOf(b.start));
+  const fut=uniq(mine.filter(c=>c.date>td||(c.date===td&&hmOf(c.end)>nowM))).sort((a,b)=>(a.date+String(hmOf(a.start)).padStart(4,'0')).localeCompare(b.date+String(hmOf(b.start)).padStart(4,'0')));
+  const nx=fut[0];
+  const codeOf=()=>code,lab=(c,b)=>{try{return window.PCH&&PCH.loaded!==false?PCH.label(c,P.classes||[],codeOf,true,b||c.batchId):''}catch(_){return''}};
+  let up='';
+  if(nx){const live=nx.date===td&&hmOf(nx.start)<=nowM,mins=nx.date===td?hmOf(nx.start)-nowM:null;
+    const when=live?`<span class="tx-live">● On now</span> · ends ${f12(nx.end)}`:nx.date===td?(mins<60?`in ${mins} min`:`in ${Math.floor(mins/60)} h ${mins%60} min`)+` · ${f12(nx.start)}`:`${nx.date===(()=>{const d=new Date(td+'T12:00');d.setDate(d.getDate()+1);return d.toISOString().slice(0,10)})()?'Tomorrow':new Date(nx.date+'T12:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})} · ${f12(nx.start)}`;
+    const ch=nx.isTest?(window.paceClassTitle?paceClassTitle(nx):'Test'):lab(nx);
+    up=`<div class="tx-up"><div class="tx-k">${live?'Right now':'Up next'}</div><div class="tx-t">${E(nx.isTest?'✍️ '+ch:(nx.subject||T.subject||'Class'))}</div>
+      <div class="tx-b">${E(bn(nx.batchId))}${nx.secondBatchId?' + '+E(bn(nx.secondBatchId)):''}</div>${!nx.isTest&&ch?`<div class="tx-c">📖 ${E(ch)}</div>`:''}<div class="tx-w">${when}</div>
+      <div class="tx-a"><button data-tht="att">📷 Attendance QR</button><button data-tht="hw">📝 Homework</button></div></div>`}
+  else up=`<div class="tx-up"><div class="tx-k">Up next</div><div class="tx-t">No classes scheduled</div><div class="tx-w">Enjoy the break ☕</div></div>`;
+  const line=tdy.length?`<div class="tx-sec">Today</div><div class="tx-line">${tdy.map(c=>{const st=hmOf(c.end)<=nowM?'done':hmOf(c.start)<=nowM?'now':'next';
+    return `<div class="tx-d ${st}"><i>${st==='done'?'✓':st==='now'?'●':'○'}</i><b>${f12(c.start)}</b><small>${E((B.get(c.batchId)||{}).label||'')}</small></div>`}).join('')}</div>`:'';
+  /* this month */
+  const ym=td.slice(0,7),mon=uniq(mine.filter(c=>c.date.slice(0,7)===ym&&(c.date<td||(c.date===td&&hmOf(c.end)<=nowM))));
+  const hrs=mon.reduce((a,c)=>a+Math.max(0,hmOf(c.end)-hmOf(c.start)),0)/60;
+  const wk=(()=>{const d=new Date(td+'T12:00');const st=new Date(d);st.setDate(d.getDate()-((d.getDay()+6)%7));return st.toISOString().slice(0,10)})();
+  const week=uniq(mine.filter(c=>c.date>=wk&&c.date<=td)).length;
+  const stats=`<div class="tx-st"><div><b>${mon.length}</b><small>Lectures this month</small></div><div><b>${hrs%1?hrs.toFixed(1):hrs}</b><small>Hours taught</small></div><div><b>${week?'🔥 '+week:'0'}</b><small>This week</small></div></div>`;
+  /* syllabus progress: the chapter each batch is on now */
+  let prog='';try{if(window.PCH&&(PCH.rows||[]).length){const seen=new Set(),items=[];
+    [...fut,...mine.slice().reverse()].forEach(c=>{[c.batchId,c.secondBatchId].filter(Boolean).forEach(b=>{if(seen.has(b)||c.isTest)return;const i=PCH.info(c,P.classes||[],codeOf,b);if(!i||i.none)return;seen.add(b);items.push([b,i])})});
+    if(items.length)prog=`<div class="tx-sec">Where each batch is</div>`+items.slice(0,6).map(([b,i])=>{const pc=i.total?Math.min(100,Math.round(i.no/i.total*100)):0;
+      return `<div class="tx-p"><div class="tx-pr"><span><b>${E(i.name)}</b> · ${E((B.get(b)||{}).label||'')}</span><em>Lecture ${i.no}${i.total?' / '+i.total:''}</em></div>${i.total?`<div class="tx-bar"><div style="width:${pc}%"></div></div>`:''}</div>`}).join('')}}catch(_){}
+  return up+line+stats+prog+'<div class="tx-sec">Everything else</div>';
+}
 const info=()=>{const P=window.__tPayload||{},T=P.teacher||{},cl=(P.classes||[]).filter(c=>c.date===today()&&!c.isDoubt);
   const n=new Set(cl.map(c=>c.start+'-'+c.end)).size,dt=($('peDbt')||{}).textContent||'',tt=($('peTT')||{}).textContent||'';
   return {name:String(T.name||(($('teacherName')||{}).textContent||'').split(' — ')[0]||'Teacher').trim(),sal:T.salutation||'Sir',n,
@@ -7754,8 +7802,9 @@ function apply(){
   const on=!!sc&&sc.style.display!=='none'&&!!window.__tPayload;
   document.body.classList.toggle('th-on',on);
   if(!on){const a=$('thTop'),n=$('thNav');if(a)a.remove();if(n)n.remove();tab='home';return}
+  if(window.PCH&&!window.__thPL){window.__thPL=1;try{Promise.resolve(PCH.load()).then(()=>{sig='';apply()},()=>{})}catch(_){}}
   meSec();const I=info(),S=SUB(I),pg=PAGES.find(p=>p[0]===tab);
-  const key=JSON.stringify([tab,I,PAGES.map(p=>!!$(p[1]))]);
+  const key=JSON.stringify([tab,I,PAGES.map(p=>!!$(p[1])),tab==='home'?Math.floor(Date.now()/60000):0,thFold,(window.PCH&&PCH.rows||[]).length]);
   /* which blocks are visible */
   [...main.children].forEach(el=>{if(el.id==='thTop')return;let show=false;
     if(tab==='home')show=el.id==='thHub'||el.id==='peNotif'||el.classList.contains('pg-inst');
@@ -7771,7 +7820,7 @@ function apply(){
   const tile=p=>`<button class="ah-t" data-tht="${p[0]}"><i>${p[2]}</i><b>${p[3]}${p[0]==='dbt'&&I.dbt?`<em>${I.dbt}</em>`:p[0]==='tst'&&I.tst?`<em>${I.tst}</em>`:''}</b><small>${E(S[p[0]])}</small></button>`;
   const byK=Object.fromEntries(PAGES.filter(p=>$(p[1])).map(p=>[p[0],p]));
   const FOLD=[['cls','📅','My classes',['tt','att','ch','hw']],['tsd','📝','Tests and doubts',['tst','dbt']],['ntc','📢','Notices and leave',['ann','lv']]];
-  hub.innerHTML=FOLD.map(([k,ic,name,ids])=>{const xs=ids.map(i=>byK[i]).filter(Boolean);if(!xs.length)return'';const badge=ids.reduce((a,i)=>a+(i==='dbt'?I.dbt:i==='tst'?I.tst:0),0);
+  hub.innerHTML=thExtra()+FOLD.map(([k,ic,name,ids])=>{const xs=ids.map(i=>byK[i]).filter(Boolean);if(!xs.length)return'';const badge=ids.reduce((a,i)=>a+(i==='dbt'?I.dbt:i==='tst'?I.tst:0),0);
     return `<div class="ah-fold${thFold===k?' on':''}"><button class="ah-fh" data-thf="${k}"><i>${ic}</i><span><b>${name}${badge?` <em style="font-style:normal;background:#E24B4A;color:#fff;border-radius:99px;padding:0 7px;font-size:12px">${badge}</em>`:''}</b><small>${xs.map(p=>p[3]).join(' · ')}</small></span><em>${thFold===k?'▴':'▾'}</em></button>
       ${thFold===k?`<div class="ah-grid ah-top">${xs.map(tile).join('')}</div>`:''}</div>`}).join('');
   hub.classList.toggle('th-show',tab==='home');
