@@ -788,7 +788,10 @@ function addClass(entry){
    - text written in brackets, e.g. "Optics (bring calculator)", becomes a note for students: (Note: - *bring calculator*)
    - batch "12th all" (or "XII all", "all 12th") = the class goes to every 12th batch of that centre, saved as one combined class */
 const paceIsXII=b=>/\bXII\b|\b12\s*(th)?\b/i.test(String((b&&b.label)||'')+' '+String((b&&b.short)||''));
-const paceIsAll12=s=>/^\s*(?:(?:12|xii)\s*(?:th)?\s*[-–]?\s*all|all\s*(?:the\s*)?(?:12|xii)\s*(?:th)?)(?:\s*batch(?:es)?)?\s*$/i.test(String(s||''));
+/* "12th all"      = every regular 12th batch of the centre: XII JEE 1, XII JEE 2, XII NEET (not repeaters)
+   "12th advance"  = the 12th JEE batches only: XII JEE 1 and XII JEE 2 */
+const paceIsAdv12=s=>/^\s*(?:(?:12|xii)\s*(?:th)?\s*[-–]?\s*adv(?:ance[d]?|\.)?|adv(?:ance[d]?|\.)?\s*(?:12|xii)\s*(?:th)?)(?:\s*batch(?:es)?)?\s*$/i.test(String(s||''));
+const paceIsAll12=s=>paceIsAdv12(s)||/^\s*(?:(?:12|xii)\s*(?:th)?\s*[-–]?\s*all|all\s*(?:the\s*)?(?:12|xii)\s*(?:th)?)(?:\s*batch(?:es)?)?\s*$/i.test(String(s||''));
 function paceTakeNotes(entry){
   const notes=entry.note?[String(entry.note).trim()]:[];
   ['customBatchLabel','chapter','topic','subject'].forEach(k=>{
@@ -802,12 +805,14 @@ function paceTakeNotes(entry){
 function paceExpandAll12(entry,batches){
   if(entry.batchId||!paceIsAll12(entry.customBatchLabel))return [entry];
   const centre=String(entry.customCenter||'').trim().toLowerCase();
-  /* every 12th batch of the centre, including repeater / dropper batches */
-  const isRep=b=>/repeat|dropper/i.test(String(b.label||'')+' '+String(b.short||'')+' '+String(b.name||''));
-  const bs=(batches||STATE.batches).filter(b=>String(b.center||'').trim().toLowerCase()===centre&&(paceIsXII(b)||isRep(b)));
+  const adv=paceIsAdv12(entry.customBatchLabel);
+  const txt=b=>String(b.label||'')+' '+String(b.short||'')+' '+String(b.name||'');
+  const isRep=b=>/repeat|dropper|\brep\b/i.test(txt(b)),isJee=b=>/\bjee\b|\bj\s*[-–]?\s*\d|\bj\b/i.test(txt(b))&&!/neet/i.test(txt(b));
+  /* 12th all: XII JEE 1, XII JEE 2, XII NEET of that centre.  12th advance: only the XII JEE batches */
+  const bs=(batches||STATE.batches).filter(b=>String(b.center||'').trim().toLowerCase()===centre&&paceIsXII(b)&&!isRep(b)&&(!adv||isJee(b)));
   if(!bs.length)return [entry];
   const group=bs.length>1?uid('combined'):null,ids=bs.map(b=>b.id);
-  return bs.map(b=>{const e={...entry,batchId:b.id,customBatchLabel:null,customCenter:null,allLabel:'12th all'};if(group){e.combinedGroupId=group;e.batchIds=ids;}return e;});
+  return bs.map(b=>{const e={...entry,batchId:b.id,customBatchLabel:null,customCenter:null,allLabel:adv?'12th Advance':'12th all'};if(group){e.combinedGroupId=group;e.batchIds=ids;}return e;});
 }
 function updateClass(id, patch){
   const ns = structuredClone(STATE);
@@ -1083,7 +1088,7 @@ function batchOptions(selectedId, selectedCenter){
   return STATE.batches
     .filter(b=> !selectedCenter || b.center===selectedCenter)
     .map(b=>`<option value="${b.id}" ${b.id===selectedId?'selected':''}>${esc(b.name)} — ${esc(b.label)}</option>`).join('')
-    + (STATE.batches.some(b=>(!selectedCenter||b.center===selectedCenter)&&paceIsXII(b))?`<option value="__all12">All 12th batches${selectedCenter?' ('+esc(selectedCenter)+')':''}</option>`:'')
+    + (STATE.batches.some(b=>(!selectedCenter||b.center===selectedCenter)&&paceIsXII(b))?`<option value="__all12">12th all: JEE 1, JEE 2, NEET${selectedCenter?' ('+esc(selectedCenter)+')':''}</option><option value="__adv12">12th Advance: JEE 1 and JEE 2${selectedCenter?' ('+esc(selectedCenter)+')':''}</option>`:'')
     + `<option value="custom" ${selectedId==='custom'?'selected':''}>Other / custom batch…</option>`;
 }
 function teacherOptions(selectedId){
@@ -1348,7 +1353,7 @@ if (deleteAllBtn) {
   document.getElementById('classForm').onsubmit = (e)=>{
     e.preventDefault();
     let batchVal = batchSel.value;
-    if(batchVal==='__all12'){ batchVal='custom'; const cb=document.getElementById('f_customBatch'); if(cb) cb.value='12th all'; }
+    if(batchVal==='__all12'||batchVal==='__adv12'){ const v=batchVal==='__adv12'?'12th advance':'12th all'; batchVal='custom'; const cb=document.getElementById('f_customBatch'); if(cb) cb.value=v; }
     const entry = {
       date,
       batchId: batchVal==='custom' ? null : batchVal,
