@@ -7627,6 +7627,14 @@ window.paceMistPaper={open,download,collect,plan,pdfFor};
 .ah-t{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px;cursor:pointer;color:var(--text);font:inherit;min-height:92px;box-sizing:border-box;width:100%}
 .ah-t:active{transform:scale(.98)}.ah-t>i{font-style:normal;font-size:24px;line-height:1.2}.ah-t b{font-size:14.5px}.ah-t small{font-size:12px;color:var(--text-muted);line-height:1.3}
 .ah-top .ah-t{min-height:84px}
+:root[data-theme="dark"] thead th{background:#1b2333!important;color:#9fb0c8!important}
+:root[data-theme="dark"] tbody tr:hover td{background:rgba(255,255,255,.04)!important}
+#peSheet{position:fixed;inset:0;z-index:80;background:rgba(4,12,24,.55);display:flex;align-items:flex-end;justify-content:center;animation:peShIn .18s ease}
+#peSheet .pe-sh-box{width:100%;max-width:760px;max-height:90vh;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:20px 20px 0 0;padding:8px 8px calc(12px + env(safe-area-inset-bottom))}
+#peSheet .pe-sh-box>.card{margin:0}
+@media(min-width:821px){#peSheet{align-items:center}#peSheet .pe-sh-box{border-radius:20px}}
+body.pe-sheet-on{overflow:hidden}
+@keyframes peShIn{from{opacity:0}to{opacity:1}}
 .ah-fold{background:var(--card);border:1px solid var(--line);border-radius:18px;margin:0 0 12px;overflow:hidden}
 .ah-fold.on{border-color:color-mix(in srgb,#185FA5 45%,var(--line))}
 .ah-fh{display:flex;align-items:center;gap:14px;width:100%;padding:16px 18px;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
@@ -7915,18 +7923,25 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tdoubt]');
 if(typeof render!=='function'||typeof UI==='undefined')return;
 const prev=render;
 render=function(){prev.apply(this,arguments);
-  try{if(UI.tab!=='schedule')return;const v=document.getElementById('view'),f=document.getElementById('classForm'),pick=document.getElementById('scheduleDatePick');if(!v||!f||!pick)return;
+  try{const old=document.getElementById('peSheet');if(old)old.remove();document.body.classList.remove('pe-sheet-on');
+    if(UI.tab!=='schedule')return;const v=document.getElementById('view'),f=document.getElementById('classForm'),pick=document.getElementById('scheduleDatePick');if(!v||!f||!pick)return;
     const fc=f.closest('.card'),tc=pick.closest('.card');if(!fc||!tc||fc.dataset.locked)return;
     const editing=!!UI.editingId,open=editing||UI.__addOpen;
     /* timetable above the form */
     if(fc.compareDocumentPosition(tc)&Node.DOCUMENT_POSITION_FOLLOWING)fc.parentNode.insertBefore(tc,fc);
-    fc.style.display=open?'':'none';
-    if(!open){const b=document.createElement('button');b.className='btn primary';b.type='button';b.textContent='➕ Add a class on '+fmtDateLong(pick.value);
+    fc.style.display='none';
+    /* the add / edit form opens as a sheet over the page: the list never jumps or scrolls away */
+    if(open){const sh=document.createElement('div');sh.id='peSheet';sh.innerHTML='<div class="pe-sh-box"></div>';
+      const box=sh.firstChild;fc.style.display='';box.appendChild(fc);document.body.appendChild(sh);document.body.classList.add('pe-sheet-on');
+      const close=()=>{UI.editingId=null;UI.__addOpen=false;render()};
+      sh.addEventListener('click',e=>{if(e.target===sh)close()});
+      const h=fc.querySelector('h2');if(h&&!fc.querySelector('[data-shx]')&&!document.getElementById('cancelEdit')){const x=document.createElement('button');x.type='button';x.className='btn ghost';x.dataset.shx='1';x.textContent='✕';x.setAttribute('aria-label','Close');x.style.cssText='float:right;margin-top:-4px;min-width:44px';x.onclick=close;h.before(x)}
+      box.scrollTop=0}
+    {const b=document.createElement('button');b.className='btn primary';b.type='button';b.textContent='➕ Add a class on '+fmtDateLong(pick.value);
       b.style.cssText='display:flex;width:100%;box-sizing:border-box;min-height:50px;justify-content:center;margin:0 0 14px;font-size:15px';
-      b.onclick=()=>{UI.__addOpen=true;render();const ff=document.getElementById('classForm');if(ff)ff.closest('.card').scrollIntoView({behavior:'smooth',block:'start'})};
+      b.onclick=()=>{UI.editingId=null;UI.__addOpen=true;render()};
       tc.before(b)}
-    else if(!editing){const x=document.createElement('button');x.className='btn ghost';x.type='button';x.textContent='✕ Close';x.style.cssText='float:right;margin-top:-4px';
-      x.onclick=()=>{UI.__addOpen=false;render()};const h=fc.querySelector('h2');if(h)h.after(x)}
+
     /* rarely used actions for the day */
     const del=document.getElementById('deleteAllSchedule'),cp=v.querySelector('.pace-copyrow');
     if((del&&del.style.display!=='none')||cp){const d=document.createElement('details');d.style.cssText='margin-top:14px;border-top:1px solid var(--line);padding-top:10px';
