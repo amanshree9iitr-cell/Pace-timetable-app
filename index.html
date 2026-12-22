@@ -5287,8 +5287,12 @@ PM.omrBulk=async function(tests,files,bname,onDone){
   const items=[];
   for(let i=0;i<pages.length&&!closed;i++){const P=pages[i];say(`<p>🔎 Reading sheet ${i+1} of ${pages.length}…</p>`);await new Promise(r=>setTimeout(r,0));
     if(!P.c){items.push({i,from:P.from,err:P.err});continue}
-    const x=P.c.getContext('2d',{willReadFrequently:true}),Rr=OMR.scanImage(x.getImageData(0,0,P.c.width,P.c.height),p);
-    if(!Rr.ok){items.push({i,from:P.from,err:Rr.error,c:P.c});continue}
+    let x=P.c.getContext('2d',{willReadFrequently:true}),Rr=OMR.scanImage(x.getImageData(0,0,P.c.width,P.c.height),p);
+    /* scanned upside down or sideways: try the other three ways round */
+    for(const deg of [180,90,270]){if(Rr.ok)break;const rc=document.createElement('canvas'),sw=deg===180?P.c.width:P.c.height,sh=deg===180?P.c.height:P.c.width;rc.width=sw;rc.height=sh;
+      const g=rc.getContext('2d',{willReadFrequently:true});g.translate(sw/2,sh/2);g.rotate(deg*Math.PI/180);g.drawImage(P.c,-P.c.width/2,-P.c.height/2);
+      const R2=OMR.scanImage(g.getImageData(0,0,sw,sh),p);if(R2.ok){Rr=R2;P.c=rc;x=g}}
+    if(!Rr.ok){items.push({i,from:P.from,err:Rr.error,c:P.c,needAI:true});continue}
     /* the "Name:" line, straightened, for reading the name */
     const nc=document.createElement('canvas');nc.width=760;nc.height=96;const nx=nc.getContext('2d'),src=x.getImageData(0,0,P.c.width,P.c.height),out=nx.createImageData(nc.width,nc.height);
     for(let yy=0;yy<nc.height;yy++)for(let xx=0;xx<nc.width;xx++){const [u,v]=Rr.map(20+xx/nc.width*95,32+yy/nc.height*12),ui=u|0,vi=v|0,o=(yy*nc.width+xx)*4;
@@ -5299,10 +5303,25 @@ PM.omrBulk=async function(tests,files,bname,onDone){
     items.push({i,from:P.from,c:P.c,R:Rr,name:nc,who:byRoll?String(byRoll.id):'',how:byRoll?'roll':'',read:'',rc})}
   if(closed)return;
 
+  /* 2b) sheets the app could not read itself (another OMR design, a faint or skewed scan): AI reads roll no., name and every bubble */
+  const hard=items.filter(x=>x.needAI&&x.c);
+  for(let a=0;a<hard.length&&!closed;a++){const x=hard[a];say(`<p>🤖 Reading sheet ${x.i+1} with AI (${a+1} of ${hard.length})… about 20 seconds each</p>`);
+    try{const c=x.c,sc=Math.min(1,2200/Math.max(c.width,c.height)),j=document.createElement('canvas');j.width=Math.round(c.width*sc);j.height=Math.round(c.height*sc);j.getContext('2d').drawImage(c,0,0,j.width,j.height);
+      const r=await paceCloud.functions.invoke('omr-read',{body:{image:j.toDataURL('image/jpeg',0.85).split(',')[1],n:L.qs.length,nums:L.qs.filter(q=>q.type==='num').map(q=>q.q)}});
+      if(r.error)throw new Error(await em(r.error));const d=r.data||{};if(d.error)throw new Error(d.error);const ans={},flags={};
+      (d.answers||[]).forEach(v=>{const q=String(+v.q);if(!L.qs.some(z=>z.q===q))return;const s2=String(v.a||'').trim().toUpperCase();if(!s2)return;if(s2==='*'||s2.length>1&&!/^-?\d/.test(s2)){ans[q]='*';flags[q]='multi'}else ans[q]=s2});
+      const roll=String(d.roll||'').replace(/\D/g,'');
+      const nc=document.createElement('canvas');nc.width=760;nc.height=150;nc.getContext('2d').drawImage(c,0,0,c.width,c.height*0.22,0,0,760,150);
+      x.R={ok:true,ai:true,roll,rollOk:!!roll,answers:ans,flags,marks:[]};x.name=nc;x.read=String(d.name||'').trim();x.err=null;
+      const rc=roll?R.filter(z=>String(z.roll_no||'')===roll):[];x.rc=rc;
+      if(rc.length===1){x.who=String(rc[0].id);x.how='roll'}else{const m=omrMatchName(x.read,rc.length>1?rc:R);x.who=m?String(m.id):'';x.how=m?(rc.length>1?'roll':'name'):''}
+    }catch(e){x.err='The app could not read this sheet, and the AI could not either ('+(e.message||e)+'). Scan it again, straight and well lit.'}}
+  if(closed)return;
+
   /* 3) names: read by AI for every sheet (small images, one request per 20 sheets); used when the roll number does not match */
-  const ok=items.filter(x=>x.R);let aiNote='';
-  if(ok.length){say(`<p>✍️ Reading the names on ${ok.length} sheet${ok.length>1?'s':''}…</p>`);
-    for(let a=0;a<ok.length&&!closed;a+=20){const part=ok.slice(a,a+20);
+  const ok=items.filter(x=>x.R),okT=ok.filter(x=>!x.R.ai);let aiNote='';
+  if(okT.length){say(`<p>✍️ Reading the names on ${okT.length} sheet${okT.length>1?'s':''}…</p>`);
+    for(let a=0;a<okT.length&&!closed;a+=20){const part=okT.slice(a,a+20);
       try{const r=await fn({omr_names:{images:part.map(x=>x.name.toDataURL('image/jpeg',0.8).split(',')[1]),roster:R.map(d=>d.name||'')}});
         if(r.error)throw new Error(await em(r.error));(r.data.names||[]).forEach((nm,j)=>{const x=part[j];if(!x)return;x.read=nm;
           if(!x.who){const two=x.rc&&x.rc.length>1,m=omrMatchName(nm,two?x.rc:R);if(m){x.who=String(m.id);x.how=two?'roll':'name'}}else{const m=omrMatchName(nm,R);if(m&&String(m.id)!==x.who)x.clash=m.name}})}
@@ -5339,7 +5358,7 @@ PM.omrBulk=async function(tests,files,bname,onDone){
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Sheet ${x.i+1}</b><small class="muted" style="flex:1">${E(x.from)}</small>${x.saved?'<b style="color:#16A34A">✅ Saved '+E(x.saved)+'</b>':x.err2?`<small style="color:#E11D48">⚠ ${E(x.err2)}</small>`:''}</div>
           <img src="${x.name.toDataURL('image/jpeg',0.7)}" alt="Name on the sheet" style="width:100%;max-width:520px;border:1px solid var(--line);border-radius:8px;margin-top:6px;background:#fff">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:13px">
-            <span>Roll <b style="letter-spacing:1.5px">${E(x.R.roll)}</b></span>${x.read?`<span class="muted">· name read: <b>${E(x.read)}</b></span>`:''}
+            ${x.R.ai?'<span style="color:#B45309">🤖 read by AI: check a few answers on the sheet</span>':''}<span>Roll <b style="letter-spacing:1.5px">${E(x.R.roll||'not read')}</b></span>${x.read?`<span class="muted">· name read: <b>${E(x.read)}</b></span>`:''}
             <select data-who="${x.i}" style="flex:1;min-width:190px" ${x.saved?'disabled':''}><option value="">⚠ Choose the student…</option>${R.map(z=>`<option value="${E(z.id)}"${String(z.id)===x.who?' selected':''}>${E(z.name||'Student')}${z.roll_no?' · '+E(z.roll_no):''}${tests.length>1&&bnOf(z)?' · '+E(bnOf(z)):''}</option>`).join('')}</select></div>
           <div style="font-size:12.5px;margin-top:6px">${x.who?`<span style="color:#16A34A">✓ ${E(how[x.how]||'')}</span>`:''}${x.clash?` <span style="color:#B45309">· name looks like ${E(x.clash)}, check</span>`:''}${isDup?' <b style="color:#E11D48">· chosen twice</b>':''}${old&&old.status==='done'&&!x.saved?` <span style="color:#B45309">· already has ${E(old.score)}/${E(old.max_marks)}, will be replaced</span>`:''}
             · ${att} of ${L.qs.length} answered · <b>${pvOf(x)} / ${E(maxOf(x))}</b>${PERS&&x.who&&!pkOf(x.who).length?' <span style="color:#E11D48">· no personal paper for this student</span>':''}${fl?` · <span style="color:#B45309">${fl} bubble${fl>1?'s':''} to check</span>`:''} · <a href="#" data-view="${x.i}">View sheet</a></div>
