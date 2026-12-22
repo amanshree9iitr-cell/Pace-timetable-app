@@ -7956,7 +7956,7 @@ render=function(){prev.apply(this,arguments);
 <style>
 .fo-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 12px}
 .fo-go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:62px;border:0;border-radius:18px;background:linear-gradient(135deg,#0C447C,#185FA5);color:#fff;font:inherit;font-size:19px;font-weight:800;cursor:pointer;box-shadow:0 10px 26px rgba(24,95,165,.35)}
-.fo-chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.fo-chips button{flex:1;min-width:64px;padding:10px 0;border-radius:12px;border:1px solid var(--line);background:none;color:var(--text);font:inherit;font-weight:700;cursor:pointer}
+.fo-chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.fo-chips button{flex:1 1 30%;min-width:64px;padding:10px 0;border-radius:12px;border:1px solid var(--line);background:none;color:var(--text);font:inherit;font-weight:700;cursor:pointer}
 .fo-chips button.on{background:#185FA5;color:#fff;border-color:#185FA5}
 .fo-run{position:fixed;inset:0;z-index:2147483000;background:#06101f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
 .fo-ring{width:230px;height:230px}.fo-big{font-size:46px;font-weight:800;letter-spacing:1px}
@@ -7990,8 +7990,8 @@ function setupHTML(){
 async function render(el,user,role){
   if(role!=='student'){el.innerHTML='<p class="muted">Loading…</p>';const rows=await stats();const kids=[...new Set(rows.map(r=>r.child))];
     el.innerHTML=(kids.length?kids.map(k=>weekHTML(rows.filter(r=>r.child===k),k)).join(''):weekHTML([],''))+`<div class="fo-card muted" style="font-size:13px">Your child uses 🎧 Focus mode to study with the phone silenced. Minutes count only while the app stays open; switching to other apps is counted as a distraction.</div>`;return}
-  const min=get(KD)||25,ok=!!get(KS);
-  el.innerHTML=`<div class="fo-card"><div style="font-size:15px;font-weight:800">How long?</div><div class="fo-chips">${[25,45,60,90].map(m=>`<button data-fm="${m}" class="${m===min?'on':''}">${m} min</button>`).join('')}</div>
+  let min=get(KD)||60;if(![60,90,120,180,240].includes(min))min=60;const ok=!!get(KS);
+  el.innerHTML=`<div class="fo-card"><div style="font-size:15px;font-weight:800">How long?</div><div class="fo-chips">${[60,90,120,180,240].map(m=>`<button data-fm="${m}" class="${m===min?'on':''}">${m<120?m+' min':m/60+' hours'}</button>`).join('')}</div>
     <input id="foTopic" placeholder="What are you studying? (optional)" maxlength="120" style="width:100%;box-sizing:border-box;margin:4px 0 12px">
     <button class="fo-go" data-fo="start">🎧 Start focus · silence my phone</button>
     <div class="muted" style="font-size:12.5px;margin-top:8px;text-align:center">${IOS?(ok?'Turns on Do Not Disturb with your Shortcut, then starts the timer.':'Finish the one-time setup below first.'):AND?'Opens Do Not Disturb, then starts the timer.':'Starts the timer.'}</div></div>
@@ -8003,7 +8003,7 @@ async function render(el,user,role){
     if(k==='scok'){put(KS,1);render(el,user,role);return}
     if(k==='redo'){put(KS,null);render(el,user,role);return}
     if(k==='start'){if(IOS&&!get(KS)){const s=el.querySelector('.fo-steps');if(s)s.scrollIntoView({behavior:'smooth',block:'center'});toast('Make the two Shortcuts first (steps below) 👇');return}
-      const run={t0:Date.now(),min:get(KD)||25,topic:(el.querySelector('#foTopic')||{}).value||'',away:0,dist:0,hid:null,user:user.id};put(K,run);
+      const run={t0:Date.now(),min:[60,90,120,180,240].includes(get(KD))?get(KD):60,topic:(el.querySelector('#foTopic')||{}).value||'',away:0,dist:0,hid:null,user:user.id};put(K,run);
       runScreen(el,user,role);
       setTimeout(()=>{if(IOS)location.href=sc(SC_ON);else if(AND)location.href='intent:#Intent;action=android.settings.ZEN_MODE_SETTINGS;end'},350)}};
   if(get(K))runScreen(el,user,role);
@@ -8012,12 +8012,12 @@ function runScreen(el,user,role){
   let run=get(K);if(!run)return;
   let ov=document.querySelector('.fo-run');if(!ov){ov=document.createElement('div');ov.className='fo-run';(document.getElementById('peMember')||document.body).appendChild(ov)}
   const C=2*Math.PI*100;
-  ov.innerHTML=`<small>🎧 Focus · Do Not Disturb</small><svg class="fo-ring" viewBox="0 0 230 230"><circle cx="115" cy="115" r="100" fill="none" stroke="#1b2a44" stroke-width="12"/><circle id="foArc" cx="115" cy="115" r="100" fill="none" stroke="#378ADD" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="0" transform="rotate(-90 115 115)"/><text id="foTxt" x="115" y="128" text-anchor="middle" fill="#fff" font-size="44" font-weight="800">--:--</text></svg>
+  ov.innerHTML=`<small>🎧 Focus · Do Not Disturb</small><svg class="fo-ring" viewBox="0 0 230 230"><circle cx="115" cy="115" r="100" fill="none" stroke="#1b2a44" stroke-width="12"/><circle id="foArc" cx="115" cy="115" r="100" fill="none" stroke="#378ADD" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="0" transform="rotate(-90 115 115)"/><text id="foTxt" x="115" y="128" text-anchor="middle" fill="#fff" font-size="38" font-weight="800">--:--</text></svg>
     <div style="font-size:17px;font-weight:700">${E(run.topic||'Self-study')}</div><small id="foDis"></small><button class="fo-end" data-foend>End session</button>`;
   try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})}catch(_){}
   const lock=async()=>{try{if('wakeLock' in navigator&&!document.hidden)wake=await navigator.wakeLock.request('screen')}catch(_){}};lock();
   const draw=()=>{run=get(K);if(!run)return;const tot=run.min*60000,el2=Date.now()-run.t0,left=Math.max(0,tot-el2);
-    const mm=Math.floor(left/60000),ss=Math.floor(left%60000/1000);const t=document.getElementById('foTxt');if(t)t.textContent=`${mm}:${String(ss).padStart(2,'0')}`;
+    const hh=Math.floor(left/3600000),mm=Math.floor(left%3600000/60000),ss=Math.floor(left%60000/1000);const t=document.getElementById('foTxt');if(t)t.textContent=hh?`${hh}:${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}`:`${mm}:${String(ss).padStart(2,'0')}`;
     const a=document.getElementById('foArc');if(a)a.setAttribute('stroke-dashoffset',String(C*(1-left/tot)));
     const d=document.getElementById('foDis');if(d)d.textContent=run.dist?`Left the app ${run.dist} time${run.dist>1?'s':''}`:'Stay here: leaving the app counts as a distraction';
     if(left<=0)finish(el,user,role,true)};
@@ -8034,7 +8034,7 @@ async function finish(el,user,role,full){
   const spent=Math.min(r.min*60000,Date.now()-r.t0)-(r.away||0),mins=Math.max(0,Math.round(spent/60000));
   if(mins>0){try{await paceCloud.from('pace_focus_sessions').insert({minutes:mins,planned:r.min,distractions:r.dist||0,topic:r.topic||null,started_at:new Date(r.t0).toISOString()})}catch(_){}}
   const ov=document.querySelector('.fo-run');
-  if(ov){ov.innerHTML=`<div style="font-size:54px">${full&&!r.dist?'🏆':full?'✅':'👍'}</div><div class="fo-big">${mins} min</div><div style="font-size:17px">${full?'Focus session complete':'Session ended'}</div>
+  if(ov){ov.innerHTML=`<div style="font-size:54px">${full&&!r.dist?'🏆':full?'✅':'👍'}</div><div class="fo-big">${mins>=60?Math.floor(mins/60)+' h'+(mins%60?' '+mins%60+' min':''):mins+' min'}</div><div style="font-size:17px">${full?'Focus session complete':'Session ended'}</div>
     <small>${r.dist?`Left the app ${r.dist} time${r.dist>1?'s':''}`:'No distractions. Brilliant!'}</small>${IOS&&get(KS)?'<button class="fo-end" data-fooff style="border-color:#378ADD;color:#fff">🔔 Turn notifications back on</button>':''}<button class="fo-end" data-fox>Done</button>`;
     if(navigator.vibrate)navigator.vibrate([200,100,200]);
     ov.onclick=e=>{if(e.target.closest('[data-fooff]')){location.href=sc(SC_OFF);return}if(e.target.closest('[data-fox]')){ov.remove();render(el,user,role)}}}
