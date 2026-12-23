@@ -5082,9 +5082,94 @@ const OMR=(()=>{
     }
     return{ok:true,roll,rollOk:!/\?/.test(roll),answers,flags,marks,threshold:T0,corners:M,map:H};
   }
+  /* ---------- the pre-printed "PACE MEDICAL" 180-question sheet (4 small corner squares, 4 subjects x 3 blocks of 15) ----------
+     positions are in a 1000 x 1400 frame whose corners are the 4 corner squares; measured from real scanned sheets */
+  const PS={XS:[[82.7,110,135.3,162],[81.4,107.5,133.7,160.4],[77.2,104.5,131.5,157.8],[346.2,371.6,397.2,422.8],[344.2,369.2,396,421.8],[342.7,367.8,395.5,420.3],
+    [604.2,629.8,656,681.7],[604,629.9,655.4,681.2],[603.2,629.5,656.2,681.9],[863.8,890.6,916.9,944.2],[864.6,890.2,917.3,944.5],[865.1,891.5,919.7,946.8]],
+    Y0:[311.2,656.8,1005.7,311.2,654.7,1002.3,310.3,653.1,1000.6,307.8,652.6,1000.9],DY:[21.6,21.74,22,21.49,21.67,22.09,21.49,21.68,22.09,21.63,21.73,22.07],W:1000,H:1400,AR:1.405};
+  function scanPace(img,p){
+    const W0=img.width,H0=img.height,s=Math.min(1,1000/Math.min(W0,H0)),w=Math.max(1,Math.round(W0*s)),h=Math.max(1,Math.round(H0*s));
+    /* grey, shrunk to about 1000 px (box average) */
+    const G0=gray(img);let g=G0;
+    if(s<1){const I0=integral(G0,W0,H0);g=new Uint8ClampedArray(w*h);for(let y=0;y<h;y++){const y0=Math.floor(y/s),y1=Math.min(H0,Math.max(y0+1,Math.floor((y+1)/s)));for(let x=0;x<w;x++){const x0=Math.floor(x/s),x1=Math.min(W0,Math.max(x0+1,Math.floor((x+1)/s)));
+      g[y*w+x]=(I0[y1*(W0+1)+x1]-I0[y0*(W0+1)+x1]-I0[y1*(W0+1)+x0]+I0[y0*(W0+1)+x0])/((x1-x0)*(y1-y0))}}}
+    const N=w*h,I=integral(g,w,h),box=(x0,y0,x1,y1)=>{x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(w,x1);y1=Math.min(h,y1);return(I[y1*(w+1)+x1]-I[y0*(w+1)+x1]-I[y1*(w+1)+x0]+I[y0*(w+1)+x0])/Math.max(1,(x1-x0)*(y1-y0))};
+    /* 1) small dark squares (thin lines removed) */
+    let m=new Uint8Array(N);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=g[y*w+x];if(v<190&&box(x-15,y-15,x+16,y+16)-v>40)m[y*w+x]=1}
+    const er=new Uint8Array(N);for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;if(m[i]&&m[i-1]&&m[i+1]&&m[i-w]&&m[i+w]&&m[i-w-1]&&m[i-w+1]&&m[i+w-1]&&m[i+w+1])er[i]=1}
+    m=new Uint8Array(N);for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;if(er[i]){for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)m[i+a*w+b]=1}}
+    const lab=new Uint8Array(N),st=new Int32Array(N),C=[];
+    for(let i=0;i<N;i++){if(!m[i]||lab[i])continue;let sp=0,n=0,sx=0,sy=0,mnx=w,mny=h,mxx=0,mxy=0;st[sp++]=i;lab[i]=1;
+      while(sp){const j=st[--sp],x=j%w,y=(j-x)/w;n++;sx+=x;sy+=y;if(x<mnx)mnx=x;if(x>mxx)mxx=x;if(y<mny)mny=y;if(y>mxy)mxy=y;
+        for(const k of[j-1,j+1,j-w,j+w])if(k>=0&&k<N&&m[k]&&!lab[k]&&Math.abs((k%w)-x)<=1){lab[k]=1;st[sp++]=k}}
+      const bw=mxx-mnx+1,bh=mxy-mny+1;if(bw<w*0.004||bh<w*0.004||bw>w*0.012||bh>w*0.012)continue;const ar=bw/bh;if(ar<0.6||ar>1.6||n/(bw*bh)<0.65)continue;C.push([sx/n,sy/n])}
+    /* 2) darkness: 1 = black ink, 0 = paper */
+    const sg=new Float32Array(N);for(let y=0;y<h;y++)for(let x=0;x<w;x++)sg[y*w+x]=box(x-1,y-1,x+2,y+2);
+    const mx1=new Float32Array(N),wh=new Float32Array(N),R=12;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(let a=Math.max(0,x-R);a<=Math.min(w-1,x+R);a++)if(sg[y*w+a]>v)v=sg[y*w+a];mx1[y*w+x]=v}
+    for(let x=0;x<w;x++)for(let y=0;y<h;y++){let v=0;for(let a=Math.max(0,y-R);a<=Math.min(h-1,y+R);a++)if(mx1[a*w+x]>v)v=mx1[a*w+x];wh[y*w+x]=v}
+    const dark=new Float32Array(N);for(let i=0;i<N;i++)dark[i]=Math.max(0,Math.min(1,1-g[i]/Math.max(wh[i],60)));
+    const blur=(src,r,times)=>{let a=src;for(let t=0;t<times;t++){const b=new Float32Array(N),c=new Float32Array(N);
+      for(let y=0;y<h;y++){let acc=0;for(let x=-r;x<=r;x++)acc+=a[y*w+Math.min(w-1,Math.max(0,x))];for(let x=0;x<w;x++){b[y*w+x]=acc/(2*r+1);acc+=a[y*w+Math.min(w-1,x+r+1)]-a[y*w+Math.max(0,x-r)]}}
+      for(let x=0;x<w;x++){let acc=0;for(let y=-r;y<=r;y++)acc+=b[Math.min(h-1,Math.max(0,y))*w+x];for(let y=0;y<h;y++){c[y*w+x]=acc/(2*r+1);acc+=b[Math.min(h-1,y+r+1)*w+x]-b[Math.max(0,y-r)*w+x]}}a=c}return a};
+    const sm=blur(dark,4,2),disk=blur(dark,2,2);
+    const DI=new Float64Array((w+1)*(h+1));for(let y=0;y<h;y++){let acc=0;for(let x=0;x<w;x++){acc+=dark[y*w+x];DI[(y+1)*(w+1)+x+1]=DI[y*(w+1)+x+1]+acc}}
+    const at=(A,x,y)=>{x=x|0;y=y|0;return x<0||y<0||x>=w||y>=h?0:A[y*w+x]};
+    /* 3) which 4 points are the corner squares (a missing one is worked out from the others) */
+    const PTS=[];for(let k=0;k<12;k++)for(let i=0;i<15;i++)for(const x of PS.XS[k])PTS.push([x,PS.Y0[k]+i*PS.DY[k]]);
+    const CAN=[[0,0],[PS.W,0],[0,PS.H],[PS.W,PS.H]],corner=[[0,0],[w,0],[0,h],[w,h]];
+    const L=[0,1,2,3].map(c=>{const [fx,fy]=corner[c];return C.filter(q=>Math.abs(q[0]-fx)<w*0.4&&Math.abs(q[1]-fy)<h*0.4).sort((a,b)=>Math.abs(a[0]-fx)+Math.abs(a[1]-fy)-Math.abs(b[0]-fx)-Math.abs(b[1]-fy)).slice(0,6).concat([null])});
+    const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],add=(a,b)=>[a[0]+b[0],a[1]+b[1]],len=a=>Math.hypot(a[0],a[1]);
+    const Gs=[];
+    for(const a of L[0])for(const b of L[1])for(const c of L[2])for(const d of L[3]){
+      const P=[a,b,c,d],got=P.filter(Boolean).length;if(got<2)continue;
+      if(got===2){const pr=P.filter(Boolean),v=sub(pr[1],pr[0]);if(Math.abs(v[1])>0.12*Math.abs(v[0])||Math.abs(v[0])<w*0.6)continue;
+        if(a&&b){const n=[-(b[1]-a[1])*PS.AR,(b[0]-a[0])*PS.AR];P[2]=add(a,n);P[3]=add(b,n)}else if(c&&d){const n=[-(d[1]-c[1])*PS.AR,(d[0]-c[0])*PS.AR];P[0]=sub(c,n);P[1]=sub(d,n)}else continue}
+      if(!P[0])P[0]=sub(add(P[1],P[2]),P[3]);if(!P[1])P[1]=sub(add(P[0],P[3]),P[2]);if(!P[2])P[2]=sub(add(P[0],P[3]),P[1]);if(!P[3])P[3]=sub(add(P[1],P[2]),P[0]);
+      const wd=len(sub(P[1],P[0])),wd2=len(sub(P[3],P[2])),ht=len(sub(P[2],P[0])),ht2=len(sub(P[3],P[1]));
+      if(Math.min(wd,wd2)<w*0.35||Math.abs(wd/wd2-1)>0.15||Math.abs(ht/ht2-1)>0.15)continue;const r=(ht+ht2)/(wd+wd2);if(r<1.25||r>1.6)continue;
+      const area=Math.abs((P[1][0]-P[0][0])*(P[2][1]-P[0][1])-(P[1][1]-P[0][1])*(P[2][0]-P[0][0]))/(w*h);Gs.push({err:len(sub(add(P[0],P[3]),add(P[1],P[2])))/wd,P,got,area})}
+    if(!Gs.length)return{ok:false,error:'Could not find the corner squares of the PACE MEDICAL sheet.'};
+    Gs.sort((a,b)=>a.err-b.err);
+    const cd=P=>P.reduce((s,q)=>s+Math.min(...corner.map(c=>len(sub(q,c)))),0);
+    const aS=(a,b)=>(a.err-a.area)-(b.err-b.area),byArea=Gs.filter(x=>x.got===4).sort(aS).slice(0,3).concat(Gs.filter(x=>x.got===3).sort(aS).slice(0,3));let pool=Gs.filter(x=>x.got===4).slice(0,14).concat(byArea.filter(x=>!Gs.filter(y=>y.got===4).slice(0,14).includes(x)),Gs.filter(x=>x.got===3).slice(0,8),Gs.filter(x=>x.got===2).sort((a,b)=>cd(a.P)-cd(b.P)).slice(0,3));
+    pool.forEach(x=>{const H=homography(CAN,x.P);if(!H){x.sc=-9;return}const v=PTS.map(([px,py])=>{const [u,vv]=H(px,py);return at(sm,u,vv)}).sort((a,b)=>a-b);
+      x.sc=v.slice(-150).reduce((a,b)=>a+b,0)/150-v[v.length>>1]-x.err*0.2});
+    pool.sort((a,b)=>b.sc-a.sc);let tryL=pool.slice(0,5);pool.filter(x=>x.got===2).slice(0,2).concat(pool.filter(x=>x.got===4).slice(0,1),byArea.slice(0,3)).forEach(x=>{if(!tryL.includes(x))tryL.push(x)});
+    /* also the same corners turned round (sheet scanned upside down) */
+    tryL=tryL.concat(tryL.map(x=>({P:x.P.slice().reverse(),got:x.got,rot:1})));let bestGot=0;
+    const n=Math.max(1,Math.min(180,Math.round(+((p&&p.n)||180))));
+    /* 4) read with each candidate; keep the one with the most clearly answered questions */
+    let best=null;
+    const readWith=(H,refine)=>{
+      const [a0,b0]=H(500,700),[a1,b1]=H(501,700),k=Math.hypot(a1-a0,b1-b0);
+      const val=(x,y)=>{const [u,v]=H(x,y),r=5.5*k;const x0=Math.max(0,Math.round(u-r)),x1=Math.min(w,Math.round(u+r)+1),y0=Math.max(0,Math.round(v-r)),y1=Math.min(h,Math.round(v+r)+1);
+        if(x1<=x0||y1<=y0)return 0;return(DI[y1*(w+1)+x1]-DI[y0*(w+1)+x1]-DI[y1*(w+1)+x0]+DI[y0*(w+1)+x0])/((x1-x0)*(y1-y0))};
+      const fit=(xs,ys,Rg,Ry)=>{let bs=-1,bo=[0,0];for(let dx=-Rg;dx<=Rg;dx++)for(let dy=-(Ry||Rg);dy<=(Ry||Rg);dy++){let s2=0;for(const x of xs)for(const y of ys){const [u,v]=H(x+dx,y+dy);s2+=at(disk,u,v)}if(s2>bs){bs=s2;bo=[dx,dy]}}return [bo[0],bo[1],bs]};
+      const D={},POS={};
+      for(let kk=0;kk<12;kk++){let ys=[];for(let i=0;i<15;i++)ys.push(PS.Y0[kk]+i*PS.DY[kk]);let [dx,dy,bsc]=fit(PS.XS[kk],ys,11,9);
+        if(refine)for(const f of[0.96,0.97,0.98,0.99,1.01,1.02,1.03,1.04]){const y2=ys.map((y,i)=>PS.Y0[kk]+i*PS.DY[kk]*f+7*PS.DY[kk]*(1-f)),r2=fit(PS.XS[kk],y2,11,9);if(r2[2]>bsc*1.01){bsc=r2[2];dx=r2[0];dy=r2[1];ys=y2}}
+        const sj=Math.floor(kk/3),gj=kk%3;
+        for(let i=0;i<15;i++){const q=sj*45+gj*15+i+1;D[q]=PS.XS[kk].map(x=>val(x+dx,ys[i]+dy));POS[q]=PS.XS[kk].map(x=>H(x+dx,ys[i]+dy))}}
+      const vv=[];for(const q in D)vv.push(...D[q]);vv.sort((a,b)=>a-b);let bb=-1,T=0.3;
+      for(let t=0.1;t<0.7;t+=0.01){let n0=0,s0=0,n1=0,s1=0;for(const x of vv){if(x<t){n0++;s0+=x}else{n1++;s1+=x}}if(!n0||!n1)continue;const m0=s0/n0,m1=s1/n1,b=n0*n1*(m1-m0)*(m1-m0);if(b>bb){bb=b;T=(m0+m1)/2}}
+      const answers={},flags={},marks=[];let good=0;const rp=8*k/s;
+      for(let q=1;q<=180;q++){const ds=D[q],f=[0,1,2,3].filter(i=>ds[i]>=T);let v='',st2='blank',bi=[];
+        if(f.length===1){v='ABCD'[f[0]];st2='ok';bi=f}else if(f.length>1){const o=[0,1,2,3].sort((a,b)=>ds[b]-ds[a]);if(ds[o[0]]-ds[o[1]]>0.25){v='ABCD'[o[0]];st2='ok';bi=[o[0]]}else{v='*';st2='multi';bi=f}}
+        else{const mi=[0,1,2,3].reduce((a,b)=>ds[b]>ds[a]?b:a,0);if(ds[mi]>=T*0.7){v='ABCD'[mi];st2='faint';bi=[mi]}}
+        if(q<=n){answers[String(q)]=v;if(st2==='multi'||st2==='faint')flags[String(q)]=st2;if(st2==='ok')good++;bi.forEach(i=>marks.push({b:{px:POS[q][i][0]/s,py:POS[q][i][1]/s,rp,t:'ABCD'[i]},s:st2}))}}
+      const rx=[0,1,2,3,4,5].map(c=>55+c*26.6),ry=[0,1,2,3,4,5,6,7,8,9].map(r=>48+r*22),[rdx,rdy]=fit(rx,ry,9);let roll='';
+      rx.forEach(x=>{const ds=ry.map(y=>val(x+rdx,y+rdy)),mi=ds.reduce((a,b,i)=>b>ds[a]?i:a,0);roll+=ds[mi]>=T?'1234567890'[mi]:'?'});
+      return{good,answers,flags,marks,T,roll,H,s}};
+    for(const cand of tryL){const H=homography(CAN,cand.P);if(!H)continue;const r=readWith(H,false),v=r.good+(cand.got===4?3:0);if(!best||v>best.good+bestGot){best=r;bestGot=cand.got===4?3:0}}
+    if(best){const r=readWith(best.H,true);if(r.good>=best.good)best=r}
+    if(!best||best.good<Math.min(40,n*0.25))return{ok:false,error:'Could not read this PACE MEDICAL sheet clearly.'};
+    const H=best.H,map=(x,y)=>{const [u,v]=H(x,y);return[u/s,v/s]};
+    return{ok:true,pace:true,roll:best.roll,rollOk:!/\?/.test(best.roll),answers:best.answers,flags:best.flags,marks:best.marks,threshold:best.T,map,nameBox:[540,120,460,60]};
+  }
   /* quick check on a small video frame: is a sheet in view? */
   function seen(img){const g=gray(img);return!!findMarkers(g,img.width,img.height)}
-  return{layout,count,maxMarks,sheetPdf,scanImage,seen,PW,PH};
+  return{layout,count,maxMarks,sheetPdf,scanImage,scanPace,seen,PW,PH};
 })();
 PM.OMR=OMR;
 
@@ -5261,7 +5346,22 @@ PM.omrBulk=async function(tests,files,bname,onDone){
   const S=(sub&&sub.data)||[],subOf=d=>S.find(u=>String(u.test_id)===String(testFor(d).id)&&((u.directory_id&&String(u.directory_id)===String(d.id))||(uidByDir[d.id]&&u.user_id===uidByDir[d.id])));
   const PERS=!!(test.omr&&test.omr.personal),PK={};
   if(PERS){const r=await paceCloud.from('pace_test_keys').select('test_id,key_json').in('test_id',ids);((r&&r.data)||[]).forEach(x=>Object.assign(PK,((x.key_json||{}).personal)||{}))}
-  const KEY=PERS?[{q:'1',answer:'x'}]:!k.error&&k.data&&k.data.items?k.data.items:[];
+  let KEY=PERS?[{q:'1',answer:'x'}]:!k.error&&k.data&&k.data.items?k.data.items:[];
+  /* a key with (almost) no answers would give every student 0: ask for it here first */
+  if(!PERS&&KEY.filter(x=>String(x.answer||'').trim()).length<L.qs.length*0.5){busy=false;
+    const got=await new Promise(res=>{say(`<div style="border:1.5px solid #E11D48;border-radius:14px;padding:12px 14px"><b style="color:#E11D48">🔑 This test's answer key is empty</b>
+      <p class="muted" style="font-size:13px;margin:6px 0 10px">Without it every sheet gets 0. Paste the ${L.qs.length} answers below (for example <b>1-B, 2-D, 3-A …</b> or just <b>BDACB…</b> in order). It is saved for ${ids.length>1?'all '+ids.length+' batches of this test':'this test'}, then the sheets are checked.</p>
+      <textarea id="obKey" rows="6" style="width:100%;box-sizing:border-box;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line)" placeholder="1-B 2-D 3-A 4-C …"></textarea>
+      <button class="btn primary" data-obk style="margin-top:10px;min-height:44px">✓ Save key and check the sheets</button><p class="muted" data-obm style="font-size:12.5px;margin:6px 0 0"></p></div>`);
+      body.onclick=async e=>{const bt=e.target.closest('[data-obk]');if(!bt)return;const m=body.querySelector('[data-obm]'),ans=omrParseKey(body.querySelector('#obKey').value,L.qs),n=Object.keys(ans).length;
+        if(n<L.qs.length*0.5){m.textContent=`Only ${n} of ${L.qs.length} answers found. Paste the whole key.`;return}
+        const miss=L.qs.filter(q=>!ans[q.q]);if(miss.length&&!confirm(`${miss.length} answer${miss.length>1?'s are':' is'} missing (Q${miss.slice(0,10).map(q=>q.q).join(', Q')}). Those questions will not be marked. Save anyway?`))return;
+        bt.disabled=true;bt.textContent='Saving the key…';
+        const items=L.qs.map(q=>({q:q.q,type:q.type==='num'?'numeric':'mcq',answer:ans[q.q]||'',max:q.type==='num'?p.num_pos:p.pos}));
+        for(const id of ids){const w=await paceCloud.from('pace_test_keys').upsert({test_id:id,scheme_text:omrKeyText(ans,L.qs),key_json:{src:'typed',ai:false,items,made_at:new Date().toISOString()}},{onConflict:'test_id'});
+          if(w.error){bt.disabled=false;bt.textContent='✓ Save key and check the sheets';m.textContent='Could not save the key: '+w.error.message;return}}
+        body.onclick=null;res(items)}});
+    if(closed)return;KEY=got;busy=true}
   if(PERS&&!Object.keys(PK).length){busy=false;return say('<p style="color:var(--coral)">No personal papers found for this test. Make them again from 🔁 Mistakes papers.</p>')}
   if(!KEY.length){busy=false;return say('<p style="color:var(--coral)">🔑 This test has no answer key yet. Open <b>Tests (AI check)</b> → 🔑 Answer key → Prepare the answer key, then upload the sheets again.</p>')}
   if(!R.length){busy=false;return say('<p class="muted">This batch has no students in Students &amp; Parents Access.</p>')}
@@ -5292,14 +5392,23 @@ PM.omrBulk=async function(tests,files,bname,onDone){
     for(const deg of [180,90,270]){if(Rr.ok)break;const rc=document.createElement('canvas'),sw=deg===180?P.c.width:P.c.height,sh=deg===180?P.c.height:P.c.width;rc.width=sw;rc.height=sh;
       const g=rc.getContext('2d',{willReadFrequently:true});g.translate(sw/2,sh/2);g.rotate(deg*Math.PI/180);g.drawImage(P.c,-P.c.width/2,-P.c.height/2);
       const R2=OMR.scanImage(g.getImageData(0,0,sw,sh),p);if(R2.ok){Rr=R2;P.c=rc;x=g}}
+    /* the printed PACE MEDICAL 180-question sheet (not the app's own sheet) */
+    const okN=r=>r&&r.ok?Object.keys(r.answers).filter(q=>r.answers[q]&&r.answers[q]!=='*'&&!(r.flags||{})[q]).length:-1,R0=Rr,c0=P.c,x0=x;
+    if(Rr.ok&&p.type!=='jee'&&okN(Rr)<L.qs.length*0.6)Rr={ok:false};
+    if(!Rr.ok&&p.type!=='jee'){try{for(const deg of [0,90]){const rc=document.createElement('canvas'),sw=deg?P.c.height:P.c.width,sh=deg?P.c.width:P.c.height;rc.width=sw;rc.height=sh;
+      const g=rc.getContext('2d',{willReadFrequently:true});g.translate(sw/2,sh/2);g.rotate(deg*Math.PI/180);g.drawImage(P.c,-P.c.width/2,-P.c.height/2);
+      if(deg&&sh<sw)continue;if(!deg&&sh<sw)continue;const R2=OMR.scanPace(g.getImageData(0,0,sw,sh),p);if(R2.ok){Rr=R2;P.c=rc;x=g;break}}
+      if(!Rr.ok&&P.c.width>P.c.height){const rc=document.createElement('canvas');rc.width=P.c.height;rc.height=P.c.width;const g=rc.getContext('2d',{willReadFrequently:true});g.translate(rc.width/2,rc.height/2);g.rotate(-Math.PI/2);g.drawImage(P.c,-P.c.width/2,-P.c.height/2);
+        const R2=OMR.scanPace(g.getImageData(0,0,rc.width,rc.height),p);if(R2.ok){Rr=R2;P.c=rc;x=g}}}catch(e){console.warn('pace sheet',e)}}
+    if(R0.ok&&(!Rr.ok||okN(Rr)<okN(R0))){Rr=R0;P.c=c0;x=x0}
     if(!Rr.ok){items.push({i,from:P.from,err:Rr.error,c:P.c,needAI:true});continue}
     /* the "Name:" line, straightened, for reading the name */
     const nc=document.createElement('canvas');nc.width=760;nc.height=96;const nx=nc.getContext('2d'),src=x.getImageData(0,0,P.c.width,P.c.height),out=nx.createImageData(nc.width,nc.height);
-    for(let yy=0;yy<nc.height;yy++)for(let xx=0;xx<nc.width;xx++){const [u,v]=Rr.map(20+xx/nc.width*95,32+yy/nc.height*12),ui=u|0,vi=v|0,o=(yy*nc.width+xx)*4;
+    const NB=Rr.nameBox;for(let yy=0;yy<nc.height;yy++)for(let xx=0;xx<nc.width;xx++){const [u,v]=NB?Rr.map(NB[0]+xx/nc.width*NB[2],NB[1]+yy/nc.height*NB[3]):Rr.map(20+xx/nc.width*95,32+yy/nc.height*12),ui=u|0,vi=v|0,o=(yy*nc.width+xx)*4;
       if(ui>=0&&vi>=0&&ui<src.width&&vi<src.height){const s2=(vi*src.width+ui)*4;out.data[o]=src.data[s2];out.data[o+1]=src.data[s2+1];out.data[o+2]=src.data[s2+2]}else{out.data[o]=out.data[o+1]=out.data[o+2]=255}out.data[o+3]=255}
     nx.putImageData(out,0,0);
     /* roll numbers are unique inside a batch: with several batches the name decides between equal roll numbers */
-    const rc=Rr.rollOk?R.filter(d=>String(d.roll_no||'')===Rr.roll):[],byRoll=rc.length===1?rc[0]:null;
+    const nr=v=>String(v||'').replace(/\D/g,'').replace(/^0+/,''),rc=Rr.rollOk?R.filter(d=>nr(d.roll_no)&&nr(d.roll_no)===nr(Rr.roll)):[],byRoll=rc.length===1?rc[0]:null;
     items.push({i,from:P.from,c:P.c,R:Rr,name:nc,who:byRoll?String(byRoll.id):'',how:byRoll?'roll':'',read:'',rc})}
   if(closed)return;
 
@@ -5313,7 +5422,7 @@ PM.omrBulk=async function(tests,files,bname,onDone){
       const roll=String(d.roll||'').replace(/\D/g,'');
       const nc=document.createElement('canvas');nc.width=760;nc.height=150;nc.getContext('2d').drawImage(c,0,0,c.width,c.height*0.22,0,0,760,150);
       x.R={ok:true,ai:true,roll,rollOk:!!roll,answers:ans,flags,marks:[]};x.name=nc;x.read=String(d.name||'').trim();x.err=null;
-      const rc=roll?R.filter(z=>String(z.roll_no||'')===roll):[];x.rc=rc;
+      const nr=v=>String(v||'').replace(/\D/g,'').replace(/^0+/,''),rc=roll?R.filter(z=>nr(z.roll_no)&&nr(z.roll_no)===nr(roll)):[];x.rc=rc;
       if(rc.length===1){x.who=String(rc[0].id);x.how='roll'}else{const m=omrMatchName(x.read,rc.length>1?rc:R);x.who=m?String(m.id):'';x.how=m?(rc.length>1?'roll':'name'):''}
     }catch(e){x.err='The app could not read this sheet, and the AI could not either ('+(e.message||e)+'). Scan it again, straight and well lit.'}}
   if(closed)return;
@@ -5435,10 +5544,10 @@ PM.omr=async function(el,ctx){
       return}
     const G=groups();
     el.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><h2 style="margin:0">🧾 OMR tests</h2><p class="muted" style="margin:2px 0 0;font-size:13px">Create → print → upload the filled sheets. Marks go to students, parents and Results.</p></div><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-mist style="min-height:44px">🔁 Mistakes papers</button><button class="btn primary" data-new style="min-height:44px">➕ New OMR test</button></span></div></div>
-      ${G.length?G.map((g,i)=>{const x=g[0],P=OMRP(x),done=SUBS.filter(s=>g.some(t=>t.id===s.test_id)).length,keyOk=g.every(t=>(KEYS[t.id]&&(((KEYS[t.id].key_json||{}).items||[]).length||(KEYS[t.id].key_json||{}).personal))||(KEYS[t.id]&&(KEYS[t.id].scheme_text||KEYS[t.id].scheme_file)));
+      ${G.length?G.map((g,i)=>{const x=g[0],P=OMRP(x),done=SUBS.filter(s=>g.some(t=>t.id===s.test_id)).length,keyOk=g.every(t=>(KEYS[t.id]&&(((KEYS[t.id].key_json||{}).items||[]).filter(k=>String(k.answer||'').trim()).length||(KEYS[t.id].key_json||{}).personal))||(KEYS[t.id]&&!(KEYS[t.id].key_json||{}).items&&(KEYS[t.id].scheme_text||KEYS[t.id].scheme_file)));
         return`<div class="card" style="margin-top:12px"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b style="font-size:15.5px;flex:1">${E(x.title)}</b><small class="muted">${E(new Date(x.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))}</small></div>
           <div class="muted" style="font-size:13px;margin-top:2px">${g.map(t=>E(bn(t.batch_id))).join(', ')} · ${P.personal?`👤 Personal mistakes papers · ${g.reduce((a,t)=>a+Object.keys(((KEYS[t.id]||{}).key_json||{}).personal||{}).length,0)} students · ${P.type==='jee'?'JEE sheet':P.n+' MCQ sheet'}`:`${P.type==='jee'?'JEE Main':P.n===180?'NEET':P.n+' MCQ'} · out of ${E(x.max_marks)}`}</div>
-          <div style="font-size:13px;margin-top:6px">${keyOk?'🔑 Key ready':'<span style="color:var(--coral)">🔑 No answer key</span>'} · ✅ ${done} sheet${done===1?'':'s'} checked</div>
+          <div style="font-size:13px;margin-top:6px">${keyOk?'🔑 Key ready':'<span style="color:var(--coral)">🔑 Answer key is empty: you will be asked for it when you upload sheets</span>'} · ✅ ${done} sheet${done===1?'':'s'} checked</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-upb="${i}">📤 Upload filled sheets</button><input type="file" accept="image/*,application/pdf" multiple data-up="${i}" hidden>
             ${P.personal?`<button class="btn ghost" data-mpdf="${i}">📄 Question papers (PDF)</button>`:''}<button class="btn ghost" data-print="${i}">🖨️ Print ${P.personal?'OMR ':''}sheet</button><button class="btn ghost" data-cam="${i}">📷 Camera / roll numbers</button><button class="btn ghost" data-qpadd="${i}">${x.question_file?'📄 Replace question paper':'📄 Add question paper'}</button><input type="file" accept="application/pdf" data-qpf="${i}" hidden></div></div>`}).join('')
         :'<div class="card" style="margin-top:12px"><p class="muted" style="margin:0">No OMR tests yet. Tap <b>➕ New OMR test</b>.</p></div>'}`};
