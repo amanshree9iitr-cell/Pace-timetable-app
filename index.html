@@ -3253,7 +3253,7 @@ facultyMessage=function(teacherId,date){
 <!-- ===== PACE Gateway: one link, choose role, sign in with Gmail (Student / Parent / Teacher / Admin) ===== -->
 <style id="pace-gateway-css">
 #peAuthBox{position:fixed;inset:0;z-index:20001;display:none;padding:16px;overflow:auto;background:rgba(10,14,40,.55);backdrop-filter:blur(4px)}
-#peAuthBox.open{display:grid}#peAuthBox .card{width:min(420px,100%);margin:auto;box-sizing:border-box;padding:24px 24px 20px}#peAuthBox .card .btn{box-sizing:border-box;max-width:100%}#peAuthBox .card>p:last-child,#peAuthBox .card>:last-child{margin-bottom:0!important}#peAuthBox .pg-ah{display:flex;align-items:center;gap:10px;margin:2px 0 14px}#peAuthBox .pg-ah .lg{width:44px;height:44px;border-radius:12px;box-shadow:0 2px 10px rgba(30,36,90,.18)!important;background:linear-gradient(135deg,#5560F0,#3640C6);color:#fff;display:grid;place-items:center;font:700 20px 'Space Grotesk',sans-serif;flex:none}#peAuthBox .pg-ah h2{margin:0;font-size:20px}#peAuthBox .pg-ah small{display:block;font-size:12px;opacity:.65}#peLogin.pg-dim>*{visibility:hidden}#peAuthBox #pgS:empty{display:none}#peAuthBox .card .btn.primary{justify-content:center;min-height:46px;font-size:15px}
+#peAuthBox.open{display:grid}#peAuthBox .card{width:min(420px,100%);margin:auto;box-sizing:border-box;padding:24px 24px 20px}#peAuthBox .card .btn{box-sizing:border-box;max-width:100%}#peAuthBox .card>p:last-child,#peAuthBox .card>:last-child{margin-bottom:0!important}#peAuthBox .pg-ah{display:flex;align-items:center;gap:10px;margin:2px 0 14px}#peAuthBox .pg-ah .lg{width:44px;height:44px;border-radius:12px;box-shadow:0 2px 10px rgba(30,36,90,.18)!important;background:linear-gradient(135deg,#5560F0,#3640C6);color:#fff;display:grid;place-items:center;font:700 20px 'Space Grotesk',sans-serif;flex:none}#peAuthBox .pg-ah h2{margin:0;font-size:20px}#peAuthBox .pg-ah small{display:block;font-size:12px;opacity:.65}#peLogin.pg-dim>*{visibility:hidden}#peMember .hm-idc{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 14px}#peMember .hm-idc span{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:rgba(55,138,221,.13);border:1px solid rgba(55,138,221,.28);font-size:13px;color:var(--text)}#peMember .hm-idc span[hidden]{display:none}#peMember .hm-idc i{font-style:normal}#peMember .hm-idc b{letter-spacing:.5px}#peAuthBox #pgS:empty{display:none}#peAuthBox .card .btn.primary{justify-content:center;min-height:46px;font-size:15px}
 #peMember{position:fixed;inset:0;z-index:19999;background:var(--paper);overflow:auto;display:none}#peMember.open{display:block}
 .pg-top{display:flex;align-items:center;gap:12px;padding:14px 16px;background:#13151D;color:#fff;position:sticky;top:0;z-index:3}
 .pg-top .lg{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#5560F0,#3640C6);display:grid;place-items:center;font:700 20px 'Space Grotesk',sans-serif}
@@ -6019,6 +6019,8 @@ async function member(user,role){
   /* no timetable published for this batch yet: still open the app (tests, results, notices work), with an empty timetable */
   const bare=(ac.data&&ac.data.length)?{name:ac.data[0].name||'',role,batches:[...new Set(ac.data.map(x=>x.batch_id).filter(Boolean))].map(id=>({id,label:'',center:''})),teachers:[],classes:[],materials:[],doubts:[],bare:true}:null;
   const P=mergeBatches(bt.data,ac.data,role)||(data&&data.payload)||bare,top=`<div class="pg-top"><button type="button" class="pace-back" aria-label="Back"><b>‹</b><span class="bt">Back</span></button><div class="lg">P</div><div><b>PACE IIT &amp; Medical</b><span>${LABEL[role]}${P&&P.name?' · '+esc(P.name):''}</span></div><button class="btn ghost" id="pgOut" style="margin-left:auto">Sign out</button></div>`;
+  if(P&&!window.__peRollAsk){window.__peRollAsk=1;paceCloud.rpc('my_roll').then(r=>{const x=((r&&r.data)||[]).find(z=>z.roll_no);if(!x)return;window.__peRoll=String(x.roll_no);
+    document.querySelectorAll('#peMember [data-roll]').forEach(el=>{el.hidden=false;const b=el.querySelector('b');if(b)b.textContent=window.__peRoll})}).catch(()=>{})}
   if(!P){V.innerHTML=top+`<div class="pg-wrap"><div class="card"><h2>Almost there</h2><p class="muted">${error?esc(error.message):'Your timetable will appear as soon as the administrator publishes it.'}</p><button class="btn primary" id="pgRef">Refresh</button></div></div>`;$('pgOut').onclick=signOut;$('pgRef').onclick=()=>member(user,role);return}
   const TC=Object.fromEntries((P.teachers||[]).map(t=>[t.id,String(t.code||'').toUpperCase()])),chap=(c,b)=>{const i=window.PCH&&PCH.info(c,P.classes,id=>TC[id],b||c.batchId);return i&&!i.none?i:null};
   /* teacher names always as "Aman Sir" / "Priya Ma'am" */
@@ -6256,7 +6258,9 @@ async function member(user,role){
   }
   function pageHead(){
     if(tab==='study'){const h=new Date().getHours(),nm=String((P&&P.name)||'').trim().split(/\s+/)[0];
-      return `<div class="hm-ph"><h2>${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}${nm?', '+esc(nm):''} 👋</h2></div>`}
+      const bl=[...new Set((P.batches||[]).map(b=>[b.label,b.center].filter(Boolean).join(' · ')).filter(Boolean))].join(', '),rl=window.__peRoll||'';
+      return `<div class="hm-ph"><h2>${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}${nm?', '+esc(nm):''} 👋</h2></div>
+        <div class="hm-idc">${bl?`<span><i>🎓</i>${esc(bl)}</span>`:''}<span data-roll ${rl?'':'hidden'}><i>🆔</i>Roll no. <b>${esc(rl)}</b></span></div>`}
     const back='study';
     return `<div class="hm-ph"><button class="hm-bk" data-tab="${back}" aria-label="Back">‹</button><h2>${esc(TITLES[tab]||'')}</h2></div>`;
   }
