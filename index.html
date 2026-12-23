@@ -6060,7 +6060,7 @@ async function member(user,role){
   /* ================= formal navy design: Home (progress rings), Study hub, Me, bottom bar ================= */
   const HD={res:null,att:null,loaded:false,busy:false};let hmDay=todayStr();
   const pct=(a,b)=>b>0?Math.round(a/b*100):null;
-  const TITLES={focus:'Focus mode',home:'My progress',xn:'Exam notices',tt:'Timetable',hw:'Homework',mat:'Materials',tst:'Tests',res:'Results',mist:'Mistakes',doc:'Exam Doctor',dbt:'Doubts',fx:'Formulas',study:'Study',me:'My account'};
+  const TITLES={focus:'Focus mode',home:'My progress',xn:'Exam notices',tt:'Timetable',hw:'Homework',mat:'Materials',tst:'Tests',res:'Results',mist:'Mistakes',doc:'Exam Doctor',dbt:'Doubts',fx:'Formulas',ncert:'NCERT books',study:'Study',me:'My account'};
   async function homeLoad(){
     if(HD.loaded||HD.busy)return;HD.busy=true;
     const [r,a]=await Promise.all([paceCloud.rpc('my_results').then(x=>x.data||[]).catch(()=>[]),paceCloud.rpc('my_attendance',{p_days:42}).then(x=>x.error?null:(x.data||[])).catch(()=>null)]);
@@ -6126,7 +6126,7 @@ async function member(user,role){
     /* three sections, like the admin Home: tap a heading to open its buttons */
     const F=[['day','📅','Classes and homework',[['tt','📅','Timetable','Day by day'],['hw','📝','Homework',up.length?up.length+' due':'Nothing due'],window.PXN&&['xn','📢','Exam notices','Dates and updates']]],
       ['tst','✍️','Tests and results',[['tst','✍️','Tests','Attempt and results'],window.PM&&['res','🏅','Results','All marks'],isStu&&['mist','🎯','Mistakes','Revise and retry'],window.peDoctor&&['doc','🩺','Exam Doctor','Diagnosis and plan'],['home','📊',isStu?'My progress':'Progress','Attendance, scores, syllabus']]],
-      ['study','📚','Study',[['mat','📚','Materials','Papers and notes'],isStu&&['fx','🧮','Formulas','Daily set and quiz'],isStu&&['dbt','❓','Doubts','Ask a teacher'],window.peFocus&&['focus','🎧',isStu?'Focus mode':'Self-study',isStu?'Silence phone and study':'Hours this week']]]];
+      ['study','📚','Study',[['mat','📚','Materials','Papers and notes'],window.peNCERT&&['ncert','📖','NCERT books','Class 11 and 12 PDFs'],isStu&&['fx','🧮','Formulas','Daily set and quiz'],isStu&&['dbt','❓','Doubts','Ask a teacher'],window.peFocus&&['focus','🎧',isStu?'Focus mode':'Self-study',isStu?'Silence phone and study':'Hours this week']]]];
     const op=window.__peFold||'';
     return F.map(([k,ic,name,list])=>{const xs=list.filter(Boolean);if(!xs.length)return'';
       return `<div class="ah-fold${op===k?' on':''}"><button class="ah-fh" data-pfold="${k}"><i>${ic}</i><span><b>${name}</b><small>${xs.map(x=>x[2]).join(' · ')}</small></span><em>${op===k?'▴':'▾'}</em></button>
@@ -6141,7 +6141,7 @@ async function member(user,role){
   }
   function navHTML(){
     const b=(k,ic,t,act)=>`<button class="${act?'on':''}" ${k==='scan'?'data-scan="1"':`data-tab="${k}"`}><span>${ic}</span>${t}</button>`;
-    const inStudy=['study','tt','hw','mat','tst','mist','dbt','fx'].includes(tab);
+    const inStudy=['study','tt','hw','mat','tst','mist','dbt','fx','ncert'].includes(tab);
     return `<nav class="hm-nav">${b('study','🏠','Home',inStudy)}${b('home','📊','Progress',tab==='home')}${isStu?b('scan','📷','Scan',false):b('doc','🩺','Doctor',tab==='doc')}${b('res','🏅','Results',tab==='res')}${b('me','👤','Me',tab==='me')}</nav>`;
   }
   function pageHead(){
@@ -6156,8 +6156,8 @@ async function member(user,role){
     /* students and parents get the dark look unless they picked light themselves (Me → Light / dark mode) */
     if(!window.__peDarkSet){window.__peDarkSet=1;let m=null;try{m=localStorage.getItem('pace-member-theme')}catch(_){}
       const want=m||'dark';if(document.documentElement.dataset.theme!==want){document.documentElement.setAttribute('data-theme',want);document.documentElement.style.colorScheme=want}}
-    V.innerHTML=top+`${tt0?homeHead():''}<div class="pg-wrap">${pageHead()}${tt0&&window.PM?'<div id="pgAN"></div>':''}${tab==='xn'&&window.PXN?'<div id="pgXN">'+(PXN.html(user.id,FG)||'<div class="hm-empty">No exam notices right now.</div>')+'</div>':''}<div class="pe-filter pg-tabs">${chip('tt','📅 Timetable')}${chip('hw','📝 Homework'+(up.length?' <i class="pg-cnt">'+up.length+'</i>':''))}${chip('mat','📚 Materials')}${chip('tst','✍️ Tests')}${window.PM?chip('res','🏅 Results'):''}${isStu?chip('mist','🎯 Mistakes'):''}${window.peDoctor&&(role==='student'||role==='parent')?chip('doc','🩺 Exam Doctor'):''}${isStu?chip('dbt','❓ Doubts'):''}${isStu?chip('fx','🧮 Formulas'):''}</div>${tab==='tt'||tab==='home'?'<div id="pgDoubt">'+doubtHTML()+'</div>':''}${tab==='hw'?homework():tab==='mat'?materials():tab==='tst'?'<div id="pgTests"></div>':tab==='mist'?'<div id="pgMist"></div>':tab==='doc'?'<div id="pgDoc"></div>':tab==='dbt'?'<div id="pgDbt"></div>':tab==='res'?'<div id="pgRes"></div>':tab==='focus'?'<div id="pgFocus"></div>':tab==='fx'?formulas():tab==='home'?homeBody():tab==='study'?studyHub():tab==='me'?meView():tab==='xn'?'':(isStu?fxTeaser():'')+timetable()}</div>${navHTML()}`;
-    $('pgOut').onclick=signOut;if(tab==='mat'&&window.PLIB&&role==='student')PLIB.student($('pgLib'),user);if(tab==='tst'&&window.peTests)window.peTests($('pgTests'),user,role);if(tab==='mist'&&window.peMistakes)window.peMistakes($('pgMist'),user,role);if(tab==='doc'&&window.peDoctor)window.peDoctor($('pgDoc'),user,role);if(tab==='focus'&&window.peFocus)window.peFocus($('pgFocus'),user,role);if(tab==='res'&&window.PM)PM.myResults($('pgRes')).catch(e=>{$('pgRes').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='dbt'&&window.PM)PM.studentDoubts($('pgDbt'),user).catch(e=>{$('pgDbt').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='fx')typeset();window.__pgPop=t=>{tab=t;window.__pgTab=t;if(t==='fx'){fday=todayStr();fmode='day'}paint()};if(window.paceNav)paceNav.refresh();if(isStu&&window.peQuizBanner&&$('pgQB'))peQuizBanner($('pgQB'),user);if(window.PM){PM.annCard($('pgAN'));if(isStu){PM.dppCard($('pgDPP'),user);const sc=$('pgScan');if(sc)sc.onclick=()=>PM.scan()}else if($('pgWR'))PM.parentReport($('pgWR')).catch(()=>{})}if(window.PXN&&$('pgXN'))PXN.bind($('pgXN'),user.id);if(window.paceDiwali)setTimeout(()=>paceDiwali(String((P&&P.name)||'').trim().split(/\s+/)[0]),400);if(window.PNS&&$('pgNotif'))PNS.mount($('pgNotif'),{role,url:location.pathname});
+    V.innerHTML=top+`${tt0?homeHead():''}<div class="pg-wrap">${pageHead()}${tt0&&window.PM?'<div id="pgAN"></div>':''}${tab==='xn'&&window.PXN?'<div id="pgXN">'+(PXN.html(user.id,FG)||'<div class="hm-empty">No exam notices right now.</div>')+'</div>':''}<div class="pe-filter pg-tabs">${chip('tt','📅 Timetable')}${chip('hw','📝 Homework'+(up.length?' <i class="pg-cnt">'+up.length+'</i>':''))}${chip('mat','📚 Materials')}${chip('tst','✍️ Tests')}${window.PM?chip('res','🏅 Results'):''}${isStu?chip('mist','🎯 Mistakes'):''}${window.peDoctor&&(role==='student'||role==='parent')?chip('doc','🩺 Exam Doctor'):''}${isStu?chip('dbt','❓ Doubts'):''}${isStu?chip('fx','🧮 Formulas'):''}</div>${tab==='tt'||tab==='home'?'<div id="pgDoubt">'+doubtHTML()+'</div>':''}${tab==='hw'?homework():tab==='mat'?materials():tab==='tst'?'<div id="pgTests"></div>':tab==='mist'?'<div id="pgMist"></div>':tab==='doc'?'<div id="pgDoc"></div>':tab==='dbt'?'<div id="pgDbt"></div>':tab==='res'?'<div id="pgRes"></div>':tab==='focus'?'<div id="pgFocus"></div>':tab==='ncert'?'<div id="pgNcert"></div>':tab==='fx'?formulas():tab==='home'?homeBody():tab==='study'?studyHub():tab==='me'?meView():tab==='xn'?'':(isStu?fxTeaser():'')+timetable()}</div>${navHTML()}`;
+    $('pgOut').onclick=signOut;if(tab==='mat'&&window.PLIB&&role==='student')PLIB.student($('pgLib'),user);if(tab==='tst'&&window.peTests)window.peTests($('pgTests'),user,role);if(tab==='mist'&&window.peMistakes)window.peMistakes($('pgMist'),user,role);if(tab==='doc'&&window.peDoctor)window.peDoctor($('pgDoc'),user,role);if(tab==='focus'&&window.peFocus)window.peFocus($('pgFocus'),user,role);if(tab==='ncert'&&window.peNCERT)window.peNCERT($('pgNcert'),P);if(tab==='res'&&window.PM)PM.myResults($('pgRes')).catch(e=>{$('pgRes').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='dbt'&&window.PM)PM.studentDoubts($('pgDbt'),user).catch(e=>{$('pgDbt').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='fx')typeset();window.__pgPop=t=>{tab=t;window.__pgTab=t;if(t==='fx'){fday=todayStr();fmode='day'}paint()};if(window.paceNav)paceNav.refresh();if(isStu&&window.peQuizBanner&&$('pgQB'))peQuizBanner($('pgQB'),user);if(window.PM){PM.annCard($('pgAN'));if(isStu){PM.dppCard($('pgDPP'),user);const sc=$('pgScan');if(sc)sc.onclick=()=>PM.scan()}else if($('pgWR'))PM.parentReport($('pgWR')).catch(()=>{})}if(window.PXN&&$('pgXN'))PXN.bind($('pgXN'),user.id);if(window.paceDiwali)setTimeout(()=>paceDiwali(String((P&&P.name)||'').trim().split(/\s+/)[0]),400);if(window.PNS&&$('pgNotif'))PNS.mount($('pgNotif'),{role,url:location.pathname});
   }
   V.onclick=e=>{
     const pf=e.target.closest('[data-pfold]');if(pf){window.__peFold=window.__peFold===pf.dataset.pfold?'':pf.dataset.pfold;paint();return}
@@ -8060,6 +8060,78 @@ async function finish(el,user,role,full){
   if(full&&IOS&&get(KS))setTimeout(()=>{location.href=sc(SC_OFF)},1500);
 }
 window.peFocus=(el,user,role)=>{if(!el)return;render(el,user,role).catch(e=>{el.innerHTML='<p class="muted">'+E(e.message||e)+'</p>'})};
+})();
+</script>
+<script>
+/* NCERT textbooks: links to NCERT's official free chapter PDFs (ncert.nic.in). Nothing is copied into the app. */
+(function(){
+  const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const PDF='https://ncert.nic.in/textbook/pdf/',PAGE='https://ncert.nic.in/textbook.php';
+  /* [class, subject, part, file code, first chapter no., chapter names] */
+  const B=[
+    [11,'Physics','Part 1','keph1',1,['Units and Measurement','Motion in a Straight Line','Motion in a Plane','Laws of Motion','Work, Energy and Power','System of Particles and Rotational Motion','Gravitation']],
+    [11,'Physics','Part 2','keph2',8,['Mechanical Properties of Solids','Mechanical Properties of Fluids','Thermal Properties of Matter','Thermodynamics','Kinetic Theory','Oscillations','Waves']],
+    [11,'Chemistry','Part 1','kech1',1,['Some Basic Concepts of Chemistry','Structure of Atom','Classification of Elements and Periodicity in Properties','Chemical Bonding and Molecular Structure','Thermodynamics','Equilibrium']],
+    [11,'Chemistry','Part 2','kech2',7,['Redox Reactions','Organic Chemistry: Some Basic Principles and Techniques','Hydrocarbons']],
+    [11,'Maths','','kemh1',1,['Sets','Relations and Functions','Trigonometric Functions','Complex Numbers and Quadratic Equations','Linear Inequalities','Permutations and Combinations','Binomial Theorem','Sequences and Series','Straight Lines','Conic Sections','Introduction to Three Dimensional Geometry','Limits and Derivatives','Statistics','Probability']],
+    [11,'Biology','','kebo1',1,['The Living World','Biological Classification','Plant Kingdom','Animal Kingdom','Morphology of Flowering Plants','Anatomy of Flowering Plants','Structural Organisation in Animals','Cell: The Unit of Life','Biomolecules','Cell Cycle and Cell Division','Photosynthesis in Higher Plants','Respiration in Plants','Plant Growth and Development','Breathing and Exchange of Gases','Body Fluids and Circulation','Excretory Products and their Elimination','Locomotion and Movement','Neural Control and Coordination','Chemical Coordination and Integration']],
+    [12,'Physics','Part 1','leph1',1,['Electric Charges and Fields','Electrostatic Potential and Capacitance','Current Electricity','Moving Charges and Magnetism','Magnetism and Matter','Electromagnetic Induction','Alternating Current','Electromagnetic Waves']],
+    [12,'Physics','Part 2','leph2',9,['Ray Optics and Optical Instruments','Wave Optics','Dual Nature of Radiation and Matter','Atoms','Nuclei','Semiconductor Electronics']],
+    [12,'Chemistry','Part 1','lech1',1,['Solutions','Electrochemistry','Chemical Kinetics','The d- and f-Block Elements','Coordination Compounds']],
+    [12,'Chemistry','Part 2','lech2',6,['Haloalkanes and Haloarenes','Alcohols, Phenols and Ethers','Aldehydes, Ketones and Carboxylic Acids','Amines','Biomolecules']],
+    [12,'Maths','Part 1','lemh1',1,['Relations and Functions','Inverse Trigonometric Functions','Matrices','Determinants','Continuity and Differentiability','Application of Derivatives']],
+    [12,'Maths','Part 2','lemh2',7,['Integrals','Application of Integrals','Differential Equations','Vector Algebra','Three Dimensional Geometry','Linear Programming','Probability']],
+    [12,'Biology','','lebo1',1,['Sexual Reproduction in Flowering Plants','Human Reproduction','Reproductive Health','Principles of Inheritance and Variation','Molecular Basis of Inheritance','Evolution','Human Health and Disease','Microbes in Human Welfare','Biotechnology: Principles and Processes','Biotechnology and its Applications','Organisms and Populations','Ecosystem','Biodiversity and Conservation']]
+  ];
+  const IC={Physics:'⚛️',Chemistry:'🧪',Maths:'📐',Biology:'🧬',Science:'🔬'};
+  const KS='pace-ncert-sel';
+  /* work out the class and stream from the student's batches */
+  function guess(P){
+    const L=((P&&P.batches)||[]).map(b=>String(b.label||'')).join(' | ').toLowerCase();
+    const cls=/\b(xii|12)/.test(L)||/rep|drop/.test(L)?12:/\b(xi|11)/.test(L)?11:/\b(10|x)\b|10th|\bx\s/.test(L)?10:/\b9|ix\b|9th/.test(L)?9:11;
+    const st=/neet|medical|bio/.test(L)?'neet':/jee|iit|eng/.test(L)?'jee':'all';
+    const rep=/rep|drop/.test(L);
+    return {cls,st,rep};
+  }
+  function subjFor(cls,st){
+    return['Physics','Chemistry','Maths','Biology'];
+  }
+  window.peNCERT=function(el,P){
+    if(!el)return;
+    const g=guess(P);let sv={};try{sv=JSON.parse(localStorage.getItem(KS)||'{}')}catch(e){}
+    let cls=[11,12].includes(sv.cls)?sv.cls:(g.cls===12?12:11),subj=sv.subj||'',q='';
+    const save=()=>{try{localStorage.setItem(KS,JSON.stringify({cls,subj}))}catch(e){}};
+    function draw(){
+      const subs=subjFor(cls,g.st);if(!subs.includes(subj))subj=subs[0];
+      const classes=[11,12];
+      let body='';
+      {
+        const books=B.filter(b=>b[0]===cls&&b[1]===subj);const ql=q.trim().toLowerCase();
+        body=books.map(b=>{const [,s,part,code,st0,names]=b;
+          const rows=names.map((n,i)=>({n,no:st0+i,f:PDF+code+String(i+1).padStart(2,'0')+'.pdf'})).filter(r=>!ql||r.n.toLowerCase().includes(ql));
+          if(!rows.length)return'';
+          return `<div class="hm-card nc-book"><div class="nc-bh"><div><div class="hm-ct">${IC[s]||'📘'} ${E(s)}${part?' · '+E(part):''}</div><small class="muted">Class ${cls} · ${names.length} chapters</small></div><a class="nc-all" href="${PAGE}?${code}=0-${names.length}" target="_blank" rel="noopener">Whole book ↗</a></div>
+            ${rows.map(r=>`<a class="nc-ch" href="${r.f}" target="_blank" rel="noopener"><i>${r.no}</i><span>${E(r.n)}</span><em>PDF ↗</em></a>`).join('')}</div>`}).join('')||'<div class="hm-empty">No chapter matches “'+E(q)+'”.</div>';
+      }
+      el.innerHTML=`<div class="nc-wrap">
+        <div class="nc-tabs nc-cls">${classes.map(c=>`<button class="${c===cls?'on':''}" data-ncc="${c}">Class ${c}</button>`).join('')}</div>
+        <div class="nc-tabs nc-sub">${subs.map(s=>`<button class="${s===subj?'on':''}" data-ncs="${s}"><i>${IC[s]||''}</i>${s}</button>`).join('')}</div>
+        <input class="nc-q" type="search" placeholder="Search a chapter…" value="${E(q)}">
+        <div class="nc-list">${body}</div>
+        <p class="muted" style="font-size:11.5px;margin:10px 4px 0">Chapters open NCERT's official free PDFs (rationalised 2023-24 onward edition) on ncert.nic.in.</p></div>`;
+      el.querySelectorAll('[data-ncc]').forEach(b=>b.onclick=()=>{cls=+b.dataset.ncc;q='';save();draw()});
+      el.querySelectorAll('[data-ncs]').forEach(b=>b.onclick=()=>{subj=b.dataset.ncs;q='';save();draw()});
+      const qi=el.querySelector('.nc-q');if(qi)qi.oninput=()=>{q=qi.value;const p=qi.selectionStart;draw();const n=el.querySelector('.nc-q');n.focus();try{n.setSelectionRange(p,p)}catch(e){}};
+    }
+    draw();
+  };
+  const css=document.createElement('style');css.textContent=`
+  .nc-tabs{display:flex;gap:6px;margin:0 0 8px;overflow-x:auto;-webkit-overflow-scrolling:touch}.nc-tabs button{flex:1 0 auto;padding:9px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:13.5px;cursor:pointer;white-space:nowrap}.nc-tabs button.on{background:#378ADD;border-color:#378ADD;color:#fff;font-weight:600}.nc-cls button{font-size:14.5px;font-weight:600}.nc-sub{display:grid;grid-template-columns:repeat(4,1fr);overflow:visible}.nc-sub button{padding:8px 2px;border-radius:12px;font-size:12.5px;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.2}.nc-sub button i{font-style:normal;font-size:18px}.nc-q{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;margin:2px 0 10px}
+  .nc-bh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}.nc-all{font-size:12.5px;white-space:nowrap;color:var(--accent,#378ADD);text-decoration:none;padding:4px 0}
+  .nc-ch{display:flex;align-items:center;gap:10px;padding:11px 2px;border-top:1px solid var(--line);color:var(--text);text-decoration:none}
+  .nc-ch i{font-style:normal;min-width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:600;background:rgba(55,138,221,.14);color:var(--accent,#378ADD)}
+  .nc-ch span{flex:1;font-size:14px}.nc-ch em{font-style:normal;font-size:11.5px;color:var(--text-muted)}.nc-ch:active{opacity:.6}`;
+  document.head.appendChild(css);
 })();
 </script>
 </body></html>
