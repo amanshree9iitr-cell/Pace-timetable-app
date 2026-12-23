@@ -5641,7 +5641,7 @@ PM.teacherMount=function(payload){
 .ma-sec{border:1px solid var(--line);border-radius:14px;margin:10px 0;background:var(--card);overflow:hidden}
 .ma-sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;background:color-mix(in srgb,#2F6BEB 8%,var(--card))}
 .ma-sec>summary::-webkit-details-marker{display:none}
-.ma-st{font-weight:800;font-size:15px;flex:1;min-width:0}.ma-st span{font-weight:600;color:var(--text-muted);font-size:13px}
+.ma-st{font-weight:800;font-size:15px;flex:1;min-width:0}.ma-sub{display:block;font-style:normal;font-weight:600;font-size:12.5px;color:var(--text-muted);margin-top:3px}.ma-sub .ma-n{display:inline-block;min-width:22px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,#2F6BEB 22%,transparent);color:var(--text);font-weight:800;text-align:center}.ma-sub i{font-style:normal;opacity:.8}.ma-st span{font-weight:600;color:var(--text-muted);font-size:13px}
 .ma-cnt{font-size:12.5px;color:var(--text-muted);white-space:nowrap}.ma-ar{font-size:18px;color:var(--text-muted);transition:transform .15s}.ma-sec[open] .ma-ar{transform:rotate(90deg)}
 .ma-body{padding:4px 14px 14px}
 .ma-card{position:relative!important;display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:10px 12px;padding:12px 40px 12px 0;border-bottom:1px solid var(--line)}
@@ -6351,8 +6351,8 @@ function paintM(){
       </div>`},
     sections=()=>{const ids=[...STATE.batches.map(b=>b.id),...new Set(rows.filter(r=>!(r.batch_id in BI)).map(r=>r.batch_id))];
       return ids.map(id=>{const b=STATE.batches.find(x=>x.id===id),L=rows.filter(r=>r.batch_id===id);if(!b&&!L.length)return'';
-        const on=L.filter(r=>MR.linked.has(r.id)).length,open=MR.open.has(id);
-        return `<details class="ma-sec" data-bid="${esc(id)}"${open?' open':''}><summary><span class="ma-st">${b?esc(b.label):'No batch'}${b&&b.center?` <span>· ${esc(b.center)}</span>`:''}</span><span class="ma-cnt">${L.length} ${stu?'student':'parent'}${L.length===1?'':'s'}${L.length?` · ${on} signed in`:''}</span><span class="ma-ar">›</span></summary>
+        const on=L.filter(r=>MR.linked.has(r.id)).length,open=MR.open.has(id),gm=L.filter(r=>r.saved&&String(r.email||'').trim()).length;
+        return `<details class="ma-sec" data-bid="${esc(id)}"${open?' open':''}><summary><span class="ma-st">${b?esc(b.label):'No batch'}${b&&b.center?` <span>· ${esc(b.center)}</span>`:''}<em class="ma-sub">${L.length?`<b class="ma-n">${gm}</b> ${stu?'student':'parent'}${gm===1?'':'s'} with Gmail${gm<L.length?` <i>(of ${L.length})</i>`:''}${on?` · ${on} signed in`:''}`:`No ${stu?'students':'parents'} yet`}</em></span><span class="ma-ar">›</span></summary>
           <div class="ma-body">${L.map(card).join('')||`<p class="muted" style="margin:6px 0">No ${stu?'students':'parents'} in this batch yet.</p>`}
           ${b?`<button class="btn ghost ma-addb" data-addb="${esc(id)}">＋ Add ${stu?'student':'parent'} to ${esc(b.label)}</button>`:''}</div></details>`}).join('')},
     bo=r=>STATE.batches.map(b=>`<option value="${b.id}"${b.id===r.batch_id?' selected':''}>${esc(b.label)} (${esc(b.center)})</option>`).join(''),
