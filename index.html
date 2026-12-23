@@ -3253,7 +3253,7 @@ facultyMessage=function(teacherId,date){
 <!-- ===== PACE Gateway: one link, choose role, sign in with Gmail (Student / Parent / Teacher / Admin) ===== -->
 <style id="pace-gateway-css">
 #peAuthBox{position:fixed;inset:0;z-index:20001;display:none;padding:16px;overflow:auto;background:rgba(10,14,40,.55);backdrop-filter:blur(4px)}
-#peAuthBox.open{display:grid}#peAuthBox .card{width:min(420px,100%);margin:auto}
+#peAuthBox.open{display:grid}#peAuthBox .card{width:min(420px,100%);margin:auto;box-sizing:border-box;padding:24px 24px 20px}#peAuthBox .card .btn{box-sizing:border-box;max-width:100%}#peAuthBox .card>p:last-child,#peAuthBox .card>:last-child{margin-bottom:0!important}#peAuthBox .pg-ah{display:flex;align-items:center;gap:10px;margin:2px 0 14px}#peAuthBox .pg-ah .lg{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#5560F0,#3640C6);color:#fff;display:grid;place-items:center;font:700 20px 'Space Grotesk',sans-serif;flex:none}#peAuthBox .pg-ah h2{margin:0;font-size:20px}#peAuthBox .pg-ah small{display:block;font-size:12px;opacity:.65}#peLogin.pg-dim>*{visibility:hidden}#peAuthBox #pgS:empty{display:none}#peAuthBox .card .btn.primary{justify-content:center;min-height:46px;font-size:15px}
 #peMember{position:fixed;inset:0;z-index:19999;background:var(--paper);overflow:auto;display:none}#peMember.open{display:block}
 .pg-top{display:flex;align-items:center;gap:12px;padding:14px 16px;background:#13151D;color:#fff;position:sticky;top:0;z-index:3}
 .pg-top .lg{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#5560F0,#3640C6);display:grid;place-items:center;font:700 20px 'Space Grotesk',sans-serif}
@@ -5903,7 +5903,7 @@ L.innerHTML=head+'<p>Loading…</p>';L.classList.add('open');
 
 /* ---------- screens ---------- */
 function roles(note){
-  A.classList.remove('open');V.classList.remove('open');cur=null;
+  A.classList.remove('open');V.classList.remove('open');cur=null;L.classList.remove('pg-dim');
   L.innerHTML=head+'<p>Choose how you want to sign in</p><div class="opts">'+(PACE_APP==='student'?['student','parent']:['student','parent','teacher','admin']).map(r=>`<button data-r="${r}"><i>${ICON[r]}</i>${LABEL[r]} Login<u>›</u></button>`).join('')+'</div>'+(note?`<small style="color:#FFD2D2;opacity:1">${esc(note)}</small>`:'<small>Your schedule. Always with you.</small>');
   L.classList.add('open');
 }
@@ -5920,7 +5920,8 @@ function form(){
 }
 function drawAuth(){
   const chip=(m,t)=>`<button type="button" class="pe-chip${F.mode===m?' act':''}" data-m="${m}">${t}</button>`;
-  A.innerHTML=`<div class="card"><button type="button" class="btn ghost" data-a="back" style="margin-bottom:10px">← Back</button><h2>${LABEL[F.role]} Login</h2><p class="muted">Use the Gmail registered with PACE. You will stay signed in on this device.</p><button type="button" class="btn primary" data-a="google" style="width:100%;margin-bottom:6px">Continue with Google</button><p class="muted" style="font-size:12.5px;margin:0 0 12px">Choose the Gmail that PACE registered for you. Only that account can open this page.</p>${GOOGLE_ONLY?'':`<div class="pe-filter">${chip('email','Password')}${chip('eotp','Email code')}${F.role==='teacher'?chip('phone','Mobile OTP'):''}</div>${form()}`}<p id="pgS" class="muted" style="font-size:13px;min-height:18px;margin-top:10px"></p></div>`;
+  L.classList.add('pg-dim');
+  A.innerHTML=`<div class="card"><button type="button" class="btn ghost" data-a="back" style="margin-bottom:12px">← Back</button><div class="pg-ah"><div class="lg">P</div><div><h2>${LABEL[F.role]} Login</h2><small>PACE IIT &amp; Medical</small></div></div><p class="muted">Use the Gmail registered with PACE. You will stay signed in on this device.</p><button type="button" class="btn primary" data-a="google" style="width:100%;margin-bottom:6px">Continue with Google</button><p class="muted" style="font-size:12.5px;margin:0 0 12px">Choose the Gmail that PACE registered for you. Only that account can open this page.</p>${GOOGLE_ONLY?'':`<div class="pe-filter">${chip('email','Password')}${chip('eotp','Email code')}${F.role==='teacher'?chip('phone','Mobile OTP'):''}</div>${form()}`}<p id="pgS" class="muted" style="font-size:13px;min-height:18px;margin-top:10px"></p></div>`;
   A.classList.add('open');
 }
 const say=(m,bad)=>{const s=$('pgS');if(s){s.textContent=m;s.style.color=bad?'var(--coral)':'var(--text-muted)'}};
