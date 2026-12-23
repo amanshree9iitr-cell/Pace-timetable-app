@@ -6165,7 +6165,7 @@ async function member(user,role){
   }
   function materials(){
     const M=P.materials||[],subs=[...new Set(M.map(m=>m.subject).filter(Boolean))],L=M.filter(m=>!sub||m.subject===sub);
-    return '<div id="pgLib"></div>'+(subs.length?`<div class="pe-filter"><button class="pe-chip${sub?'':' act'}" data-sub="">All</button>${subs.map(s=>`<button class="pe-chip${sub===s?' act':''}" data-sub="${esc(s)}">${esc(s)}</button>`).join('')}</div>`:'')+
+    return '<div id="pgJee"></div><div id="pgLib"></div>'+(subs.length?`<div class="pe-filter"><button class="pe-chip${sub?'':' act'}" data-sub="">All</button>${subs.map(s=>`<button class="pe-chip${sub===s?' act':''}" data-sub="${esc(s)}">${esc(s)}</button>`).join('')}</div>`:'')+
     (L.length?L.map(m=>{const k=KIND[m.kind]||KIND.link;return `<div class="pm-row"><span class="pm-ic" style="--c:${k[1]}">${k[0]}</span><div><b>${esc(m.title)}</b><span>${esc(m.subject||'General')}</span></div>${safe(m.url)?`<a href="${esc(safe(m.url))}" target="_blank" rel="noopener noreferrer" title="Open">↗</a>`:''}</div>`}).join(''):'<div class="card" data-nomat><p class="muted" style="margin:0">No other study materials yet.</p></div>');
   }
 
@@ -6271,7 +6271,7 @@ async function member(user,role){
     if(!window.__peDarkSet){window.__peDarkSet=1;let m=null;try{m=localStorage.getItem('pace-member-theme')}catch(_){}
       const want=m||'dark';if(document.documentElement.dataset.theme!==want){document.documentElement.setAttribute('data-theme',want);document.documentElement.style.colorScheme=want}}
     V.innerHTML=top+`${tt0?homeHead():''}<div class="pg-wrap">${pageHead()}${tt0&&window.PM?'<div id="pgAN"></div>':''}${tab==='xn'&&window.PXN?'<div id="pgXN">'+(PXN.html(user.id,FG)||'<div class="hm-empty">No exam notices right now.</div>')+'</div>':''}<div class="pe-filter pg-tabs">${chip('tt','📅 Timetable')}${chip('hw','📝 Homework'+(up.length?' <i class="pg-cnt">'+up.length+'</i>':''))}${chip('mat','📚 Materials')}${chip('tst','✍️ Tests')}${window.PM?chip('res','🏅 Results'):''}${isStu?chip('mist','🎯 Mistakes'):''}${window.peDoctor&&(role==='student'||role==='parent')?chip('doc','🩺 Exam Doctor'):''}${isStu?chip('dbt','❓ Doubts'):''}${isStu?chip('fx','🧮 Formulas'):''}</div>${tab==='tt'||tab==='home'?'<div id="pgDoubt">'+doubtHTML()+'</div>':''}${tab==='hw'?homework():tab==='mat'?materials():tab==='tst'?'<div id="pgTests"></div>':tab==='mist'?'<div id="pgMist"></div>':tab==='doc'?'<div id="pgDoc"></div>':tab==='dbt'?'<div id="pgDbt"></div>':tab==='res'?'<div id="pgRes"></div>':tab==='focus'?'<div id="pgFocus"></div>':tab==='ncert'?'<div id="pgNcert"></div>':tab==='fx'?formulas():tab==='home'?homeBody():tab==='study'?studyHub():tab==='me'?meView():tab==='xn'?'':(isStu?fxTeaser():'')+timetable()}</div>${navHTML()}`;
-    $('pgOut').onclick=signOut;if(tab==='mat'&&window.PLIB&&role==='student')PLIB.student($('pgLib'),user);if(tab==='tst'&&window.peTests)window.peTests($('pgTests'),user,role);if(tab==='mist'&&window.peMistakes)window.peMistakes($('pgMist'),user,role);if(tab==='doc'&&window.peDoctor)window.peDoctor($('pgDoc'),user,role);if(tab==='focus'&&window.peFocus)window.peFocus($('pgFocus'),user,role);if(tab==='ncert'&&window.peNCERT)window.peNCERT($('pgNcert'),P);if(tab==='res'&&window.PM)PM.myResults($('pgRes')).catch(e=>{$('pgRes').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='dbt'&&window.PM)PM.studentDoubts($('pgDbt'),user).catch(e=>{$('pgDbt').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='fx')typeset();window.__pgPop=t=>{tab=t;window.__pgTab=t;if(t==='fx'){fday=todayStr();fmode='day'}paint()};if(window.paceNav)paceNav.refresh();if(isStu&&window.peQuizBanner&&$('pgQB'))peQuizBanner($('pgQB'),user);if(window.PM){PM.annCard($('pgAN'));if(isStu){PM.dppCard($('pgDPP'),user);const sc=$('pgScan');if(sc)sc.onclick=()=>PM.scan()}else if($('pgWR'))PM.parentReport($('pgWR')).catch(()=>{})}if(window.PXN&&$('pgXN'))PXN.bind($('pgXN'),user.id);if(window.paceDiwali)setTimeout(()=>paceDiwali(String((P&&P.name)||'').trim().split(/\s+/)[0]),400);if(window.PNS&&$('pgNotif'))PNS.mount($('pgNotif'),{role,url:location.pathname});
+    $('pgOut').onclick=signOut;if(tab==='mat'&&window.PLIB&&role==='student')PLIB.student($('pgLib'),user);if(tab==='mat'&&window.JEELIB&&role==='student')JEELIB.student($('pgJee'),user);if(tab==='tst'&&window.peTests)window.peTests($('pgTests'),user,role);if(tab==='mist'&&window.peMistakes)window.peMistakes($('pgMist'),user,role);if(tab==='doc'&&window.peDoctor)window.peDoctor($('pgDoc'),user,role);if(tab==='focus'&&window.peFocus)window.peFocus($('pgFocus'),user,role);if(tab==='ncert'&&window.peNCERT)window.peNCERT($('pgNcert'),P);if(tab==='res'&&window.PM)PM.myResults($('pgRes')).catch(e=>{$('pgRes').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='dbt'&&window.PM)PM.studentDoubts($('pgDbt'),user).catch(e=>{$('pgDbt').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='fx')typeset();window.__pgPop=t=>{tab=t;window.__pgTab=t;if(t==='fx'){fday=todayStr();fmode='day'}paint()};if(window.paceNav)paceNav.refresh();if(isStu&&window.peQuizBanner&&$('pgQB'))peQuizBanner($('pgQB'),user);if(window.PM){PM.annCard($('pgAN'));if(isStu){PM.dppCard($('pgDPP'),user);const sc=$('pgScan');if(sc)sc.onclick=()=>PM.scan()}else if($('pgWR'))PM.parentReport($('pgWR')).catch(()=>{})}if(window.PXN&&$('pgXN'))PXN.bind($('pgXN'),user.id);if(window.paceDiwali)setTimeout(()=>paceDiwali(String((P&&P.name)||'').trim().split(/\s+/)[0]),400);if(window.PNS&&$('pgNotif'))PNS.mount($('pgNotif'),{role,url:location.pathname});
   }
   V.onclick=e=>{
     const pf=e.target.closest('[data-pfold]');if(pf){window.__peFold=window.__peFold===pf.dataset.pfold?'':pf.dataset.pfold;paint();return}
@@ -7319,7 +7319,123 @@ window.PLIB=(function(){
   /* for Exam Doctor: the paper list, and opening one paper */
   async function list(user){const d=await call({list:true});if(!d.off){DATA=d;DATA.user=user}return d}
   function open(p,onClose){if(!DATA)DATA={papers:[p]};attempt(p,onClose||(()=>{}))}
-  return {student,admin,call,list,open};
+  return {student,admin,call,list,open,showPdf,pdfjs};
+})();
+</script>
+<!-- ===== 📝 JEE test library: XII JEE papers open only inside the app, as a timed test (1 hour per subject paper, 3 hours for a combined paper). Solutions unlock after. ===== -->
+<style>
+.jl-ov .plib-main{grid-template-columns:minmax(0,1fr)!important}
+.jl-ov .plib-paper{padding-bottom:20px}
+.jl-ov [hidden]{display:none!important}
+.jl-ov .plib-modal .btn{box-sizing:border-box}
+.jl-tabs{display:flex;gap:6px;padding:8px 10px;background:var(--card);border-bottom:1px solid var(--line)}
+.jl-tabs .btn{flex:1;min-height:38px}.jl-tabs .btn.act{background:var(--ink-2);color:#fff;border-color:var(--ink-2)}
+.jl-live{font:700 11.5px Inter,sans-serif;border-radius:999px;padding:2px 8px;background:color-mix(in srgb,#E8890C 18%,transparent);color:#B45309;white-space:nowrap}
+.jl-done{font:700 12px Inter,sans-serif;color:#15803D;white-space:nowrap}
+</style>
+<script>
+window.JEELIB=(function(){
+  const FN=PACE_CLOUD_URL+'/functions/v1/jeelib';
+  const h=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  async function call(body){
+    const s=(await paceCloud.auth.getSession()).data.session;
+    if(!s)throw new Error('Please sign in again.');
+    const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:PACE_CLOUD_KEY,Authorization:'Bearer '+s.access_token},body:JSON.stringify(body)});
+    if(r.ok&&(r.headers.get('content-type')||'').includes('pdf'))return await r.arrayBuffer();
+    let j={};try{j=await r.json()}catch(_){}
+    if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));
+    return j;
+  }
+  const SUBS=['Physics','Chemistry','Maths','Full Test'],LBL={'Full Test':'Full tests (3 hours)'};
+  const dur=m=>m>=120?(m/60)+' hours':m+' min';
+  const fmtT=s=>{s=Math.max(0,Math.round(s));const hh=Math.floor(s/3600),mm=Math.floor(s%3600/60),ss=s%60;return (hh?hh+':'+String(mm).padStart(2,'0'):mm)+':'+String(ss).padStart(2,'0')};
+  const ST={sub:'Physics',q:'',open:new Set()};let D=null,skew=0,HOST=null,USER=null;
+
+  async function student(el,user){
+    if(!el)return;HOST=el;USER=user;
+    try{D=await call({list:true})}catch(e){el.innerHTML='';return}
+    if(D.off||!(D.papers||[]).length){el.innerHTML='';return}
+    skew=Date.parse(D.now)-Date.now();paint();
+  }
+  function paint(){
+    const el=HOST,P=D.papers,subs=SUBS.filter(s=>P.some(p=>p.subject===s));
+    if(!subs.includes(ST.sub))ST.sub=subs[0];
+    const q=ST.q.trim().toLowerCase(),list=P.filter(p=>q?(p.title+' '+p.subject).toLowerCase().includes(q):p.subject===ST.sub);
+    const G=new Map();list.forEach(p=>{const k=(q?p.subject+' · ':'')+(p.chapter||p.title);if(!G.has(k))G.set(k,[]);G.get(k).push(p)});
+    const live=P.filter(p=>p.mine&&p.mine.active),done=P.filter(p=>p.mine&&p.mine.done).length;
+    const row=p=>{const m=p.mine||{},act=m.active,left=act?Math.max(0,(Date.parse(act.ends_at)-Date.now()-skew)/1000):0;
+      return `<div class="plib-row"><div><b>${h(p.title)}</b><span>⏱ ${dur(p.minutes)}${p.has_sol?' · solutions after the test':' · no solutions'}${p.hidden?' · hidden':''}</span></div>
+        ${act?`<span class="jl-live">${fmtT(left)} left</span>`:m.done?'<span class="jl-done">✓ Done</span>':''}
+        <button type="button" class="btn ${act?'primary':m.done?'ghost':'primary'}" data-jgo="${h(p.id)}">${act?'Continue':m.done?'Review':'Start'}</button></div>`};
+    el.innerHTML=`<div class="card plib-home" style="margin-bottom:14px"><div class="cardhead"><h2>📝 JEE test library</h2></div>
+      <p class="muted" style="font-size:13px;margin:0 0 10px">${P.length} test papers. They open only inside the app, as a timed test: <b>1 hour</b> for a subject paper, <b>3 hours</b> for a full paper. The timer keeps running even if you close the app. The solutions open when you finish or the time is over.${done?` You have finished ${done}.`:''}</p>
+      ${live.length?`<div style="margin:0 0 10px">${live.map(row).join('')}</div>`:''}
+      <input class="plib-search" type="search" placeholder="Search a chapter, e.g. Electrostatics" value="${h(ST.q)}" aria-label="Search tests">
+      ${q?'':`<div class="pe-filter" style="margin-bottom:10px">${subs.map(s=>`<button type="button" class="pe-chip${s===ST.sub?' act':''}" data-jsub="${h(s)}">${h(LBL[s]||s)}</button>`).join('')}</div>`}
+      ${[...G.entries()].map(([k,items])=>{const tried=items.filter(p=>p.mine&&p.mine.done).length;
+        return `<details class="plib-ch"${ST.open.has(k)||q||G.size===1?' open':''} data-jk="${h(k)}"><summary>${h(k)}<span>${items.length} test${items.length>1?'s':''}${tried?' · ✓ '+tried:''}</span></summary>${items.map(row).join('')}</details>`}).join('')||'<p class="muted" style="font-size:13px">No tests match.</p>'}</div>`;
+    const s=el.querySelector('.plib-search');let tm;s.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{ST.q=s.value;paint();const n=HOST.querySelector('.plib-search');n.focus();n.setSelectionRange(n.value.length,n.value.length)},250)};
+    el.querySelectorAll('[data-jsub]').forEach(b=>b.onclick=()=>{ST.sub=b.dataset.jsub;paint()});
+    el.querySelectorAll('details[data-jk]').forEach(d=>d.ontoggle=()=>{d.open?ST.open.add(d.dataset.jk):ST.open.delete(d.dataset.jk)});
+    el.querySelectorAll('[data-jgo]').forEach(b=>b.onclick=()=>{const p=D.papers.find(x=>x.id===b.dataset.jgo);if(p)open(p)});
+  }
+
+  /* one test: confirm → timer from the server → finish (or time over) → solutions */
+  function open(p){
+    const m=p.mine||{},who=D.name||'Student';
+    const ov=document.createElement('div');ov.className='plib-ov jl-ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-label',p.title);
+    ov.innerHTML=`<div class="plib-bar"><button type="button" class="plib-x" data-x aria-label="Close">✕</button><div class="plib-tt"><b>${h(p.title)}</b><span>${h(p.subject)} · ${dur(p.minutes)}</span></div><span class="plib-clock" hidden></span><button type="button" class="btn primary" data-fin hidden>Finish</button></div>
+      <div class="jl-tabs" hidden></div><div class="plib-main"><div class="plib-paper"></div></div>`;
+    document.body.appendChild(ov);const prevOver=document.body.style.overflow;document.body.style.overflow='hidden';
+    const paper=ov.querySelector('.plib-paper'),clock=ov.querySelector('.plib-clock'),fin=ov.querySelector('[data-fin]'),tabs=ov.querySelector('.jl-tabs');
+    let tick=null,endsAt=0,running=false,changed=false;const cache={};
+    const keyBlock=e=>{if((e.ctrlKey||e.metaKey)&&/^[psc]$/i.test(e.key))e.preventDefault()};document.addEventListener('keydown',keyBlock,true);
+    const close=()=>{clearInterval(tick);document.removeEventListener('keydown',keyBlock,true);ov.remove();document.body.style.overflow=prevOver;if(changed)student(HOST,USER)};
+    const modal=(html)=>{const d=document.createElement('div');d.className='plib-modal';d.innerHTML='<div>'+html+'</div>';ov.appendChild(d);return d};
+    async function show(part){
+      paper.innerHTML='<div class="plib-msg">Opening…</div>';
+      try{const b=cache[part]||(cache[part]=await call({paper:p.id,part}));await PLIB.showPdf(paper,b,who,null)}catch(e){paper.innerHTML=`<div class="plib-msg">${h(e.message)}</div>`}
+    }
+    function review(){
+      running=false;clearInterval(tick);clock.hidden=true;fin.hidden=true;
+      const T=[['q','📄 Question paper']].concat(p.has_sol?[['s','📖 Solutions']]:[]);
+      tabs.hidden=false;tabs.innerHTML=T.map(([k,l],i)=>`<button type="button" class="btn ghost${i===(p.has_sol?1:0)?' act':''}" data-part="${k}">${l}</button>`).join('');
+      tabs.querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{tabs.querySelectorAll('.btn').forEach(x=>x.classList.toggle('act',x===b));show(b.dataset.part)});
+      show(p.has_sol?'s':'q');
+    }
+    async function finish(auto){
+      if(!running)return;running=false;clearInterval(tick);fin.disabled=true;
+      try{await call({finish:p.id})}catch(_){}
+      changed=true;p.mine=Object.assign({},p.mine,{active:null,done:((p.mine||{}).done||0)+1});
+      const d=modal(`<h3>${auto?'⏰ Time is over':'✅ Test finished'}</h3><p class="muted" style="margin:0 0 6px">${p.has_sol?'Check your answers with the solutions now.':'This paper has no solutions in the app yet. Ask your teacher.'}</p><button type="button" class="btn primary" data-ok>${p.has_sol?'📖 See solutions':'OK'}</button>`);
+      d.querySelector('[data-ok]').onclick=()=>{d.remove();review()};
+    }
+    function run(r){
+      running=true;endsAt=Date.parse(r.ends_at);skew=Date.parse(r.now)-Date.now();changed=true;
+      clock.hidden=false;fin.hidden=false;fin.disabled=false;
+      const upd=()=>{const left=(endsAt-Date.now()-skew)/1000;clock.textContent='⏱ '+fmtT(left)+' left';clock.classList.toggle('low',left<=300);if(left<=0)finish(true)};
+      upd();tick=setInterval(upd,1000);show('q');
+    }
+    async function start(){
+      paper.innerHTML='<div class="plib-msg">Starting…</div>';
+      try{run(await call({start:p.id}))}catch(e){paper.innerHTML=`<div class="plib-msg">${h(e.message)}</div>`}
+    }
+    ov.addEventListener('click',e=>{const t=e.target;
+      if(t.closest('[data-x]')){if(!running||confirm('Leave this test? The timer keeps running. You can come back with Continue.'))close();return}
+      if(t.closest('[data-fin]')){const d=modal(`<h3>Finish the test?</h3><p class="muted" style="margin:0 0 6px">You can't go back to the test after this. The solutions will open.</p><button type="button" class="btn primary" data-yes>Yes, finish</button><button type="button" class="btn ghost" data-no>Keep writing</button>`);
+        d.querySelector('[data-yes]').onclick=()=>{d.remove();finish(false)};d.querySelector('[data-no]').onclick=()=>d.remove();return}
+    });
+    if(m.active){run({ends_at:m.active.ends_at,now:new Date(Date.now()+skew).toISOString()});return}
+    const again=!!m.done;
+    paper.innerHTML='';
+    const d=modal(`<h3>${again?'Take this test again?':'Ready to start?'}</h3><p style="margin:0 0 6px"><b>${h(p.title)}</b></p>
+      <p class="muted" style="margin:0 0 6px">⏱ You get <b>${dur(p.minutes)}</b>. The timer starts now and keeps running even if you close the app. Write your answers in your notebook.${p.has_sol?' The solutions open when you finish or the time is over.':''}</p>
+      <button type="button" class="btn primary" data-go>▶ Start test</button>${again?'<button type="button" class="btn ghost" data-rev>📖 Just see the solutions</button>':''}<button type="button" class="btn ghost" data-no>Cancel</button>`);
+    d.querySelector('[data-go]').onclick=()=>{d.remove();start()};
+    d.querySelector('[data-no]').onclick=()=>{d.remove();close()};
+    const rv=d.querySelector('[data-rev]');if(rv)rv.onclick=()=>{d.remove();review()};
+  }
+  return {student,call,open};
 })();
 </script>
 
