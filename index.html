@@ -3916,10 +3916,27 @@ if(typeof NAV_ITEMS!=='undefined'&&typeof render==='function'&&!/[?&](teacher|st
 (function(){
 /* India date, so it switches on and off at Indian midnight */
 const istDay=()=>{const d=new Date(Date.now()+5.5*3600e3);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0')};
-const ON=['2026-11-06','2026-11-07','2026-11-08'];               // 6th from tonight, 7th, and Diwali (8th)
-window.paceFestival=()=>ON.includes(istDay())?'diwali':null;
+/* festival calendar (India time). fx: fireworks | snow | kites | colors | tricolor | moon | flowers | balloons | confetti */
+const FEST=[
+  {k:'christmas',d:['2026-12-24','2026-12-25','2027-12-24','2027-12-25'],t:'Merry Christmas',e:'🎄',l:'Wishing you joy, peace and lots of success this season ✨',fx:'snow',bg:'radial-gradient(ellipse at 50% 120%,#14532d 0%,#0b1f3a 55%,#040814 100%)'},
+  {k:'newyear',d:['2027-01-01'],t:'Happy New Year 2027',e:'🎉',l:'New year, new goals — let’s make it your best year yet! 🚀',fx:'fireworks',bg:'radial-gradient(ellipse at 50% 120%,#1e1b4b 0%,#0b0620 60%,#03020a 100%)'},
+  {k:'sankranti',d:['2027-01-14'],t:'Happy Makar Sankranti',e:'🪁',l:'Til-gul ghya, god god bola! May your scores fly as high as your kites 🪁',fx:'kites',bg:'linear-gradient(180deg,#075985 0%,#0284c7 55%,#f59e0b 100%)'},
+  {k:'republic',d:['2027-01-26'],t:'Happy Republic Day',e:'🇮🇳',l:'Proud to be Indian — Jai Hind! 🇮🇳',fx:'tricolor',bg:'linear-gradient(180deg,#fff7ed 0%,#ffffff 50%,#f0fdf4 100%)',dark:true},
+  {k:'eid',d:['2027-03-10'],t:'Eid Mubarak',e:'🌙',l:'Wishing you and your family peace, happiness and success ✨',fx:'moon',bg:'radial-gradient(ellipse at 50% 0%,#134e4a 0%,#0b1b2b 60%,#030712 100%)'},
+  {k:'holi',d:['2027-03-21','2027-03-22'],t:'Happy Holi',e:'🎨',l:'May your life be as colourful as Holi — and your marks as bright! 🌈',fx:'colors',bg:'linear-gradient(135deg,#fdf2f8 0%,#fefce8 50%,#ecfeff 100%)',dark:true},
+  {k:'independence',d:['2027-08-15'],t:'Happy Independence Day',e:'🇮🇳',l:'Freedom in our minds, pride in our hearts — Jai Hind! 🇮🇳',fx:'tricolor',bg:'linear-gradient(180deg,#fff7ed 0%,#ffffff 50%,#f0fdf4 100%)',dark:true},
+  {k:'rakhi',d:['2027-08-17'],t:'Happy Raksha Bandhan',e:'🎀',l:'Celebrating the bond of love and care 💛',fx:'flowers',em:['🎀','💛','✨','🌼'],bg:'linear-gradient(180deg,#fff1f2 0%,#fef3c7 100%)',dark:true},
+  {k:'ganesh',d:['2027-09-04'],t:'Ganpati Bappa Morya!',e:'🌺',l:'May Bappa remove every obstacle on your path to success 🙏',fx:'flowers',em:['🌺','🌼','🪔','✨'],bg:'radial-gradient(ellipse at 50% 120%,#7c2d12 0%,#3b0a0a 60%,#140303 100%)'},
+  {k:'teachers',d:['2027-09-05'],t:'Happy Teachers’ Day',e:'🍎',l:'Thank you to every teacher who makes learning fun 🙏',fx:'confetti',bg:'linear-gradient(180deg,#eef2ff 0%,#fdf4ff 100%)',dark:true},
+  {k:'dussehra',d:['2027-10-09'],t:'Happy Dussehra',e:'🏹',l:'May good always win — in life and in every exam! 🌼',fx:'flowers',em:['🌼','🏵️','✨','🏹'],bg:'radial-gradient(ellipse at 50% 120%,#9a3412 0%,#3b1407 60%,#0c0503 100%)'},
+  {k:'diwali',d:['2026-11-06','2026-11-07','2026-11-08','2027-10-28','2027-10-29','2027-10-30']},
+  {k:'children',d:['2027-11-14'],t:'Happy Children’s Day',e:'🎈',l:'Stay curious, stay happy! 🎈',fx:'balloons',bg:'linear-gradient(180deg,#e0f2fe 0%,#fdf4ff 100%)',dark:true},
+];
+window.paceFest=()=>{const d=istDay();return FEST.find(f=>f.d.includes(d))||null};
+window.paceFestival=()=>{const f=window.paceFest();return f?f.k:null};
 
 window.paceDiwali=function(name){
+  if(window.paceFestival()&&window.paceFestival()!=='diwali')return window.paceCelebrate&&window.paceCelebrate(name);
   if(window.paceFestival()!=='diwali'||document.getElementById('pdw')||window.__pdwDone)return;
   window.__pdwDone=true;            // once per app open / refresh (not on every screen change)
   const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3959,7 +3976,7 @@ window.paceDiwali=function(name){
   document.addEventListener('keydown',function k(e){if(e.key==='Escape'){close();document.removeEventListener('keydown',k)}});
 };
 /* admin & teachers (and anyone signed in whose screen does not call it itself): greet with their Google name */
-if(window.paceFestival()==='diwali'){
+if(window.paceFestival()){
   let tries=0;
   const tick=async()=>{if(window.__pdwDone||++tries>40)return;
     if(document.getElementById('pgOut')){if(tries<6)return setTimeout(tick,1000)}           // student/parent screen greets itself
@@ -3971,6 +3988,106 @@ if(window.paceFestival()==='diwali'){
     window.paceDiwali(n)};
   setTimeout(tick,1800);
 }
+})();
+</script>
+<!-- ===== PACE celebrations: festival greetings (once a day per phone) and confetti for a new personal best ===== -->
+<style id="pace-fest-css">
+#pfx{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;opacity:0;transition:opacity .6s;cursor:pointer;overflow:hidden;-webkit-user-select:none;user-select:none}
+#pfx.on{opacity:1}
+#pfx canvas{position:absolute;inset:0;width:100%;height:100%}
+#pfx .msg{position:relative;text-align:center;padding:0 22px;animation:pfxIn 1.3s cubic-bezier(.2,.9,.2,1.2) .4s both}
+#pfx .ico{font-size:clamp(50px,12vw,90px);animation:pfxBob 1.8s ease-in-out infinite alternate}
+#pfx h1{margin:.15em 0 .12em;font-size:clamp(32px,8vw,70px);line-height:1.08;font-weight:900;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.35)}
+#pfx h1 span{display:block}
+#pfx p{margin:.4em 0 0;color:#f1f5f9;font-size:clamp(15px,3.6vw,20px);opacity:.95}
+#pfx.dark h1{color:#0f172a;text-shadow:0 3px 18px rgba(255,255,255,.7)}#pfx.dark p{color:#1e293b}
+#pfx .tap{position:absolute;bottom:max(26px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:inherit;font-size:14px;opacity:0;animation:pfxFade 1s ease 3s forwards}
+#pfx:not(.dark) .tap{color:#e2e8f0}#pfx.dark .tap{color:#334155}
+#pfx.tri h1{background:linear-gradient(180deg,#ff9933 0 38%,#1e3a8a 38% 62%,#138808 62%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+@keyframes pfxIn{from{opacity:0;transform:scale(.6) translateY(30px)}to{opacity:1;transform:none}}
+@keyframes pfxBob{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(-8px) rotate(4deg)}}
+@keyframes pfxFade{to{opacity:.85}}
+#pcf{position:fixed;inset:0;z-index:99998;pointer-events:none}
+.pcf-toast{position:fixed;left:50%;top:max(18px,env(safe-area-inset-top));transform:translate(-50%,-140%);z-index:99999;background:#111827;color:#fff;font:800 15px Inter,system-ui,sans-serif;
+  padding:12px 18px;border-radius:999px;box-shadow:0 12px 34px rgba(0,0,0,.3);transition:transform .45s cubic-bezier(.2,.9,.2,1.2);pointer-events:none;white-space:nowrap}
+.pcf-toast.on{transform:translate(-50%,0)}
+</style>
+<script>
+(function(){
+const R=Math.random,calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const istDay=()=>{const d=new Date(Date.now()+5.5*3600e3);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0')};
+const PAL={confetti:['#f43f5e','#f59e0b','#22c55e','#3b82f6','#a855f7','#ec4899','#14b8a6'],tricolor:['#ff9933','#ffffff','#138808','#1e3a8a'],
+  colors:['#ec4899','#f97316','#facc15','#22c55e','#06b6d4','#8b5cf6','#ef4444'],fireworks:['#ffd76a','#ff9f43','#ff6b9a','#c084fc','#7dd3fc','#86efac','#fff3c4']};
+
+/* particles shared by the festival screen and the personal-best confetti */
+function engine(cv,fx,opt){
+  const cx=cv.getContext('2d'),DPR=Math.min(2,window.devicePixelRatio||1);let W=0,H=0;
+  const size=()=>{W=cv.clientWidth;H=cv.clientHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0)};size();addEventListener('resize',size);
+  const P=[],rockets=[],lite=calm(),em=(opt&&opt.em)||null;let t=0,raf=0,stop=false;
+  const conf=(x,y,n,pal,up)=>{for(let i=0;i<n;i++){const a=up?(-Math.PI/2+(R()-.5)*1.6):R()*7,sp=up?6+R()*9:1+R()*3;
+    P.push({k:'c',x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,w:5+R()*6,h:8+R()*8,r:R()*7,vr:(R()-.5)*.3,c:pal[R()*pal.length|0],life:1,dec:.004+R()*.004})}};
+  const emo=(ch,n)=>{for(let i=0;i<n;i++)P.push({k:'e',ch:ch[R()*ch.length|0],x:R()*W,y:-30-R()*H*.6,vx:(R()-.5)*.6,vy:.7+R()*1.6,s:20+R()*20,r:(R()-.5)*.6,vr:(R()-.5)*.02,sw:R()*7,life:1,dec:0})};
+  const seed=()=>{
+    if(fx==='snow'){for(let i=0;i<(lite?60:150);i++)P.push({k:'s',x:R()*W,y:R()*H,r:1+R()*3.2,vy:.4+R()*1.3,sw:R()*7,life:1,dec:0});emo(['❄️','⭐','🎁'],lite?4:9)}
+    else if(fx==='kites'){emo(['🪁','🪁','🪁','☀️'],lite?6:14);P.forEach(p=>{p.vy=-(0.25+R()*.5);p.y=H+R()*H})}
+    else if(fx==='balloons'){emo(['🎈','🎈','🎈','🎉'],lite?8:18);P.forEach(p=>{p.vy=-(0.8+R()*1.2);p.y=H+R()*H})}
+    else if(fx==='moon'){for(let i=0;i<(lite?40:110);i++)P.push({k:'t',x:R()*W,y:R()*H*.8,r:.6+R()*1.8,ph:R()*7,life:1,dec:0});emo(['✨','⭐'],lite?5:10)}
+    else if(fx==='flowers'){emo(em||['🌼','🌺','✨'],lite?10:26)}
+    else if(fx==='colors'){for(let i=0;i<5;i++)setTimeout(()=>puff(),i*350)}
+    else if(fx==='tricolor'||fx==='confetti'){conf(W*.2,H+10,lite?60:140,PAL[fx],true);conf(W*.8,H+10,lite?60:140,PAL[fx],true)}
+  };
+  const puff=()=>{const x=W*(.15+R()*.7),y=H*(.2+R()*.6),c=PAL.colors[R()*7|0];for(let i=0;i<(lite?40:90);i++){const a=R()*7,sp=1+R()*5;P.push({k:'p',x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:6+R()*16,c,life:1,dec:.006+R()*.008})}};
+  const launch=()=>rockets.push({x:W*(.1+R()*.8),y:H+10,vx:(R()-.5)*1.2,vy:-(H*.0105+R()*H*.004),tx:H*(.12+R()*.33),c:PAL.fireworks[R()*7|0]});
+  const burst=(x,y,c)=>{const n=lite?40:90;for(let i=0;i<n;i++){const a=Math.PI*2*i/n,sp=1.2+R()*3.4;P.push({k:'f',x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,c:i%3?c:PAL.fireworks[R()*7|0],s:1.4+R()*1.8,life:1,dec:.009+R()*.012})}};
+  seed();
+  const loop=()=>{if(stop)return;t++;
+    if(fx==='fireworks'){cx.globalCompositeOperation='destination-out';cx.fillStyle='rgba(0,0,0,.22)';cx.fillRect(0,0,W,H);cx.globalCompositeOperation='lighter';if(R()<(lite?.03:.07)||t%45===0)launch()}
+    else{cx.globalCompositeOperation='source-over';cx.clearRect(0,0,W,H)}
+    if(fx==='colors'&&t%55===0)puff();
+    if((fx==='tricolor'||fx==='confetti')&&t%70===0&&!(opt&&opt.once))conf(W*R(),-10,lite?15:40,PAL[fx],false);
+    for(let i=rockets.length-1;i>=0;i--){const r=rockets[i];r.x+=r.vx;r.y+=r.vy;r.vy*=.985;cx.fillStyle=r.c;cx.beginPath();cx.arc(r.x,r.y,2.2,0,7);cx.fill();if(r.y<=r.tx||r.vy>-1){burst(r.x,r.y,r.c);rockets.splice(i,1)}}
+    for(let i=P.length-1;i>=0;i--){const p=P[i];
+      if(p.k==='s'){p.y+=p.vy;p.x+=Math.sin(t*.02+p.sw)*.5;if(p.y>H+5){p.y=-5;p.x=R()*W}cx.globalAlpha=.9;cx.fillStyle='#fff';cx.beginPath();cx.arc(p.x,p.y,p.r,0,7);cx.fill();continue}
+      if(p.k==='t'){cx.globalAlpha=.4+.6*Math.abs(Math.sin(t*.03+p.ph));cx.fillStyle='#fff7c2';cx.beginPath();cx.arc(p.x,p.y,p.r,0,7);cx.fill();continue}
+      if(p.k==='e'){p.y+=p.vy;p.x+=p.vx+Math.sin(t*.02+p.sw)*.6;p.r+=p.vr;
+        if(p.vy>0&&p.y>H+40){p.y=-40;p.x=R()*W}if(p.vy<0&&p.y<-60){p.y=H+40;p.x=R()*W}
+        cx.globalAlpha=1;cx.save();cx.translate(p.x,p.y);cx.rotate(p.r);cx.font=p.s+'px serif';cx.textAlign='center';cx.fillText(p.ch,0,0);cx.restore();continue}
+      p.life-=p.dec;if(p.life<=0||p.y>H+40){P.splice(i,1);continue}
+      if(p.k==='c'){p.vx*=.99;p.vy=p.vy*.99+.18;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;cx.globalAlpha=Math.min(1,p.life*2);cx.save();cx.translate(p.x,p.y);cx.rotate(p.r);cx.fillStyle=p.c;cx.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(t*.1+p.r)));cx.restore()}
+      else if(p.k==='p'){p.vx*=.95;p.vy*=.95;p.x+=p.vx;p.y+=p.vy;cx.globalAlpha=p.life*.55;cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,p.r*(1.6-p.life*.6),0,7);cx.fill()}
+      else if(p.k==='f'){p.vx*=.982;p.vy=p.vy*.982+.035;p.x+=p.vx;p.y+=p.vy;cx.globalAlpha=Math.max(0,p.life);cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,p.s*(.6+p.life*.6),0,7);cx.fill()}
+    }
+    cx.globalAlpha=1;if(P.length>3000)P.splice(0,P.length-3000);
+    raf=requestAnimationFrame(loop)};
+  raf=requestAnimationFrame(loop);
+  return ()=>{stop=true;cancelAnimationFrame(raf);removeEventListener('resize',size)};
+}
+
+/* full-screen festival greeting: once a day on each phone */
+window.paceCelebrate=function(name){
+  const f=window.paceFest&&window.paceFest();if(!f||!f.t||document.getElementById('pfx')||window.__pfxDone)return;
+  const KEY='pace-fest:'+f.k+':'+istDay();try{if(localStorage.getItem(KEY))return;localStorage.setItem(KEY,'1')}catch(_){}
+  window.__pfxDone=true;
+  const el=document.createElement('div');el.id='pfx';el.className=(f.dark?'dark ':'')+(f.fx==='tricolor'?'tri':'');el.style.background=f.bg||'#0b1020';
+  el.setAttribute('role','dialog');el.setAttribute('aria-label',f.t);
+  el.innerHTML=`<canvas></canvas><div class="msg"><div class="ico">${f.e}</div><h1><span>${esc(name?f.t.replace(/!$/,''):f.t)}${name?',':''}</span>${name?`<span>${esc(name)}!</span>`:''}</h1><p>${esc(f.l)}</p><p style="font-size:.85em;opacity:.75">— Team PACE IIT &amp; Medical</p></div><div class="tap">Tap anywhere to continue</div>`;
+  document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add('on'));
+  const end=engine(el.querySelector('canvas'),f.fx,{em:f.em});
+  let gone=false;const close=()=>{if(gone)return;gone=true;end();el.style.opacity='0';setTimeout(()=>el.remove(),650)};
+  el.addEventListener('click',close);setTimeout(close,10000);
+  document.addEventListener('keydown',function k(e){if(e.key==='Escape'){close();document.removeEventListener('keydown',k)}});
+};
+
+/* confetti burst with a short message (new personal best, first test done) */
+window.paceConfetti=function(msg){
+  try{if(navigator.vibrate)navigator.vibrate([30,40,30])}catch(_){}
+  const cv=document.createElement('canvas');cv.id='pcf';document.body.appendChild(cv);
+  const end=engine(cv,'confetti',{once:true});
+  let tt=null;if(msg){tt=document.createElement('div');tt.className='pcf-toast';tt.textContent=msg;document.body.appendChild(tt);requestAnimationFrame(()=>requestAnimationFrame(()=>tt.classList.add('on')))}
+  setTimeout(()=>{if(tt)tt.classList.remove('on')},3600);
+  setTimeout(()=>{end();cv.remove();if(tt)tt.remove()},4200);
+};
 })();
 </script>
 <!-- ===== PACE in-app Back button (works with iPad swipe-back and phone back key too) ===== -->
@@ -6102,7 +6219,7 @@ async function member(user,role){
   const nowMin=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()};
   const LINES=['Small steps every day add up to big ranks.','Understand the concept once, and you never have to memorise it.','Today’s practice is tomorrow’s confidence.','Mistakes are just questions you haven’t solved yet.','Consistency beats intensity. Show up today.','One more problem than yesterday — that’s progress.','Revise before you forget, not after.','Doubts are good. Unasked doubts are not — ask today!','Focus on the next hour, not the whole syllabus.','Every formula you master is one less to worry about.','Read the question twice, solve it once.','Your future rank is built in today’s classes.','Hard chapters become easy chapters with practice.','Discipline is choosing what you want most over what you want now.','A tough test today makes the real exam feel easier.','Write it, solve it, check it — then move on.','Sleep well, study smart, stay curious.','Be proud of how far you’ve come, and keep going.','Learn from every test, don’t just look at the marks.','Ten focused minutes beat an hour of distraction.'];
   if(!window.paceGreet){
-    window.paceGreet=(h,day)=>{if(window.paceFestival&&window.paceFestival()==='diwali')return['Happy Diwali','🪔'];const G=h>=5&&h<12?[['Good morning','☀️'],['Rise and shine','🌅'],['Morning','☕']]:h>=12&&h<17?[['Good afternoon','🌤️'],['Hey there','👋'],['Keep going','💪']]:h>=17&&h<21?[['Good evening','🌆'],['Evening','📚'],['Almost there today','✨']]:[['Hello, night owl','🦉'],['Studying late','🌙'],['Burning the midnight oil','🕯️']];
+    window.paceGreet=(h,day)=>{if(window.paceFestival&&window.paceFestival()==='diwali')return['Happy Diwali','🪔'];{const f=window.paceFest&&window.paceFest();if(f&&f.t)return[f.t,f.e]}const G=h>=5&&h<12?[['Good morning','☀️'],['Rise and shine','🌅'],['Morning','☕']]:h>=12&&h<17?[['Good afternoon','🌤️'],['Hey there','👋'],['Keep going','💪']]:h>=17&&h<21?[['Good evening','🌆'],['Evening','📚'],['Almost there today','✨']]:[['Hello, night owl','🦉'],['Studying late','🌙'],['Burning the midnight oil','🕯️']];
       const n=Math.abs(Math.round(Date.parse((day||'2026-01-01')+'T00:00:00Z')/864e5));return G[n%G.length]};
     document.addEventListener('visibilitychange',()=>{if(document.hidden)return;const b=document.querySelector('.pg-hero-t b[data-greet]');if(!b)return;
       const d=new Date(),day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),g=window.paceGreet(d.getHours(),day),f=b.dataset.greet;b.textContent=g[0]+(f?', '+f:'')+' '+g[1]});
@@ -7519,8 +7636,12 @@ window.JEELIB=(function(){
       if(!running)return;running=false;clearInterval(tick);clearTimeout(saveT);fin.disabled=true;
       let r=null;try{r=await call({finish:p.id,answers:SHEET?ANS:undefined})}catch(_){}
       try{localStorage.removeItem(LK)}catch(_){}
+      const prev=(D.papers||[]).filter(x=>x.mine&&x.mine.score&&+x.mine.score.of>0).map(x=>x.mine.score.s/x.mine.score.of);
       changed=true;p.mine=Object.assign({},p.mine,{active:null,done:((p.mine||{}).done||0)+1});
       const R=r&&r.result;if(R)p.mine.score={s:R.score,of:R.max};
+      if(R&&R.max>0&&window.paceConfetti){const pct=R.score/R.max;   /* celebrate a first test, or a new personal best */
+        if(!prev.length&&R.score>0)setTimeout(()=>paceConfetti('🎉 First test done — great start!'),500);
+        else if(prev.length&&pct>Math.max(...prev)&&R.score>0)setTimeout(()=>paceConfetti(`🏆 New personal best: ${R.score}/${R.max}!`),500)}
       const d=modal(`<h3>${auto?'⏰ Time is over':'✅ Test submitted'}</h3>${R?`<div class="plib-score" style="margin:8px 0"><span class="muted" style="font-size:12.5px">Your marks</span><b>${h(R.score)} / ${h(R.max)}</b><div><span>✅ ${R.right}</span><span>❌ ${R.wrong}</span>${R.part?`<span>🟡 ${R.part}</span>`:''}<span>➖ ${R.skip} left</span></div></div>`:''}
         <p class="muted" style="margin:0 0 6px">${p.has_sol?'See each answer and the solutions now.':'This paper has no solutions in the app yet. Ask your teacher.'}</p><button type="button" class="btn primary" data-ok>${p.has_sol||R?'📖 See answers & solutions':'OK'}</button>`);
       d.querySelector('[data-ok]').onclick=()=>{d.remove();review(r&&r.result?r:null)};
