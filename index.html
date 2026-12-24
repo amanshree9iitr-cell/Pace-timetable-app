@@ -3101,6 +3101,7 @@ function parseText(txt){
       const row={date,center,batch,teacherCode:'',subject:'',chapter:'',lectureNo:'',note,start:f12(s),end:f12(e),_assumed:!tm};
       if(/college/i.test(pre))row.chapter='College lecture';
       else if(/\bmajor\s*test\b/i.test(pre))row.chapter='Major Test';
+      else if(/\bboard\s*test\b/i.test(pre))row.chapter='Board Test'+((pre.match(/board\s*test\s*[-–]?\s*(\d+)/i)||[])[1]?'-'+pre.match(/board\s*test\s*[-–]?\s*(\d+)/i)[1]:'');
       else if(/\b(module\s*test|mt)\b/i.test(pre))row.chapter='Module Test';
       else if(/\b(topic\s*[-\s]?wise\s*test|twt)\b/i.test(pre))row.chapter='TWT '+pre.replace(/\b(topic\s*[-\s]?wise\s*test|twt|test)\b/ig,'').replace(/[(\[{].*$/,'').replace(/[:\-–]+/g,' ').trim();
       else if(/\b(test|exam)\b/i.test(pre))row.chapter='Module Test';
@@ -3123,7 +3124,7 @@ function process(rows){
     const label=`${r.batch||'?'} · ${r.teacherCode||r.chapter||r.subject||'?'} · ${r.start||'?'}–${r.end||'?'}`;
     if(!date||!start||!end){skipped.push([label,'time or date not readable']);continue}
     const txt=Object.entries(r).filter(([k,v])=>typeof v==='string'&&!['date','center','start','end','confidence','batch','note'].includes(k)).map(e=>e[1].replace(/\([^()]*\)/g,' ')).join(' ');
-    const isCollege=/\bcollege\b/i.test(txt),isMajor=!isCollege&&/\bmajor\s*test\b/i.test(txt),isTopic=!isCollege&&!isMajor&&/\b(topic\s*[-\s]?wise\s*test|twt)\b/i.test(txt);
+    const isCollege=/\bcollege\b/i.test(txt),isMajor=!isCollege&&/\bmajor\s*test\b/i.test(txt),isBoard=!isCollege&&!isMajor&&/\bboard\s*test\b/i.test(txt),boardNo=(txt.match(/board\s*test\s*[-–]?\s*(\d+)/i)||[])[1]||'',isTopic=!isCollege&&!isMajor&&/\b(topic\s*[-\s]?wise\s*test|twt)\b/i.test(txt);
     const isTest=!isCollege&&(isMajor||isTopic||/\b(exam|test)\b/i.test(txt)),isPractice=!isTest&&!isCollege&&/\bpract(?:ice|ise)s?\b/i.test(txt),noTeacher=isTest||isPractice||isCollege;
     const twtName=(()=>{if(!isTopic)return'';const clean=x=>String(x||'').replace(/\b(topic\s*[-\s]?wise\s*test|twt|test)\b/ig,'').replace(/[(\[{].*$/,'').replace(/^[\s:\-–,.]+|[\s:\-–,.]+$/g,'').trim();
       return clean(r.chapter)||clean(String(txt).split(/\b(?:topic\s*[-\s]?wise\s*test|twt)\b/i)[1])})();
@@ -3141,10 +3142,10 @@ function process(rows){
       subject:isPractice?((subs[0]||'')+' Practice').trim():isTest?(subs.length===1?subs[0]:''):(r.subject||''),
       chapter:noTeacher?'':(r.chapter||''),lectureNo:noTeacher?null:(parseInt(r.lectureNo,10)||null),chapterCompleted:false,topic:'',start,end,isDoubt:false};
     if(isCollege){e.isCollege=true;e.subject='College lecture'}
-    if(isTest){e.testKind=isMajor?'major':isTopic?'topic':'module'}   /* "MT", "Module test" or just "Test" = Module Test */
+    if(isTest){e.testKind=isMajor?'major':isBoard?'board':isTopic?'topic':'module';if(isBoard&&boardNo)e.testNo=+boardNo}   /* "MT", "Module test" or just "Test" = Module Test */
     if(isTest&&isTopic){e.isTest=true;e.testTopics=twtName?[{subject:subs[0]||'',topic:twtName}]:[]}
     else if(isTest&&isMajor){e.isTest=true;e.testTopics=topicsOf(txt).filter(x=>!/^\s*(major\s*test|mt|test)\s*$/i.test(x.topic))}
-    else if(isTest){e.isTest=true;let tp=topicsOf(txt).filter(x=>!/^\s*(module\s*test|mt|test|exam)\s*$/i.test(x.topic));if(!tp.length&&r.chapter&&!/^\s*(exam|test|twt|mt|module\s*test)\s*$/i.test(r.chapter))tp=[{subject:subs[0]||'Topics',topic:String(r.chapter).trim()}];e.testTopics=tp}
+    else if(isTest){e.isTest=true;let tp=topicsOf(txt).filter(x=>!/^\s*(module\s*test|mt|test|exam|board\s*test\s*[-–]?\s*\d*)\s*$/i.test(x.topic));if(!tp.length&&r.chapter&&!/^\s*(exam|test|twt|mt|module\s*test|board\s*test\s*[-–]?\s*\d*)\s*$/i.test(r.chapter))tp=[{subject:subs[0]||'Topics',topic:String(r.chapter).trim()}];e.testTopics=tp}
     if(isPractice)e.isPractice=true;
     e.note=[r.note,...bNotes].map(x=>String(x||'').trim()).filter(Boolean).join('; ')||null;paceTakeNotes(e);
     if(all12){const cen=(STATE.batches.find(x=>x.center.toLowerCase()===cl)||{}).center||center||'';e.customCenter=cen;
@@ -3471,6 +3472,7 @@ window.paceClassTitle=c=>{
   const tp=(c.testTopics||[]).map(x=>String(x.topic||'').trim()).filter(Boolean);
   const k=c.testKind||(/major/i.test(c.subject||'')?'major':'');
   if(k==='major')return'Major Test';
+  if(k==='board')return'Board Test'+(c.testNo?'-'+c.testNo:'')+(tp.length?' – '+(c.testTopics||[]).map(x=>(x.subject?x.subject+': ':'')+x.topic).join(', '):'');
   if(k==='topic')return'Topic wise test'+(tp.length?' – '+tp.join(', '):'');
   return'Module Test'+(tp.length?' – '+(c.testTopics||[]).map(x=>(x.subject?x.subject+': ':'')+x.topic).join(', '):'');
 };
@@ -4412,7 +4414,7 @@ PM.calendar=async function(el,ctx){
   const B=ctx.batches||[],bn=id=>{const b=B.find(x=>String(x.id)===String(id));return b?paceBN(b):'Batch'};
   const t=await paceCloud.from('pace_tests').select('*').order('created_at',{ascending:false}),from=istDay(-1),to=istDay(60),ev=[];
   (t.data||[]).forEach(x=>{const d=x.due_at?new Date(Date.parse(x.due_at)+5.5*3600e3).toISOString().slice(0,10):null;if(d&&d>=from&&d<=to)ev.push({d,b:x.batch_id,t:'📝 '+x.title+' (submit by '+new Date(x.due_at).toLocaleTimeString('en-IN',{timeStyle:'short'})+')'})});
-  (ctx.classes||[]).forEach(c=>{if(c&&(c.isTest||c.testKind)&&c.date>=from&&c.date<=to)[c.batchId,c.secondBatchId].filter(Boolean).forEach(b=>ev.push({d:c.date,b,t:'✍️ '+(c.testKind==='major'?'Major Test':c.testKind==='topic'?'Topic-wise Test'+(c.twtName?' – '+c.twtName:''):'Module Test'+(c.subject?' – '+c.subject:''))+' · '+String(c.start||'').slice(0,5)}))});
+  (ctx.classes||[]).forEach(c=>{if(c&&(c.isTest||c.testKind)&&c.date>=from&&c.date<=to)[c.batchId,c.secondBatchId].filter(Boolean).forEach(b=>ev.push({d:c.date,b,t:'✍️ '+(c.testKind==='major'?'Major Test':c.testKind==='board'?'Board Test'+(c.testNo?'-'+c.testNo:''):c.testKind==='topic'?'Topic-wise Test'+(c.twtName?' – '+c.twtName:''):'Module Test'+(c.subject?' – '+c.subject:''))+' · '+String(c.start||'').slice(0,5)}))});
   const by={};ev.forEach(e=>(by[e.d]=by[e.d]||[]).push(e));
   const days=Object.keys(by).sort();
   el.innerHTML=`<div class="card"><h2 style="margin:0 0 4px">🗓️ Test calendar</h2><p class="muted" style="margin:0 0 6px;font-size:13px">All tests for the next 60 days: timetable tests and AI-checked tests with a deadline. <span style="color:#BE123C;font-weight:700">Red</span> = a batch has two tests on the same day.</p>
@@ -6442,7 +6444,7 @@ async function publishMembers(){
   const bids=[...new Set(d.data.map(x=>x.batch_id))];
   const brows=bids.map(bid=>{
     const b=STATE.batches.find(x=>x.id===bid);if(!b)return null;
-    const cl=STATE.classes.filter(c=>c.batchId===bid||c.secondBatchId===bid).map(c=>({id:c.id,date:c.date,batchId:c.batchId,secondBatchId:c.secondBatchId||null,combinedGroupId:c.combinedGroupId||null,teacherId:c.teacherId,subject:c.subject,chapter:c.chapter,lectureNo:c.lectureNo,start:c.start,end:c.end,isDoubt:!!c.isDoubt,isTest:!!c.isTest,isPractice:!!c.isPractice,isCollege:!!c.isCollege,testKind:c.testKind||'',testTopics:c.testTopics||[],note:c.note||null})),
+    const cl=STATE.classes.filter(c=>c.batchId===bid||c.secondBatchId===bid).map(c=>({id:c.id,date:c.date,batchId:c.batchId,secondBatchId:c.secondBatchId||null,combinedGroupId:c.combinedGroupId||null,teacherId:c.teacherId,subject:c.subject,chapter:c.chapter,lectureNo:c.lectureNo,start:c.start,end:c.end,isDoubt:!!c.isDoubt,isTest:!!c.isTest,isPractice:!!c.isPractice,isCollege:!!c.isCollege,testKind:c.testKind||'',testNo:c.testNo||null,testTopics:c.testTopics||[],note:c.note||null})),
       tids=new Set(cl.map(c=>c.teacherId));
     return{batch_id:bid,updated_at:new Date().toISOString(),payload:{batches:[{id:b.id,label:b.label,center:b.center}],teachers:STATE.teachers.filter(t=>tids.has(t.id)).map(t=>({id:t.id,name:t.name,code:t.code||'',sal:t.salutation||'Sir'})),classes:cl,
       materials:(STATE.materials||[]).filter(m=>!m.batchId||m.batchId===bid).map(m=>({id:m.id,title:m.title,url:m.url,kind:m.kind,subject:m.subject||''})),
@@ -6451,7 +6453,7 @@ async function publishMembers(){
   for(let i=0;i<brows.length;i+=20){const r=await paceCloud.from('pace_batch_timetables').upsert(brows.slice(i,i+20),{onConflict:'batch_id'});if(r.error){console.warn('batch publish',r.error.message);break}}
   const rows=Object.entries(by).map(([uid,list])=>{
     const ids=new Set(list.map(x=>x.batch_id)),
-      classes=STATE.classes.filter(c=>ids.has(c.batchId)||ids.has(c.secondBatchId)).map(c=>({id:c.id,date:c.date,batchId:c.batchId,secondBatchId:c.secondBatchId||null,combinedGroupId:c.combinedGroupId||null,teacherId:c.teacherId,subject:c.subject,chapter:c.chapter,lectureNo:c.lectureNo,start:c.start,end:c.end,isDoubt:!!c.isDoubt,isTest:!!c.isTest,isPractice:!!c.isPractice,isCollege:!!c.isCollege,testKind:c.testKind||'',testTopics:c.testTopics||[],note:c.note||null})),
+      classes=STATE.classes.filter(c=>ids.has(c.batchId)||ids.has(c.secondBatchId)).map(c=>({id:c.id,date:c.date,batchId:c.batchId,secondBatchId:c.secondBatchId||null,combinedGroupId:c.combinedGroupId||null,teacherId:c.teacherId,subject:c.subject,chapter:c.chapter,lectureNo:c.lectureNo,start:c.start,end:c.end,isDoubt:!!c.isDoubt,isTest:!!c.isTest,isPractice:!!c.isPractice,isCollege:!!c.isCollege,testKind:c.testKind||'',testNo:c.testNo||null,testTopics:c.testTopics||[],note:c.note||null})),
       tids=new Set(classes.map(c=>c.teacherId)),batches=STATE.batches.filter(b=>ids.has(b.id)),centers=new Set(batches.map(b=>String(b.center||'').toLowerCase()));
     return{user_id:uid,updated_at:new Date().toISOString(),payload:{name:list[0].name||'',role:list[0].role,batches:batches.map(b=>({id:b.id,label:b.label,center:b.center})),teachers:STATE.teachers.filter(t=>tids.has(t.id)).map(t=>({id:t.id,name:t.name,code:t.code||'',sal:t.salutation||'Sir'})),classes,
       materials:(STATE.materials||[]).filter(m=>!m.batchId||ids.has(m.batchId)).map(m=>({id:m.id,title:m.title,url:m.url,kind:m.kind,subject:m.subject||''})),
