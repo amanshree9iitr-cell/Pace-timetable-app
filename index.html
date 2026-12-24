@@ -7342,6 +7342,10 @@ window.JEELIB=(function(){
     const s=(await paceCloud.auth.getSession()).data.session;
     if(!s)throw new Error('Please sign in again.');
     const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:PACE_CLOUD_KEY,Authorization:'Bearer '+s.access_token},body:JSON.stringify(body)});
+    const k=r.ok&&r.headers.get('x-pace-k');
+    if(k){/* the paper comes scrambled so it can't be saved from the browser; it is unscrambled only here, in memory */
+      const b=new Uint8Array(await r.arrayBuffer()),kk=Uint8Array.from(atob(k),c=>c.charCodeAt(0));
+      for(let i=0;i<b.length;i++)b[i]^=kk[i&31]^((i*131)&255);return b.buffer}
     if(r.ok&&(r.headers.get('content-type')||'').includes('pdf'))return await r.arrayBuffer();
     let j={};try{j=await r.json()}catch(_){}
     if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));
