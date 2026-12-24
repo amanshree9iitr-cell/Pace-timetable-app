@@ -3675,6 +3675,7 @@ if(typeof facultyMessage==='function'&&typeof STATE!=='undefined'){
   studentMessage=function(batchId,date){
     const b=batchById(batchId);if(!b)return '';
     const e=classesFor(date).filter(c=>inBatch(c,batchId)).sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end));
+    const hol=e.find(c=>c.isHoliday);if(hol)return String(hol.note||'The centre is closed today.').trim();   /* centre closed: the holiday message is the whole schedule text */
     const dc=isXII(b)?doubtCodesAt(b.center,date):[];
     if(!e.length){
       if(!dc.length)return null;
@@ -6127,7 +6128,7 @@ async function member(user,role){
     if(!L.length)return '';
     const mm=x=>{const[a,b]=String(x).split(':').map(Number);return a*60+b},dur=m=>m>=60?Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':''):m+'m';
     const on=L.find(c=>mm(c.start)<=n&&n<mm(c.end)),nx=L.find(c=>mm(c.start)>n);
-    const nm=c=>c.isCollege?'College lecture':c.isTest?esc(paceClassTitle(c)):c.isDoubt?'Doubt session':esc(c.subject||'Class')+((i=>i?' — '+esc(i.name)+' · Lecture '+i.no:'')(chap(c)));
+    const nm=c=>c.isHoliday?'🎄 '+esc(c.subject||'Holiday – centre closed'):c.isCollege?'College lecture':c.isTest?esc(paceClassTitle(c)):c.isDoubt?'Doubt session':esc(c.subject||'Class')+((i=>i?' — '+esc(i.name)+' · Lecture '+i.no:'')(chap(c)));
     if(on){const pc=Math.round(100*(n-mm(on.start))/Math.max(1,mm(on.end)-mm(on.start)));
       return `<div class="pg-next on" style="--c:${col(on)}"><span class="pg-ic">${icon(on)}</span><div><em><i class="pg-live"></i>Happening now · ends ${fmt12(on.end)}</em><b>${nm(on)}</b><div class="pg-bar"><i style="width:${pc}%"></i></div></div></div>`}
     if(nx)return `<div class="pg-next" style="--c:${col(nx)}"><span class="pg-ic">${icon(nx)}</span><div><em>Up next · in ${dur(mm(nx.start)-n)}</em><b>${nm(nx)}</b><span>${fmt12(nx.start)} – ${fmt12(nx.end)}${T[nx.teacherId]?' · '+esc(T[nx.teacherId]):''}</span></div></div>`;
@@ -6221,7 +6222,7 @@ async function member(user,role){
     if(!days.includes(hmDay))hmDay=t0;
     const L=P.classes.filter(c=>c.date===hmDay).sort((a,b)=>a.start.localeCompare(b.start));
     const chipD=d=>`<button class="hm-day${d===hmDay?' act':''}" data-hd="${d}">${d===t0?'Today':esc(dayName(d).slice(0,3)+' '+(+d.slice(8)))}</button>`;
-    const nm=c=>c.isCollege?'College lecture':c.isTest?esc(paceClassTitle(c)):c.isDoubt?'Doubt session':c.isPractice?esc(c.subject||'Practice'):esc(c.subject||'Class')+((i=>i?' · '+esc(i.name)+' L'+i.no:'')(chap(c)));
+    const nm=c=>c.isHoliday?'🎄 '+esc(c.subject||'Holiday – centre closed'):c.isCollege?'College lecture':c.isTest?esc(paceClassTitle(c)):c.isDoubt?'Doubt session':c.isPractice?esc(c.subject||'Practice'):esc(c.subject||'Class')+((i=>i?' · '+esc(i.name)+' L'+i.no:'')(chap(c)));
     const cls=L.length?L.map(c=>`<button class="hm-cls" style="--c:${col(c)}" data-goday="${hmDay}"><em>${fmt12(c.start)} – ${fmt12(c.end)}${T[c.teacherId]?' · '+esc(T[c.teacherId]):''}</em><b>${nm(c)}</b>${c.note?`<small>Note: ${esc(c.note)}</small>`:''}</button>`).join(''):`<div class="hm-empty">No classes ${hmDay===t0?'today':'on this day'} 🎉</div>`;
     const tile=(k,ic,t,s,cls2)=>`<button class="hm-tile${cls2?' '+cls2:''}" data-tab="${k}"><span class="hm-ti">${ic}</span><b>${t}</b><small>${s}</small></button>`;
     const dz=(P.doubts||[]).filter(x=>x.d===t0),dz1=dz[0];
@@ -6444,7 +6445,7 @@ async function publishMembers(){
   const bids=[...new Set(d.data.map(x=>x.batch_id))];
   const brows=bids.map(bid=>{
     const b=STATE.batches.find(x=>x.id===bid);if(!b)return null;
-    const cl=STATE.classes.filter(c=>c.batchId===bid||c.secondBatchId===bid).map(c=>({id:c.id,date:c.date,batchId:c.batchId,secondBatchId:c.secondBatchId||null,combinedGroupId:c.combinedGroupId||null,teacherId:c.teacherId,subject:c.subject,chapter:c.chapter,lectureNo:c.lectureNo,start:c.start,end:c.end,isDoubt:!!c.isDoubt,isTest:!!c.isTest,isPractice:!!c.isPractice,isCollege:!!c.isCollege,testKind:c.testKind||'',testNo:c.testNo||null,testTopics:c.testTopics||[],note:c.note||null})),
+    const cl=STATE.classes.filter(c=>c.batchId===bid||c.secondBatchId===bid).map(c=>({id:c.id,date:c.date,batchId:c.batchId,secondBatchId:c.secondBatchId||null,combinedGroupId:c.combinedGroupId||null,teacherId:c.teacherId,subject:c.subject,chapter:c.chapter,lectureNo:c.lectureNo,start:c.start,end:c.end,isDoubt:!!c.isDoubt,isTest:!!c.isTest,isPractice:!!c.isPractice,isCollege:!!c.isCollege,isHoliday:!!c.isHoliday,testKind:c.testKind||'',testNo:c.testNo||null,testTopics:c.testTopics||[],note:c.note||null})),
       tids=new Set(cl.map(c=>c.teacherId));
     return{batch_id:bid,updated_at:new Date().toISOString(),payload:{batches:[{id:b.id,label:b.label,center:b.center}],teachers:STATE.teachers.filter(t=>tids.has(t.id)).map(t=>({id:t.id,name:t.name,code:t.code||'',sal:t.salutation||'Sir'})),classes:cl,
       materials:(STATE.materials||[]).filter(m=>!m.batchId||m.batchId===bid).map(m=>({id:m.id,title:m.title,url:m.url,kind:m.kind,subject:m.subject||''})),
@@ -6453,7 +6454,7 @@ async function publishMembers(){
   for(let i=0;i<brows.length;i+=20){const r=await paceCloud.from('pace_batch_timetables').upsert(brows.slice(i,i+20),{onConflict:'batch_id'});if(r.error){console.warn('batch publish',r.error.message);break}}
   const rows=Object.entries(by).map(([uid,list])=>{
     const ids=new Set(list.map(x=>x.batch_id)),
-      classes=STATE.classes.filter(c=>ids.has(c.batchId)||ids.has(c.secondBatchId)).map(c=>({id:c.id,date:c.date,batchId:c.batchId,secondBatchId:c.secondBatchId||null,combinedGroupId:c.combinedGroupId||null,teacherId:c.teacherId,subject:c.subject,chapter:c.chapter,lectureNo:c.lectureNo,start:c.start,end:c.end,isDoubt:!!c.isDoubt,isTest:!!c.isTest,isPractice:!!c.isPractice,isCollege:!!c.isCollege,testKind:c.testKind||'',testNo:c.testNo||null,testTopics:c.testTopics||[],note:c.note||null})),
+      classes=STATE.classes.filter(c=>ids.has(c.batchId)||ids.has(c.secondBatchId)).map(c=>({id:c.id,date:c.date,batchId:c.batchId,secondBatchId:c.secondBatchId||null,combinedGroupId:c.combinedGroupId||null,teacherId:c.teacherId,subject:c.subject,chapter:c.chapter,lectureNo:c.lectureNo,start:c.start,end:c.end,isDoubt:!!c.isDoubt,isTest:!!c.isTest,isPractice:!!c.isPractice,isCollege:!!c.isCollege,isHoliday:!!c.isHoliday,testKind:c.testKind||'',testNo:c.testNo||null,testTopics:c.testTopics||[],note:c.note||null})),
       tids=new Set(classes.map(c=>c.teacherId)),batches=STATE.batches.filter(b=>ids.has(b.id)),centers=new Set(batches.map(b=>String(b.center||'').toLowerCase()));
     return{user_id:uid,updated_at:new Date().toISOString(),payload:{name:list[0].name||'',role:list[0].role,batches:batches.map(b=>({id:b.id,label:b.label,center:b.center})),teachers:STATE.teachers.filter(t=>tids.has(t.id)).map(t=>({id:t.id,name:t.name,code:t.code||'',sal:t.salutation||'Sir'})),classes,
       materials:(STATE.materials||[]).filter(m=>!m.batchId||ids.has(m.batchId)).map(m=>({id:m.id,title:m.title,url:m.url,kind:m.kind,subject:m.subject||''})),
