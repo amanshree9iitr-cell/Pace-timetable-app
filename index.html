@@ -7325,7 +7325,18 @@ window.PLIB=(function(){
 </script>
 <!-- ===== 📝 JEE test library: XII JEE papers open only inside the app, as a timed test (1 hour per subject paper, 3 hours for a combined paper). Solutions unlock after. ===== -->
 <style>
-.jl-ov .plib-main{grid-template-columns:minmax(0,1fr)!important}
+.jl-ov.jl-plain .plib-main{grid-template-columns:minmax(0,1fr)!important}
+.jl-ov.jl-plain .plib-sheet,.jl-ov.jl-plain .plib-sheetbtn{display:none!important}
+.jl-num{width:110px;min-height:38px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font:700 15px Inter,sans-serif;background:var(--card);color:var(--text)}
+.jl-num:focus{outline:none;border-color:var(--ink-2)}
+.jl-num.ok{border-color:#16A34A;color:#15803D}.jl-num.no{border-color:var(--coral);color:var(--coral)}
+.jl-q .plib-o{width:36px;height:36px}
+.jl-q.multi .plib-o{border-radius:9px}
+.jl-ans{font-size:11.5px;color:var(--text-muted);margin-left:auto;text-align:right;line-height:1.25}
+.jl-ans b{color:#15803D}.jl-st{font:800 12px Inter,sans-serif;width:22px;text-align:center;flex:none}
+.jl-st.right{color:#16A34A}.jl-st.wrong{color:var(--coral)}.jl-st.part{color:#B45309}.jl-st.skip{color:var(--text-muted)}
+.jl-hint{font-size:11.5px;color:var(--text-muted);margin:-2px 0 6px}
+.jl-mk{font-weight:500;font-size:11px;color:var(--text-muted)}
 .jl-ov .plib-paper{padding-bottom:20px}
 .jl-ov [hidden]{display:none!important}
 .jl-ov .plib-modal .btn{box-sizing:border-box}
@@ -7379,8 +7390,8 @@ window.JEELIB=(function(){
     const G=new Map();list.forEach(p=>{const k=(q?p.subject+' · ':'')+(p.chapter||p.title);if(!G.has(k))G.set(k,[]);G.get(k).push(p)});
     const live=P.filter(p=>p.mine&&p.mine.active),done=P.filter(p=>p.mine&&p.mine.done).length;
     const row=p=>{const m=p.mine||{},act=m.active,left=act?Math.max(0,(Date.parse(act.ends_at)-Date.now()-skew)/1000):0;
-      return `<div class="plib-row"><div><b>${h(p.title)}</b><span>⏱ ${dur(p.minutes)}${p.has_sol?' · solutions after the test':' · no solutions'}${p.hidden?' · hidden':''}</span></div>
-        ${act?`<span class="jl-live">${fmtT(left)} left</span>`:m.done?'<span class="jl-done">✓ Done</span>':''}
+      return `<div class="plib-row"><div><b>${h(p.title)}</b><span>⏱ ${dur(p.minutes)}${p.mcq?' · answer on screen · marks + solutions after':p.has_sol?' · solutions after the test':' · no solutions'}${p.hidden?' · hidden':''}</span></div>
+        ${act?`<span class="jl-live">${fmtT(left)} left</span>`:m.score?`<span class="jl-done">✓ ${h(m.score.s)}/${h(m.score.of)}</span>`:m.done?'<span class="jl-done">✓ Done</span>':''}
         <button type="button" class="btn ${act?'primary':m.done?'ghost':'primary'}" data-jgo="${h(p.id)}">${act?'Continue':m.done?'Review':'Start'}</button></div>`};
     el.innerHTML=`<div class="card plib-home" style="margin-bottom:14px"><div class="cardhead"><h2>📝 JEE test library</h2></div>
       <p class="muted" style="font-size:13px;margin:0 0 10px">${P.length} test papers. They open only inside the app, as a timed test: <b>1 hour</b> for a subject paper, <b>3 hours</b> for a full paper. The timer keeps running even if you close the app. The solutions open when you finish or the time is over.${done?` You have finished ${done}.`:''}</p>
@@ -7405,15 +7416,16 @@ window.JEELIB=(function(){
     return async(pg,x,v,n,lib)=>{
       const tc=await pg.getTextContent(),H=v.height,W=v.width;
       const items=tc.items.filter(it=>it.str&&it.str.trim()).map(it=>{const t=lib.Util.transform(v.transform,it.transform),fh=Math.hypot(t[2],t[3])||Math.abs(t[3]);
-        return {s:it.str,x:t[4],y:t[5],fh,w:Math.max(it.width*v.scale,fh*.4*it.str.length*.5)}}).filter(o=>o.y<H*.32);
+        return {s:it.str,x:t[4],y:t[5],fh,w:Math.max(it.width*v.scale,fh*.4*it.str.length*.5)}});
       const lines=[];items.sort((a,b)=>a.y-b.y||a.x-b.x).forEach(o=>{const L=lines.find(l=>Math.abs(l.y-o.y)<o.fh*.45);L?L.it.push(o):lines.push({y:o.y,it:[o]})});
       const box=(L)=>{const x0=Math.min(...L.map(o=>o.x)),x1=Math.max(...L.map(o=>o.x+o.w)),fh=Math.max(...L.map(o=>o.fh)),y=Math.max(...L.map(o=>o.y));return {x0,x1,fh,y}};
       const wipe=b=>{x.fillStyle='#fff';x.fillRect(b.x0-b.fh*.2,b.y-b.fh*.92,b.x1-b.x0+b.fh*.4,b.fh*1.12)};
       const write=(t,b,align)=>{let fs=b.fh*.95;x.font='bold '+fs+'px Arial,sans-serif';const room=Math.max(b.x1-b.x0,W*(align==='c'?.4:.18));while(fs>6&&x.measureText(t).width>room*1.15){fs-=.5;x.font='bold '+fs+'px Arial,sans-serif'}
         x.fillStyle='#000';x.textBaseline='alphabetic';const tw=x.measureText(t).width;x.fillText(t,align==='c'?(b.x0+b.x1)/2-tw/2:align==='r'?b.x1-tw:b.x0,b.y)};
-      lines.forEach(l=>{const L=l.it.sort((a,b)=>a.x-b.x),all=L.map(o=>o.s).join(' ');
+      lines.forEach(l=>{const L=l.it.sort((a,b)=>a.x-b.x),all=L.map((o,i)=>(i&&o.x-(L[i-1].x+L[i-1].w)>o.fh*.18?' ':'')+o.s).join('');
         const cities=(all.match(CITY)||[]).length;
-        if(cities>=2&&/\//.test(all)){const b=box(L);wipe(b);write(CENTRES,b,'c');return}
+        if(cities>=2&&/\//.test(all)){const b=box(L.filter(o=>!/^\s*#\s*\d+\s*$/.test(o.s)));wipe(b);{const foot=/CENT(ER|RE)S?\s*:/i.test(all);write((foot?'CENTRES: ':'')+CENTRES,b,foot?'l':'c')}return}
+        if(l.y>H*.32)return;
         const used=new Set();
         const run=(i,stop,max)=>{let j=i,t=L[i].s;while(!stop(t)&&j+1<L.length&&j-i<max&&L[j+1].x-(L[j].x+L[j].w)<L[j].fh*3){j++;t+=' '+L[j].s}return {j,t}};
         L.forEach((o,i)=>{if(used.has(i))return;
@@ -7427,41 +7439,96 @@ window.JEELIB=(function(){
         })});
     };
   }
-  /* one test: confirm → timer from the server → finish (or time over) → solutions */
+  /* one test: confirm → timer from the server → tap / type answers (saved as you go) → finish or time over → marks, then solutions */
   function open(p){
     const m=p.mine||{},who=D.name||'Student';
-    const ov=document.createElement('div');ov.className='plib-ov jl-ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-label',p.title);
-    ov.innerHTML=`<div class="plib-bar"><button type="button" class="plib-x" data-x aria-label="Close">✕</button><div class="plib-tt"><b>${h(p.title)}</b><span>${h(p.subject)} · ${dur(p.minutes)}</span></div><span class="plib-clock" hidden></span><button type="button" class="btn primary" data-fin hidden>Finish</button></div>
-      <div class="jl-tabs" hidden></div><div class="plib-main"><div class="plib-paper"></div></div>`;
+    const ov=document.createElement('div');ov.className='plib-ov jl-ov'+(p.mcq?'':' jl-plain');ov.setAttribute('role','dialog');ov.setAttribute('aria-label',p.title);
+    ov.innerHTML=`<div class="plib-bar"><button type="button" class="plib-x" data-x aria-label="Close">✕</button><div class="plib-tt"><b>${h(p.title)}</b><span>${h(p.subject)} · ${dur(p.minutes)}</span></div><span class="plib-clock" hidden></span><button type="button" class="btn primary" data-fin hidden>Submit</button></div>
+      <div class="jl-tabs" hidden></div><div class="plib-main"><div class="plib-paper"></div><div class="plib-sheet"><div class="plib-grab" role="button" aria-label="Hide the answer sheet" style="cursor:pointer;height:8px"></div><div class="jl-sh"></div></div></div><button type="button" class="plib-sheetbtn" data-sb hidden>📝 Answer sheet</button>`;
     document.body.appendChild(ov);const prevOver=document.body.style.overflow;document.body.style.overflow='hidden';
-    const paper=ov.querySelector('.plib-paper'),clock=ov.querySelector('.plib-clock'),fin=ov.querySelector('[data-fin]'),tabs=ov.querySelector('.jl-tabs');
-    let tick=null,endsAt=0,running=false,changed=false;const cache={};
+    const paper=ov.querySelector('.plib-paper'),clock=ov.querySelector('.plib-clock'),fin=ov.querySelector('[data-fin]'),tabs=ov.querySelector('.jl-tabs'),
+      sheetEl=ov.querySelector('.plib-sheet'),sh=ov.querySelector('.jl-sh'),sbtn=ov.querySelector('[data-sb]');
+    let tick=null,endsAt=0,running=false,changed=false,SHEET=null,ANS={},saveT=null,dirty=false;const cache={};
     let startedAt=(m.active&&m.active.started_at)||m.last||null;const dateFor=()=>startedAt||new Date(Date.now()+skew).toISOString();
+    const LK='pace-jee-ans:'+p.id;
     const keyBlock=e=>{if((e.ctrlKey||e.metaKey)&&/^[psc]$/i.test(e.key))e.preventDefault()};document.addEventListener('keydown',keyBlock,true);
-    const close=()=>{clearInterval(tick);document.removeEventListener('keydown',keyBlock,true);ov.remove();document.body.style.overflow=prevOver;if(changed)student(HOST,USER)};
+    const flush=()=>{if(!running||!dirty)return;dirty=false;clearTimeout(saveT);call({save:p.id,answers:ANS}).catch(()=>{dirty=true})};
+    const vis=()=>{if(document.visibilityState==='hidden')flush()};document.addEventListener('visibilitychange',vis);
+    const close=()=>{flush();clearInterval(tick);document.removeEventListener('keydown',keyBlock,true);document.removeEventListener('visibilitychange',vis);ov.remove();document.body.style.overflow=prevOver;if(changed)student(HOST,USER)};
     const modal=(html)=>{const d=document.createElement('div');d.className='plib-modal';d.innerHTML='<div>'+html+'</div>';ov.appendChild(d);return d};
     async function show(part){
       paper.innerHTML='<div class="plib-msg">Opening…</div>';
       try{const b=cache[part]||(cache[part]=await call({paper:p.id,part}));await PLIB.showPdf(paper,b,who,{after:stamper(p,dateFor())})}catch(e){paper.innerHTML=`<div class="plib-msg">${h(e.message)}</div>`}
     }
-    function review(){
+    const answered=()=>SHEET?SHEET.filter(k=>ANS[k.q]).length:0;
+    const setSb=()=>{if(!SHEET){sbtn.hidden=true;return}sbtn.hidden=false;sbtn.textContent=running?`📝 Answer sheet · ${answered()}/${SHEET.length}`:'📊 Marks & answers'};
+    const mk=k=>`+${k.p}${k.m?' / '+k.m:''}${k.pa?' · part marks':''}`;
+    const tyHint={single:'One correct option',multi:'One or more correct',integer:'Type a whole number',numeric:'Type a number (decimals allowed)'};
+    /* the answer sheet while the test runs */
+    function paintSheet(){
+      if(!SHEET){sh.innerHTML='';return}
+      let sec=null,html=`<h3>Your answers<span>${answered()} of ${SHEET.length} answered</span></h3>`;
+      SHEET.forEach(k=>{
+        if(k.s!==sec){sec=k.s;html+=`<div class="plib-sec">${h(k.s||'Questions')}</div><div class="jl-hint">${tyHint[k.t]} · <span class="jl-mk">${mk(k)}</span></div>`}
+        const v=String(ANS[k.q]||'');
+        if(k.t==='single'||k.t==='multi'){const L=(k.l||'ABCD').split('');
+          html+=`<div class="plib-q jl-q ${k.t}"><b>Q${k.q}</b>${L.map((lb,i)=>{const c='ABCDEF'[i];return `<button type="button" class="plib-o${v.includes(c)?' on':''}" data-q="${k.q}" data-c="${c}" aria-pressed="${v.includes(c)}" aria-label="Q${k.q} option ${lb}">${h(lb)}</button>`}).join('')}</div>`}
+        else html+=`<div class="plib-q jl-q"><b>Q${k.q}</b><input class="jl-num" data-n="${k.q}" inputmode="${k.t==='integer'?'numeric':'decimal'}" autocomplete="off" maxlength="12" placeholder="${k.t==='integer'?'0':'0.00'}" value="${h(v)}" aria-label="Answer for Q${k.q}"></div>`;
+      });
+      sh.innerHTML=html;setSb();
+    }
+    const changedAns=()=>{dirty=true;try{localStorage.setItem(LK,JSON.stringify({t:startedAt,a:ANS}))}catch(_){}clearTimeout(saveT);saveT=setTimeout(flush,1500);
+      const c=sh.querySelector('h3 span');if(c)c.textContent=`${answered()} of ${SHEET.length} answered`;setSb()};
+    sh.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b||!running)return;const k=SHEET.find(x=>String(x.q)===b.dataset.q);if(!k)return;
+      let v=String(ANS[k.q]||'');const c=b.dataset.c;
+      if(k.t==='single')v=v===c?'':c;else v=(v.includes(c)?v.replace(c,''):v+c).split('').sort().join('');
+      if(v)ANS[k.q]=v;else delete ANS[k.q];
+      b.parentNode.querySelectorAll('[data-q]').forEach(x=>{const on=v.includes(x.dataset.c);x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});changedAns()});
+    sh.addEventListener('input',e=>{const t=e.target.closest('[data-n]');if(!t||!running)return;const k=SHEET.find(x=>String(x.q)===t.dataset.n);
+      let v=t.value.replace(/[^0-9.\-]/g,'');if(k&&k.t==='integer')v=v.replace(/\./g,'');if(v!==t.value)t.value=v;
+      if(v&&v!=='-'&&v!=='.')ANS[t.dataset.n]=v;else delete ANS[t.dataset.n];changedAns()});
+    /* marks and the correct answers, after the test */
+    function paintResult(r){
+      const R=r.result,K={};(r.key||[]).forEach(x=>K[x.q]=x);const A=r.answers||{};SHEET=r.sheet||SHEET;
+      if(!R||!SHEET){sh.innerHTML='<p class="muted" style="font-size:13px">Marks are not available for this test.</p>';return}
+      const st={right:'✓',wrong:'✗',part:'½',skip:'–',nokey:'?'};
+      let sec=null,html=`<div class="plib-score"><span class="muted" style="font-size:12.5px">Your marks</span><b>${h(R.score)} / ${h(R.max)}</b><div><span>✅ ${R.right} right</span><span>❌ ${R.wrong} wrong</span>${R.part?`<span>🟡 ${R.part} part</span>`:''}<span>➖ ${R.skip} left</span></div></div>`;
+      SHEET.forEach(k=>{const pr=(R.per||{})[k.q]||{st:'skip',got:0},v=String(A[k.q]||''),key=K[k.q]||{},ka=String(key.a||'');
+        if(k.s!==sec){sec=k.s;html+=`<div class="plib-sec">${h(k.s||'Questions')}</div>`}
+        if(k.t==='single'||k.t==='multi'){const L=(k.l||'ABCD').split('');
+          html+=`<div class="plib-q jl-q ${k.t}"><span class="jl-st ${pr.st}">${st[pr.st]||''}</span><b>Q${k.q}</b>${L.map((lb,i)=>{const c='ABCDEF'[i],mine=v.includes(c),ok=ka.includes(c);
+            return `<span class="plib-o${mine?(ok?' ok':' no'):ok?' key':''}" style="display:inline-flex;align-items:center;justify-content:center">${h(lb)}</span>`}).join('')}<span class="jl-ans">${pr.got>0?'+':''}${h(pr.got)}${ka==='BONUS'?'<br>bonus':''}</span></div>`}
+        else{const okv=key.lo!=null&&key.hi!=null?`${key.lo}–${key.hi}`:ka;
+          html+=`<div class="plib-q jl-q"><span class="jl-st ${pr.st}">${st[pr.st]||''}</span><b>Q${k.q}</b><span class="jl-num ${pr.st==='right'?'ok':v?'no':''}" style="display:inline-flex;align-items:center">${v?h(v):'—'}</span><span class="jl-ans">Answer <b>${h(okv||'?')}</b><br>${pr.got>0?'+':''}${h(pr.got)}</span></div>`}
+      });
+      sh.innerHTML=html+'<p class="muted" style="font-size:11.5px;margin:10px 0 0">Green ring = correct answer. Answer keys were read from the solution files; if one looks wrong, tell your teacher.</p>';setSb();
+    }
+    async function review(fresh){
       running=false;clearInterval(tick);clock.hidden=true;fin.hidden=true;
       const T=[['q','📄 Question paper']].concat(p.has_sol?[['s','📖 Solutions']]:[]);
       tabs.hidden=false;tabs.innerHTML=T.map(([k,l],i)=>`<button type="button" class="btn ghost${i===(p.has_sol?1:0)?' act':''}" data-part="${k}">${l}</button>`).join('');
       tabs.querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{tabs.querySelectorAll('.btn').forEach(x=>x.classList.toggle('act',x===b));show(b.dataset.part)});
       show(p.has_sol?'s':'q');
+      if(p.mcq){sh.innerHTML='<div class="plib-msg">Loading your marks…</div>';sheetEl.classList.add('open');
+        try{paintResult(fresh||await call({result:p.id}))}catch(e){sh.innerHTML=`<div class="plib-msg">${h(e.message)}</div>`}}
     }
     async function finish(auto){
-      if(!running)return;running=false;clearInterval(tick);fin.disabled=true;
-      try{await call({finish:p.id})}catch(_){}
+      if(!running)return;running=false;clearInterval(tick);clearTimeout(saveT);fin.disabled=true;
+      let r=null;try{r=await call({finish:p.id,answers:SHEET?ANS:undefined})}catch(_){}
+      try{localStorage.removeItem(LK)}catch(_){}
       changed=true;p.mine=Object.assign({},p.mine,{active:null,done:((p.mine||{}).done||0)+1});
-      const d=modal(`<h3>${auto?'⏰ Time is over':'✅ Test finished'}</h3><p class="muted" style="margin:0 0 6px">${p.has_sol?'Check your answers with the solutions now.':'This paper has no solutions in the app yet. Ask your teacher.'}</p><button type="button" class="btn primary" data-ok>${p.has_sol?'📖 See solutions':'OK'}</button>`);
-      d.querySelector('[data-ok]').onclick=()=>{d.remove();review()};
+      const R=r&&r.result;if(R)p.mine.score={s:R.score,of:R.max};
+      const d=modal(`<h3>${auto?'⏰ Time is over':'✅ Test submitted'}</h3>${R?`<div class="plib-score" style="margin:8px 0"><span class="muted" style="font-size:12.5px">Your marks</span><b>${h(R.score)} / ${h(R.max)}</b><div><span>✅ ${R.right}</span><span>❌ ${R.wrong}</span>${R.part?`<span>🟡 ${R.part}</span>`:''}<span>➖ ${R.skip} left</span></div></div>`:''}
+        <p class="muted" style="margin:0 0 6px">${p.has_sol?'See each answer and the solutions now.':'This paper has no solutions in the app yet. Ask your teacher.'}</p><button type="button" class="btn primary" data-ok>${p.has_sol||R?'📖 See answers & solutions':'OK'}</button>`);
+      d.querySelector('[data-ok]').onclick=()=>{d.remove();review(r&&r.result?r:null)};
     }
     function run(r){
       running=true;endsAt=Date.parse(r.ends_at);if(r.started_at)startedAt=r.started_at;skew=Date.parse(r.now)-Date.now();changed=true;
+      if(p.mcq&&r.sheet){SHEET=r.sheet;ANS=Object.assign({},r.answers||{});
+        try{const l=JSON.parse(localStorage.getItem(LK)||'null');if(l&&l.t===startedAt&&l.a){Object.assign(ANS,l.a);dirty=true;saveT=setTimeout(flush,800)}}catch(_){}
+        paintSheet()}
       clock.hidden=false;fin.hidden=false;fin.disabled=false;
-      const upd=()=>{const left=(endsAt-Date.now()-skew)/1000;clock.textContent='⏱ '+fmtT(left)+' left';clock.classList.toggle('low',left<=300);if(left<=0)finish(true)};
+      const upd=()=>{const left=(endsAt-Date.now()-skew)/1000;clock.textContent='⏱ '+fmtT(left);clock.classList.toggle('low',left<=300);if(left<=0)finish(true)};
       upd();tick=setInterval(upd,1000);show('q');
     }
     async function start(){
@@ -7469,16 +7536,22 @@ window.JEELIB=(function(){
       try{run(await call({start:p.id}))}catch(e){paper.innerHTML=`<div class="plib-msg">${h(e.message)}</div>`}
     }
     ov.addEventListener('click',e=>{const t=e.target;
-      if(t.closest('[data-x]')){if(!running||confirm('Leave this test? The timer keeps running. You can come back with Continue.'))close();return}
-      if(t.closest('[data-fin]')){const d=modal(`<h3>Finish the test?</h3><p class="muted" style="margin:0 0 6px">You can't go back to the test after this. The solutions will open.</p><button type="button" class="btn primary" data-yes>Yes, finish</button><button type="button" class="btn ghost" data-no>Keep writing</button>`);
+      if(t.closest('[data-sb]')){sheetEl.classList.toggle('open');return}
+      if(t.closest('.jl-ov .plib-grab')){sheetEl.classList.remove('open');return}
+      if(t.closest('[data-x]')){if(!running||confirm('Leave this test? The timer keeps running and your answers are saved. You can come back with Continue.'))close();return}
+      if(t.closest('[data-fin]')){const n=SHEET?SHEET.length-answered():0;
+        const d=modal(`<h3>Submit the test?</h3><p class="muted" style="margin:0 0 6px">${SHEET?(n?`<b>${n} question${n>1?'s':''} not answered.</b> `:'All questions answered. '):''}You can't change your answers after this.${SHEET?' Your marks will show straight away.':''}</p><button type="button" class="btn primary" data-yes>Yes, submit</button><button type="button" class="btn ghost" data-no>Keep writing</button>`);
         d.querySelector('[data-yes]').onclick=()=>{d.remove();finish(false)};d.querySelector('[data-no]').onclick=()=>d.remove();return}
+      if(sheetEl.classList.contains('open')&&!t.closest('.plib-sheet')&&!t.closest('.plib-modal')&&!t.closest('.jl-tabs')&&window.matchMedia('(max-width:860px)').matches)sheetEl.classList.remove('open');
     });
-    if(m.active){run({ends_at:m.active.ends_at,started_at:m.active.started_at,now:new Date(Date.now()+skew).toISOString()});return}
+    if(m.active){run({ends_at:m.active.ends_at,started_at:m.active.started_at,now:new Date(Date.now()+skew).toISOString()});
+      if(p.mcq)call({start:p.id}).then(r=>{if(running&&r.sheet){SHEET=r.sheet;ANS=Object.assign({},r.answers||{},ANS);try{const l=JSON.parse(localStorage.getItem(LK)||'null');if(l&&l.t===startedAt&&l.a)Object.assign(ANS,l.a)}catch(_){}paintSheet()}}).catch(()=>{});
+      return}
     const again=!!m.done;
     paper.innerHTML='';
     const d=modal(`<h3>${again?'Take this test again?':'Ready to start?'}</h3><p style="margin:0 0 6px"><b>${h(p.title)}</b></p>
-      <p class="muted" style="margin:0 0 6px">⏱ You get <b>${dur(p.minutes)}</b>. The timer starts now and keeps running even if you close the app. Write your answers in your notebook.${p.has_sol?' The solutions open when you finish or the time is over.':''}</p>
-      <button type="button" class="btn primary" data-go>▶ Start test</button>${again?'<button type="button" class="btn ghost" data-rev>📖 Just see the solutions</button>':''}<button type="button" class="btn ghost" data-no>Cancel</button>`);
+      <p class="muted" style="margin:0 0 6px">⏱ You get <b>${dur(p.minutes)}</b>. The timer starts now and keeps running even if you close the app.${p.mcq?' Tap your answers on the answer sheet (📝 button on a phone). They are saved as you go. Your marks show when you submit, with the solutions.':' Write your answers in your notebook.'+(p.has_sol?' The solutions open when you finish or the time is over.':'')}</p>
+      <button type="button" class="btn primary" data-go>▶ Start test</button>${again?`<button type="button" class="btn ghost" data-rev>${p.mcq?'📊 See my marks & solutions':'📖 Just see the solutions'}</button>`:''}<button type="button" class="btn ghost" data-no>Cancel</button>`);
     d.querySelector('[data-go]').onclick=()=>{d.remove();start()};
     d.querySelector('[data-no]').onclick=()=>{d.remove();close()};
     const rv=d.querySelector('[data-rev]');if(rv)rv.onclick=()=>{d.remove();review()};
