@@ -7352,11 +7352,21 @@ window.JEELIB=(function(){
   const fmtT=s=>{s=Math.max(0,Math.round(s));const hh=Math.floor(s/3600),mm=Math.floor(s%3600/60),ss=s%60;return (hh?hh+':'+String(mm).padStart(2,'0'):mm)+':'+String(ss).padStart(2,'0')};
   const ST={sub:'Physics',q:'',open:new Set()};let D=null,skew=0,HOST=null,USER=null;
 
+  /* shows the last saved list at once, then refreshes it quietly (the list used to take a few seconds to appear) */
   async function student(el,user){
     if(!el)return;HOST=el;USER=user;
-    try{D=await call({list:true})}catch(e){el.innerHTML='';return}
-    if(D.off||!(D.papers||[]).length){el.innerHTML='';return}
-    skew=Date.parse(D.now)-Date.now();paint();
+    const KEY='pace-jeelib-v1:'+((user&&user.id)||'');
+    if(!D){try{const c=JSON.parse(localStorage.getItem(KEY)||'null');if(c&&(c.papers||[]).length){D=c;skew=0}}catch(_){}}
+    const shown=!!(D&&(D.papers||[]).length);if(shown)paint();
+    let n;try{n=await call({list:true})}catch(e){if(!shown)el.innerHTML='';return}
+    if(HOST!==el)return;
+    if(n.off||!(n.papers||[]).length){D=null;el.innerHTML='';try{localStorage.removeItem(KEY)}catch(_){}return}
+    try{localStorage.setItem(KEY,JSON.stringify(n))}catch(_){}
+    const same=shown&&JSON.stringify(D.papers)===JSON.stringify(n.papers)&&D.batch_label===n.batch_label;
+    D=n;skew=Date.parse(n.now)-Date.now();
+    if(same)return;
+    const focus=document.activeElement&&el.contains(document.activeElement);paint();
+    if(focus){const q=el.querySelector('.plib-search');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}
   }
   function paint(){
     const el=HOST,P=D.papers,subs=SUBS.filter(s=>P.some(p=>p.subject===s));
