@@ -7394,7 +7394,7 @@ window.JEELIB=(function(){
         ${act?`<span class="jl-live">${fmtT(left)} left</span>`:m.score?`<span class="jl-done">✓ ${h(m.score.s)}/${h(m.score.of)}</span>`:m.done?'<span class="jl-done">✓ Done</span>':''}
         <button type="button" class="btn ${act?'primary':m.done?'ghost':'primary'}" data-jgo="${h(p.id)}">${act?'Continue':m.done?'Review':'Start'}</button></div>`};
     el.innerHTML=`<div class="card plib-home" style="margin-bottom:14px"><div class="cardhead"><h2>📝 JEE test library</h2></div>
-      <p class="muted" style="font-size:13px;margin:0 0 10px">${P.length} test papers. They open only inside the app, as a timed test: <b>1 hour</b> for a subject paper, <b>3 hours</b> for a full paper. The timer keeps running even if you close the app. The solutions open when you finish or the time is over.${done?` You have finished ${done}.`:''}</p>
+      <p class="muted" style="font-size:13px;margin:0 0 10px">${P.length} test papers. They open only inside the app, as a timed test: <b>1 hour</b> for a subject paper, <b>3 hours</b> for a full paper. Tap or type your answers on screen. The timer keeps running even if you close the app. Your marks and the solutions show as soon as you submit or the time is over.${done?` You have finished ${done}.`:''}</p>
       ${live.length?`<div style="margin:0 0 10px">${live.map(row).join('')}</div>`:''}
       <input class="plib-search" type="search" placeholder="Search a chapter, e.g. Electrostatics" value="${h(ST.q)}" aria-label="Search tests">
       ${q?'':`<div class="pe-filter" style="margin-bottom:10px">${subs.map(s=>`<button type="button" class="pe-chip${s===ST.sub?' act':''}" data-jsub="${h(s)}">${h(LBL[s]||s)}</button>`).join('')}</div>`}
