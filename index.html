@@ -7094,6 +7094,7 @@ window.PLIB=(function(){
           x.fillStyle='#fff';x.fillRect(X-pad,Y-pad,W+pad*2,H+pad*2);
           let fs=Math.max(8,H*.82);x.font='600 '+fs+'px Arial,sans-serif';while(fs>8&&x.measureText(cover.text).width>Math.max(W,c.width*.16)){fs-=1;x.font='600 '+fs+'px Arial,sans-serif'}
           x.fillStyle='#111';x.textBaseline='middle';x.fillText(cover.text,X,Y+H/2)});
+        if(cover&&cover.after){try{await cover.after(pg,c.getContext('2d'),v,+d.dataset.n,lib)}catch(_){}}
         d.querySelectorAll('canvas').forEach(x=>x.remove());d.style.minHeight='';d.style.width='';d.insertBefore(c,d.firstChild)}catch(_){}
     }
     const pages=[];
@@ -7380,6 +7381,35 @@ window.JEELIB=(function(){
     el.querySelectorAll('[data-jgo]').forEach(b=>b.onclick=()=>{const p=D.papers.find(x=>x.id===b.dataset.jgo);if(p)open(p)});
   }
 
+  /* the paper's header shows this student's batch and the day they take it: the old centre list, batch name (NAPJC, Old Andheri…) and date are covered */
+  const CITY=/\b(MUMBAI|DELHI|AKOLA|NASHIK|PUNE|GOA|BOKARO|KOLKATA|GHAZIABAD|JALGOAN|JALGAON|AMRAVATI|DUBAI|DHULE|ANDHERI|THANE|NAGPUR)\b/ig;
+  const OLDNAMES=/ANDHERI|NAPJC|FLAGSHIP|AKOLA|BORIVALI|DADAR|POWAI|THANE|CHEMBUR|VASHI|KALYAN|LOKHANDWALA/i;
+  function stamper(p,when){
+    const d=new Date(when||Date.now()),dd=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getFullYear()).slice(2);
+    const lvl=p.level==='Main'?'MAIN':p.level==='Advanced'?'ADV':'',batch=(D&&D.batch_label)||'';
+    return async(pg,x,v,n,lib)=>{
+      const tc=await pg.getTextContent(),H=v.height,W=v.width;
+      const items=tc.items.filter(it=>it.str&&it.str.trim()).map(it=>{const t=lib.Util.transform(v.transform,it.transform),fh=Math.hypot(t[2],t[3])||Math.abs(t[3]);
+        return {s:it.str,x:t[4],y:t[5],fh,w:Math.max(it.width*v.scale,fh*.4*it.str.length*.5)}}).filter(o=>o.y<H*.32);
+      const lines=[];items.sort((a,b)=>a.y-b.y||a.x-b.x).forEach(o=>{const L=lines.find(l=>Math.abs(l.y-o.y)<o.fh*.45);L?L.it.push(o):lines.push({y:o.y,it:[o]})});
+      const box=(L)=>{const x0=Math.min(...L.map(o=>o.x)),x1=Math.max(...L.map(o=>o.x+o.w)),fh=Math.max(...L.map(o=>o.fh)),y=Math.max(...L.map(o=>o.y));return {x0,x1,fh,y}};
+      const wipe=b=>{x.fillStyle='#fff';x.fillRect(b.x0-b.fh*.2,b.y-b.fh*.92,b.x1-b.x0+b.fh*.4,b.fh*1.12)};
+      const write=(t,b,align)=>{let fs=b.fh*.95;x.font='bold '+fs+'px Arial,sans-serif';const room=Math.max(b.x1-b.x0,W*.18);while(fs>6&&x.measureText(t).width>room*1.15){fs-=.5;x.font='bold '+fs+'px Arial,sans-serif'}
+        x.fillStyle='#000';x.textBaseline='alphabetic';const tw=x.measureText(t).width;x.fillText(t,align==='c'?(b.x0+b.x1)/2-tw/2:align==='r'?b.x1-tw:b.x0,b.y)};
+      lines.forEach(l=>{const L=l.it.sort((a,b)=>a.x-b.x),all=L.map(o=>o.s).join(' ');
+        const cities=(all.match(CITY)||[]).length;
+        if(cities>=2&&/\//.test(all)){const b=box(L);wipe(b);write(batch?'BATCH: '+batch.toUpperCase():'PACE IIT & MEDICAL',b,'c');return}
+        const used=new Set();
+        const run=(i,stop,max)=>{let j=i,t=L[i].s;while(!stop(t)&&j+1<L.length&&j-i<max&&L[j+1].x-(L[j].x+L[j].w)<L[j].fh*3){j++;t+=' '+L[j].s}return {j,t}};
+        L.forEach((o,i)=>{if(used.has(i))return;
+          if(/\bTW\b|TW\s*TEST/i.test(o.s)){const r=run(i,t=>/\)/.test(t)||(!/\(/.test(t)&&/TEST/i.test(t)&&!(L[i+1]&&/^\s*\(/.test(L[i+1].s))),6);
+            for(let k=i;k<=r.j;k++)used.add(k);const b=box(L.slice(i,r.j+1));wipe(b);write('TW TEST'+(lvl?' ('+lvl+')':''),b,'c');return}
+          if(/DATE/i.test(o.s)){const r=run(i,t=>/\d{1,2}\s*[\/.\-]\s*\d{1,2}\s*[\/.\-]\s*\d{2,4}/.test(t),5);
+            for(let k=i;k<=r.j;k++)used.add(k);const b=box(L.slice(i,r.j+1));wipe(b);write('DATE: '+dd,b,'r');return}
+          if(OLDNAMES.test(o.s)){wipe(box([o]))}
+        })});
+    };
+  }
   /* one test: confirm → timer from the server → finish (or time over) → solutions */
   function open(p){
     const m=p.mine||{},who=D.name||'Student';
@@ -7389,12 +7419,13 @@ window.JEELIB=(function(){
     document.body.appendChild(ov);const prevOver=document.body.style.overflow;document.body.style.overflow='hidden';
     const paper=ov.querySelector('.plib-paper'),clock=ov.querySelector('.plib-clock'),fin=ov.querySelector('[data-fin]'),tabs=ov.querySelector('.jl-tabs');
     let tick=null,endsAt=0,running=false,changed=false;const cache={};
+    let startedAt=(m.active&&m.active.started_at)||m.last||null;const dateFor=()=>startedAt||new Date(Date.now()+skew).toISOString();
     const keyBlock=e=>{if((e.ctrlKey||e.metaKey)&&/^[psc]$/i.test(e.key))e.preventDefault()};document.addEventListener('keydown',keyBlock,true);
     const close=()=>{clearInterval(tick);document.removeEventListener('keydown',keyBlock,true);ov.remove();document.body.style.overflow=prevOver;if(changed)student(HOST,USER)};
     const modal=(html)=>{const d=document.createElement('div');d.className='plib-modal';d.innerHTML='<div>'+html+'</div>';ov.appendChild(d);return d};
     async function show(part){
       paper.innerHTML='<div class="plib-msg">Opening…</div>';
-      try{const b=cache[part]||(cache[part]=await call({paper:p.id,part}));await PLIB.showPdf(paper,b,who,null)}catch(e){paper.innerHTML=`<div class="plib-msg">${h(e.message)}</div>`}
+      try{const b=cache[part]||(cache[part]=await call({paper:p.id,part}));await PLIB.showPdf(paper,b,who,{after:stamper(p,dateFor())})}catch(e){paper.innerHTML=`<div class="plib-msg">${h(e.message)}</div>`}
     }
     function review(){
       running=false;clearInterval(tick);clock.hidden=true;fin.hidden=true;
@@ -7411,7 +7442,7 @@ window.JEELIB=(function(){
       d.querySelector('[data-ok]').onclick=()=>{d.remove();review()};
     }
     function run(r){
-      running=true;endsAt=Date.parse(r.ends_at);skew=Date.parse(r.now)-Date.now();changed=true;
+      running=true;endsAt=Date.parse(r.ends_at);if(r.started_at)startedAt=r.started_at;skew=Date.parse(r.now)-Date.now();changed=true;
       clock.hidden=false;fin.hidden=false;fin.disabled=false;
       const upd=()=>{const left=(endsAt-Date.now()-skew)/1000;clock.textContent='⏱ '+fmtT(left)+' left';clock.classList.toggle('low',left<=300);if(left<=0)finish(true)};
       upd();tick=setInterval(upd,1000);show('q');
@@ -7425,7 +7456,7 @@ window.JEELIB=(function(){
       if(t.closest('[data-fin]')){const d=modal(`<h3>Finish the test?</h3><p class="muted" style="margin:0 0 6px">You can't go back to the test after this. The solutions will open.</p><button type="button" class="btn primary" data-yes>Yes, finish</button><button type="button" class="btn ghost" data-no>Keep writing</button>`);
         d.querySelector('[data-yes]').onclick=()=>{d.remove();finish(false)};d.querySelector('[data-no]').onclick=()=>d.remove();return}
     });
-    if(m.active){run({ends_at:m.active.ends_at,now:new Date(Date.now()+skew).toISOString()});return}
+    if(m.active){run({ends_at:m.active.ends_at,started_at:m.active.started_at,now:new Date(Date.now()+skew).toISOString()});return}
     const again=!!m.done;
     paper.innerHTML='';
     const d=modal(`<h3>${again?'Take this test again?':'Ready to start?'}</h3><p style="margin:0 0 6px"><b>${h(p.title)}</b></p>
