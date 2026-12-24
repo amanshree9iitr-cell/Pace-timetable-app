@@ -4067,8 +4067,9 @@ function engine(cv,fx,opt){
 /* full-screen festival greeting: once a day on each phone */
 window.paceCelebrate=function(name){
   const f=window.paceFest&&window.paceFest();if(!f||!f.t||document.getElementById('pfx')||window.__pfxDone)return;
-  const KEY='pace-fest:'+f.k+':'+istDay();try{if(localStorage.getItem(KEY))return;localStorage.setItem(KEY,'1')}catch(_){}
-  window.__pfxDone=true;
+  const student=!!document.getElementById('pgOut');   /* students & parents: every time the app is opened; admin & teachers: once a day */
+  if(!student){const KEY='pace-fest:'+f.k+':'+istDay();try{if(localStorage.getItem(KEY))return;localStorage.setItem(KEY,'1')}catch(_){}}
+  window.__pfxDone=true;window.__pfxName=name;
   const el=document.createElement('div');el.id='pfx';el.className=(f.dark?'dark ':'')+(f.fx==='tricolor'?'tri':'');el.style.background=f.bg||'#0b1020';
   el.setAttribute('role','dialog');el.setAttribute('aria-label',f.t);
   el.innerHTML=`<canvas></canvas><div class="msg"><div class="ico">${f.e}</div><h1><span>${esc(name?f.t.replace(/!$/,''):f.t)}${name?',':''}</span>${name?`<span>${esc(name)}!</span>`:''}</h1><p>${esc(f.l)}</p><p style="font-size:.85em;opacity:.75">— Team PACE IIT &amp; Medical</p></div><div class="tap">Tap anywhere to continue</div>`;
@@ -4079,6 +4080,12 @@ window.paceCelebrate=function(name){
   document.addEventListener('keydown',function k(e){if(e.key==='Escape'){close();document.removeEventListener('keydown',k)}});
 };
 
+/* students: show it again when they come back to the app after 10 minutes or more away (the app was closed or in the background) */
+let away=0;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){away=Date.now();return}
+  if(away&&Date.now()-away>=10*60e3&&document.getElementById('pgOut')&&window.paceFest&&window.paceFest()&&window.paceFest().t){window.__pfxDone=false;window.paceCelebrate(window.__pfxName||'')}
+  away=0});
 /* confetti burst with a short message (new personal best, first test done) */
 window.paceConfetti=function(msg){
   try{if(navigator.vibrate)navigator.vibrate([30,40,30])}catch(_){}
