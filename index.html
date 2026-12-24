@@ -7384,6 +7384,7 @@ window.JEELIB=(function(){
   /* the paper's header shows this student's batch and the day they take it: the old centre list, batch name (NAPJC, Old Andheri…) and date are covered */
   const CITY=/\b(MUMBAI|DELHI|AKOLA|NASHIK|PUNE|GOA|BOKARO|KOLKATA|GHAZIABAD|JALGOAN|JALGAON|AMRAVATI|DUBAI|DHULE|ANDHERI|THANE|NAGPUR)\b/ig;
   const OLDNAMES=/ANDHERI|NAPJC|FLAGSHIP|AKOLA|BORIVALI|DADAR|POWAI|THANE|CHEMBUR|VASHI|KALYAN|LOKHANDWALA/i;
+  const CENTRES='ANDHERI / BORIVALI / CHEMBUR / DADAR / VASAI / VIRAR / NERUL / PALAVA / ULWE';
   function stamper(p,when){
     const d=new Date(when||Date.now()),dd=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getFullYear()).slice(2);
     const lvl=p.level==='Main'?'MAIN':p.level==='Advanced'?'ADV':'',batch=(D&&D.batch_label)||'';
@@ -7394,16 +7395,18 @@ window.JEELIB=(function(){
       const lines=[];items.sort((a,b)=>a.y-b.y||a.x-b.x).forEach(o=>{const L=lines.find(l=>Math.abs(l.y-o.y)<o.fh*.45);L?L.it.push(o):lines.push({y:o.y,it:[o]})});
       const box=(L)=>{const x0=Math.min(...L.map(o=>o.x)),x1=Math.max(...L.map(o=>o.x+o.w)),fh=Math.max(...L.map(o=>o.fh)),y=Math.max(...L.map(o=>o.y));return {x0,x1,fh,y}};
       const wipe=b=>{x.fillStyle='#fff';x.fillRect(b.x0-b.fh*.2,b.y-b.fh*.92,b.x1-b.x0+b.fh*.4,b.fh*1.12)};
-      const write=(t,b,align)=>{let fs=b.fh*.95;x.font='bold '+fs+'px Arial,sans-serif';const room=Math.max(b.x1-b.x0,W*.18);while(fs>6&&x.measureText(t).width>room*1.15){fs-=.5;x.font='bold '+fs+'px Arial,sans-serif'}
+      const write=(t,b,align)=>{let fs=b.fh*.95;x.font='bold '+fs+'px Arial,sans-serif';const room=Math.max(b.x1-b.x0,W*(align==='c'?.4:.18));while(fs>6&&x.measureText(t).width>room*1.15){fs-=.5;x.font='bold '+fs+'px Arial,sans-serif'}
         x.fillStyle='#000';x.textBaseline='alphabetic';const tw=x.measureText(t).width;x.fillText(t,align==='c'?(b.x0+b.x1)/2-tw/2:align==='r'?b.x1-tw:b.x0,b.y)};
       lines.forEach(l=>{const L=l.it.sort((a,b)=>a.x-b.x),all=L.map(o=>o.s).join(' ');
         const cities=(all.match(CITY)||[]).length;
-        if(cities>=2&&/\//.test(all)){const b=box(L);wipe(b);write(batch?'BATCH: '+batch.toUpperCase():'PACE IIT & MEDICAL',b,'c');return}
+        if(cities>=2&&/\//.test(all)){const b=box(L);wipe(b);write(CENTRES,b,'c');return}
         const used=new Set();
         const run=(i,stop,max)=>{let j=i,t=L[i].s;while(!stop(t)&&j+1<L.length&&j-i<max&&L[j+1].x-(L[j].x+L[j].w)<L[j].fh*3){j++;t+=' '+L[j].s}return {j,t}};
         L.forEach((o,i)=>{if(used.has(i))return;
           if(/\bTW\b|TW\s*TEST/i.test(o.s)){const r=run(i,t=>/\)/.test(t)||(!/\(/.test(t)&&/TEST/i.test(t)&&!(L[i+1]&&/^\s*\(/.test(L[i+1].s))),6);
-            for(let k=i;k<=r.j;k++)used.add(k);const b=box(L.slice(i,r.j+1));wipe(b);write('TW TEST'+(lvl?' ('+lvl+')':''),b,'c');return}
+            for(let k=i;k<=r.j;k++)used.add(k);const b=box(L.slice(i,r.j+1));wipe(b);write('TW TEST'+(lvl?' ('+lvl+')':'')+(batch?'  ·  '+batch.toUpperCase():''),b,'c');return}
+          if(/IIT\s*[–-]?\s*JEE/i.test(o.s)){const r=run(i,t=>/20\d\d/.test(t),4);
+            for(let k=i;k<=r.j;k++)used.add(k);const b=box(L.slice(i,r.j+1));wipe(b);write('IIT – JEE',b,'l');return}
           if(/DATE/i.test(o.s)){const r=run(i,t=>/\d{1,2}\s*[\/.\-]\s*\d{1,2}\s*[\/.\-]\s*\d{2,4}/.test(t),5);
             for(let k=i;k<=r.j;k++)used.add(k);const b=box(L.slice(i,r.j+1));wipe(b);write('DATE: '+dd,b,'r');return}
           if(OLDNAMES.test(o.s)){wipe(box([o]))}
