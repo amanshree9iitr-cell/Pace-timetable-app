@@ -7433,10 +7433,10 @@ window.JEELIB=(function(){
         L.forEach((o,i)=>{if(used.has(i))return;
           if(/\bTW\b|TW\s*TEST/i.test(o.s)){const r=run(i,t=>/\)/.test(t)||(!/\(/.test(t)&&/TEST/i.test(t)&&!(L[i+1]&&/^\s*\(/.test(L[i+1].s))),6);
             for(let k=i;k<=r.j;k++)used.add(k);const b=box(L.slice(i,r.j+1));wipe(b);write('TW TEST'+(lvl?' ('+lvl+')':'')+(batch?'  ·  '+batch.toUpperCase():''),b,'c');return}
-          if(/IIT\s*[–-]?\s*JEE/i.test(o.s)){const r=run(i,t=>/20\d\d/.test(t),4);
-            for(let k=i;k<=r.j;k++)used.add(k);const b=box(L.slice(i,r.j+1));wipe(b);write('IIT – JEE',b,'l');return}
+          if(/^\s*IIT\b/i.test(o.s)){const r=run(i,t=>/20\d\d/.test(t),5);   /* "IIT – JEE: 2024" (often split into pieces) → "IIT – JEE" */
+            if(/IIT\s*[–-]?\s*JEE/i.test(r.t)&&/20\d\d/.test(r.t)){for(let k=i;k<=r.j;k++)used.add(k);const b=box(L.slice(i,r.j+1));wipe(b);write('IIT – JEE',b,'l');return}}
           if(/DATE/i.test(o.s)){const r=run(i,t=>/\d{1,2}\s*[\/.\-]\s*\d{1,2}\s*[\/.\-]\s*\d{2,4}/.test(t),5);
-            for(let k=i;k<=r.j;k++)used.add(k);const b=box(L.slice(i,r.j+1));wipe(b);write('DATE: '+dd,b,'r');return}
+            for(let k=i;k<=r.j;k++)used.add(k);wipe(box(L.slice(i,r.j+1)));return}   /* the old date is removed, nothing written in its place */
           if(OLDNAMES.test(o.s)){wipe(box([o]))}
         })});
     };
