@@ -7477,7 +7477,7 @@ window.JEELIB=(function(){
           html+=`<div class="plib-q jl-q ${k.t}"><b>Q${k.q}</b>${L.map((lb,i)=>{const c='ABCDEF'[i];return `<button type="button" class="plib-o${v.includes(c)?' on':''}" data-q="${k.q}" data-c="${c}" aria-pressed="${v.includes(c)}" aria-label="Q${k.q} option ${lb}">${h(lb)}</button>`}).join('')}</div>`}
         else html+=`<div class="plib-q jl-q"><b>Q${k.q}</b><input class="jl-num" data-n="${k.q}" inputmode="${k.t==='integer'?'numeric':'decimal'}" autocomplete="off" maxlength="12" placeholder="${k.t==='integer'?'0':'0.00'}" value="${h(v)}" aria-label="Answer for Q${k.q}"></div>`;
       });
-      sh.innerHTML=html+'<button type="button" class="btn primary" data-fin style="width:100%;min-height:48px;margin:14px 0 4px">✅ Submit test</button>';setSb();
+      sh.innerHTML=html+'<button type="button" class="btn primary" data-fin style="width:100%;box-sizing:border-box;min-height:48px;margin:14px 0 4px">✅ Submit test</button>';setSb();
     }
     const changedAns=()=>{dirty=true;try{localStorage.setItem(LK,JSON.stringify({t:startedAt,a:ANS}))}catch(_){}clearTimeout(saveT);saveT=setTimeout(flush,1500);
       const c=sh.querySelector('h3 span');if(c)c.textContent=`${answered()} of ${SHEET.length} answered`;setSb()};
