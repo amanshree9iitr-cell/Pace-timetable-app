@@ -6439,7 +6439,7 @@ async function member(user,role){
   /* ================= formal navy design: Home (progress rings), Study hub, Me, bottom bar ================= */
   const HD={res:null,att:null,loaded:false,busy:false};let hmDay=todayStr();
   const pct=(a,b)=>b>0?Math.round(a/b*100):null;
-  const TITLES={focus:'Focus mode',home:'My progress',xn:'Exam notices',tt:'Timetable',hw:'Homework',mat:'Materials',tst:'Tests',res:'Results',mist:'Mistakes',doc:'Exam Doctor',dbt:'Doubts',fx:'Formulas',ncert:'NCERT books',study:'Study',me:'My account'};
+  const TITLES={focus:'Focus mode',home:'My progress',xn:'Exam notices',tt:'Timetable',hw:'Homework',mat:'Materials',tst:'Tests',res:'Results',mist:'Mistakes',doc:'Exam Doctor',dbt:'Doubts',fx:'Formulas',ncert:'NCERT books',study:'Study',me:'My account',game:'Games'};
   async function homeLoad(){
     if(HD.loaded||HD.busy)return;HD.busy=true;
     const [r,a]=await Promise.all([paceCloud.rpc('my_results').then(x=>x.data||[]).catch(()=>[]),paceCloud.rpc('my_attendance',{p_days:42}).then(x=>x.error?null:(x.data||[])).catch(()=>null)]);
@@ -6505,7 +6505,8 @@ async function member(user,role){
     /* three sections, like the admin Home: tap a heading to open its buttons */
     const F=[['day','📅','Classes and homework',[['tt','📅','Timetable','Day by day'],['hw','📝','Homework',up.length?up.length+' due':'Nothing due'],window.PXN&&['xn','📢','Exam notices','Dates and updates']]],
       ['tst','✍️','Tests and results',[['tst','✍️','Tests','Attempt and results'],window.PM&&['res','🏅','Results','All marks'],isStu&&['mist','🎯','Mistakes','Revise and retry'],window.peDoctor&&['doc','🩺','Exam Doctor','Diagnosis and plan'],['home','📊',isStu?'My progress':'Progress','Attendance, scores, syllabus']]],
-      ['study','📚','Study',[['mat','📚','Materials','Papers and notes'],window.peNCERT&&['ncert','📖','NCERT books','Class 11 and 12 PDFs'],isStu&&['fx','🧮','Formulas','Daily set and quiz'],isStu&&['dbt','❓','Doubts','Ask a teacher'],window.peFocus&&['focus','🎧',isStu?'Focus mode':'Self-study',isStu?'Silence phone and study':'Hours this week']]]];
+      ['study','📚','Study',[['mat','📚','Materials','Papers and notes'],window.peNCERT&&['ncert','📖','NCERT books','Class 11 and 12 PDFs'],isStu&&['fx','🧮','Formulas','Daily set and quiz'],isStu&&['dbt','❓','Doubts','Ask a teacher'],window.peFocus&&['focus','🎧',isStu?'Focus mode':'Self-study',isStu?'Silence phone and study':'Hours this week']]],
+      ['fun','🎮','Games',[isStu&&window.peGame&&['game','🧱','Stack Tower','15 min a day · weekly leaderboard']]]];
     const op=window.__peFold||'';
     return F.map(([k,ic,name,list])=>{const xs=list.filter(Boolean);if(!xs.length)return'';
       return `<div class="ah-fold${op===k?' on':''}"><button class="ah-fh" data-pfold="${k}"><i>${ic}</i><span><b>${name}</b><small>${xs.map(x=>x[2]).join(' · ')}</small></span><em>${op===k?'▴':'▾'}</em></button>
