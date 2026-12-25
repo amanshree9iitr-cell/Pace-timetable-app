@@ -6305,6 +6305,12 @@ function roles(note){
 L.onclick=e=>{const b=e.target.closest('[data-r]');if(b)pick(b.dataset.r)};
 async function pick(role){
   F={role,mode:'email',step:1,phone:'',mail:read('pace-last-email')};store('pace-gate-role',role);
+  if(!PACE_LIVE){ /* test copy only: invented accounts, one shared passcode (kept in the test database, never in this file) */
+    const em={admin:'iitianspacetimetable@gmail.com',teacher:'teacher.a@example.com',student:'student1@example.com',parent:'parent1@example.com'}[role];
+    const pw=(prompt('TEST COPY\n\nPasscode for the test '+LABEL[role]+':')||'').trim();if(!pw)return;
+    const {error}=await paceCloud.auth.signInWithPassword({email:em,password:pw});
+    if(error){alert('Test sign-in failed: '+error.message);return}
+    drawAuth();return afterAuth(false)}
   if(role==='admin'){await paceCloud.auth.signInWithOAuth({provider:'google',options:{redirectTo:base,queryParams:{prompt:'select_account'}}});return}
   drawAuth();
 }
