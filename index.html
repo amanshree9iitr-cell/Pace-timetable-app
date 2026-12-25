@@ -4097,6 +4097,146 @@ window.paceConfetti=function(msg){
 };
 })();
 </script>
+<!-- ===== 🎮 Stack Tower: a small game for students. 15 minutes of play a day (counted on the server), weekly leaderboards ===== -->
+<style id="pace-game-css">
+.gm-card{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:16px;margin-bottom:14px}
+.gm-hero{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.gm-hero .gm-ico{font-size:44px;line-height:1}
+.gm-hero h2{margin:0;font-size:20px}.gm-hero p{margin:2px 0 0;font-size:13px;color:var(--text-muted)}
+.gm-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.gm-stats div{border:1px solid var(--line);border-radius:12px;padding:9px 6px;text-align:center}
+.gm-stats b{display:block;font-size:20px;font-weight:900}.gm-stats span{font-size:11.5px;color:var(--text-muted)}
+.gm-card .btn.gm-play{display:flex!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;justify-content:center!important;margin:0!important}
+.gm-play{display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;min-height:52px;font-size:17px;font-weight:900;border-radius:14px}
+.gm-tabs{display:flex;gap:6px;margin:4px 0 10px}
+.gm-row{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);font-size:14px}
+.gm-row:last-child{border-bottom:0}.gm-row .r{width:28px;text-align:center;font-weight:900}.gm-row .n{flex:1;min-width:0}.gm-row .n small{display:block;color:var(--text-muted);font-size:11.5px}
+.gm-row .s{font-weight:900;font-size:16px}.gm-row.me{background:color-mix(in srgb,#2F6BEB 14%,transparent);border-radius:10px}
+.gm-lock{text-align:center;padding:10px 4px 2px;font-size:14px;color:var(--text-muted)}
+#gmOv{position:fixed;inset:0;z-index:9990;background:linear-gradient(180deg,#0f172a,#1e1b4b);touch-action:none;-webkit-user-select:none;user-select:none}
+#gmOv canvas{position:absolute;inset:0;width:100%;height:100%}
+#gmOv .hud{position:absolute;left:0;right:0;top:max(12px,env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center;padding:0 14px;color:#fff;pointer-events:none}
+#gmOv .hud .sc{font:900 54px/1 Inter,system-ui,sans-serif;text-shadow:0 4px 20px rgba(0,0,0,.4);position:absolute;left:0;right:0;text-align:center;top:44px}
+#gmOv .hud .tm{font:800 14px Inter,sans-serif;background:rgba(255,255,255,.14);padding:6px 11px;border-radius:999px}
+#gmOv .x{pointer-events:auto;border:0;background:rgba(255,255,255,.14);color:#fff;width:40px;height:40px;border-radius:12px;font-size:18px}
+#gmOv .hint{position:absolute;left:0;right:0;bottom:max(40px,env(safe-area-inset-bottom));text-align:center;color:#e2e8f0;font:700 16px Inter,sans-serif;animation:gmPulse 1.2s ease-in-out infinite alternate;pointer-events:none}
+#gmOv .perfect{position:absolute;left:0;right:0;top:34%;text-align:center;color:#fde68a;font:900 26px Inter,sans-serif;opacity:0;transition:opacity .2s,transform .5s;pointer-events:none}
+#gmOv .perfect.on{opacity:1;transform:translateY(-14px)}
+#gmOv .over{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(2,6,23,.55)}
+#gmOv .over>div{background:#fff;color:#0f172a;border-radius:20px;padding:22px 20px;width:min(340px,86vw);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+#gmOv .over h3{margin:0 0 4px;font-size:22px}#gmOv .over .big{font:900 56px/1.1 Inter,sans-serif}
+#gmOv .over .btn{display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;min-height:48px;margin-top:10px;font-size:16px}
+@keyframes gmPulse{from{opacity:.5}to{opacity:1}}
+</style>
+<script>
+window.peGame=(function(){
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+  let S=null,HOST=null,board='batch';
+  const rpc=async(fn,args)=>{const r=await paceCloud.rpc(fn,args||{});if(r.error)throw new Error(r.error.message);return r.data};
+
+  async function open(el){
+    HOST=el;el.innerHTML='<div class="gm-card"><p class="muted">Loading…</p></div>';
+    try{S=await rpc('pace_game_state',{p_game:'stack'})}catch(e){el.innerHTML=`<div class="gm-card"><p class="muted">${esc(e.message)}</p></div>`;return}
+    paint();
+  }
+  function paint(){
+    const el=HOST;if(!el)return;
+    if(!S||!S.ok){el.innerHTML=`<div class="gm-card"><p class="muted">${esc((S&&S.error)||'Games are for students.')}</p></div>`;return}
+    const L=(board==='batch'?S.batch:S.all)||[];
+    const left=S.left||0,ends=S.week_ends?new Date(S.week_ends):null;
+    el.innerHTML=`<div class="gm-card"><div class="gm-hero"><div class="gm-ico">🧱</div><div><h2>Stack Tower</h2><p>Tap to drop each block on the tower. Whatever hangs over the edge gets cut off. How high can you go?</p></div></div>
+      <div class="gm-stats"><div><b>${S.week_best!=null?esc(S.week_best):'–'}</b><span>Your best this week</span></div><div><b>${S.my_rank?'#'+esc(S.my_rank):'–'}</b><span>Rank in your batch</span></div><div><b>${mmss(left)}</b><span>Play time left today</span></div></div>
+      ${left>0?'<button type="button" class="btn primary gm-play" data-play>▶ Play</button>':`<div class="gm-lock">⏳ You’ve used today’s 15 minutes of games.<br>Come back tomorrow — your time resets at midnight.</div>`}
+      <p class="muted" style="font-size:11.5px;margin:10px 0 0;text-align:center">15 minutes of play a day · all-time best ${S.best!=null?esc(S.best):'–'}</p></div>
+      <div class="gm-card"><h3 style="margin:0 0 6px;font-size:16px">🏆 This week’s leaderboard</h3>
+      <div class="gm-tabs pe-filter"><button type="button" class="pe-chip${board==='batch'?' act':''}" data-b="batch">My batch</button><button type="button" class="pe-chip${board==='all'?' act':''}" data-b="all">All PACE</button></div>
+      ${L.length?L.map((x,i)=>`<div class="gm-row${x.me?' me':''}"><span class="r">${['🥇','🥈','🥉'][i]||i+1}</span><span class="n">${esc(x.n)}${x.me?' (you)':''}${x.b?`<small>${esc(x.b)}</small>`:''}</span><span class="s">${esc(x.s)}</span></div>`).join(''):'<p class="muted" style="font-size:13px">No scores yet this week — be the first!</p>'}
+      ${ends?`<p class="muted" style="font-size:11.5px;margin:10px 0 0">New week starts ${esc(ends.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'short'}))}. Top 3 each week get a 🏆.</p>`:''}</div>`;
+    el.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{board=b.dataset.b;paint()});
+    const p=el.querySelector('[data-play]');if(p)p.onclick=()=>play();
+  }
+
+  /* ---------- the game ---------- */
+  function play(){
+    let left=S.left||0;if(left<=0)return;
+    const ov=document.createElement('div');ov.id='gmOv';
+    ov.innerHTML=`<canvas></canvas><div class="hud"><button type="button" class="x" aria-label="Close">✕</button><span class="tm">⏱ ${mmss(left)}</span><div class="sc">0</div></div><div class="perfect">Perfect! ✨</div><div class="hint">Tap to drop the block</div>`;
+    document.body.appendChild(ov);const prevOv=document.body.style.overflow;document.body.style.overflow='hidden';
+    const cv=ov.querySelector('canvas'),cx=cv.getContext('2d'),DPR=Math.min(2,window.devicePixelRatio||1);let W=0,H=0;
+    const size=()=>{W=cv.clientWidth;H=cv.clientHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0)};size();addEventListener('resize',size);
+    const scEl=ov.querySelector('.sc'),tmEl=ov.querySelector('.tm'),pf=ov.querySelector('.perfect'),hint=ov.querySelector('.hint');
+    const BH=0.32;                                    // block height (world units); base block 3 x 3
+    let stack,cur,falls,score,dir,speed,camY,combo,state,hue0,raf=0,lastT=0,played=0,unsent=0,tickT=0,closed=false;
+    const reset=()=>{hue0=Math.random()*360;stack=[{x:0,z:0,w:3,d:3,y:0,h:hue0}];falls=[];score=0;combo=0;dir=0;speed=2.2;camY=0;spawn();state='play';scEl.textContent='0'};
+    const spawn=()=>{const t=stack[stack.length-1];dir=1-dir;cur={x:dir===0?-4.5:t.x,z:dir===1?-4.5:t.z,w:t.w,d:t.d,y:t.y+BH,h:(hue0+stack.length*7)%360,v:speed}};
+    /* isometric drawing */
+    const K=()=>Math.min(W,H*0.75)/7.2;
+    const P=(x,y,z)=>{const k=K();return[W/2+(x-z)*k*.866,H*.62+(x+z)*k*.5-(y-camY)*k]};
+    const col=(h,l)=>`hsl(${h},62%,${l}%)`;
+    function box(b,alpha){
+      const x0=b.x-b.w/2,x1=b.x+b.w/2,z0=b.z-b.d/2,z1=b.z+b.d/2,y0=b.y,y1=b.y+BH;cx.globalAlpha=alpha==null?1:alpha;
+      const f=(pts,c)=>{cx.beginPath();pts.forEach((p,i)=>{const q=P(...p);i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1])});cx.closePath();cx.fillStyle=c;cx.fill()};
+      f([[x1,y0,z0],[x1,y0,z1],[x1,y1,z1],[x1,y1,z0]],col(b.h,42));     // right side (x+)
+      f([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],col(b.h,52));     // left side (z+)
+      f([[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]],col(b.h,66));     // top
+      cx.globalAlpha=1}
+    function draw(){
+      const h=(hue0+stack.length*7)%360,g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,`hsl(${h},45%,22%)`);g.addColorStop(1,`hsl(${(h+40)%360},50%,10%)`);
+      cx.fillStyle=g;cx.fillRect(0,0,W,H);
+      const from=Math.max(0,stack.length-40);for(let i=from;i<stack.length;i++)box(stack[i]);
+      if(cur&&state==='play')box(cur);
+      falls.forEach(b=>box(b,Math.max(0,b.a)));
+    }
+    function drop(){
+      if(state!=='play')return;hint.style.display='none';
+      const t=stack[stack.length-1],ax=dir===0?'x':'z',sz=dir===0?'w':'d',delta=cur[ax]-t[ax],over=t[sz]-Math.abs(delta);
+      if(over<=0){falls.push(Object.assign({},cur,{vy:0,a:1}));cur=null;return gameOver()}
+      if(Math.abs(delta)<0.06){cur[ax]=t[ax];combo++;if(combo>=3&&cur[sz]<3){cur[sz]=Math.min(3,cur[sz]+0.12)}
+        pf.textContent=combo>=3?`Perfect ×${combo}! ✨`:'Perfect! ✨';pf.classList.add('on');setTimeout(()=>pf.classList.remove('on'),550);try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}}
+      else{combo=0;const cut=Math.abs(delta),keep=Object.assign({},cur);keep[sz]=over;keep[ax]=t[ax]+delta/2;
+        const piece=Object.assign({},cur,{vy:0,a:1});piece[sz]=cut;piece[ax]=delta>0?keep[ax]+over/2+cut/2:keep[ax]-over/2-cut/2;falls.push(piece);cur=keep}
+      stack.push({x:cur.x,z:cur.z,w:cur.w,d:cur.d,y:cur.y,h:cur.h});score++;scEl.textContent=score;speed=Math.min(6,2.2+score*0.07);spawn()}
+    let saving=null;
+    async function gameOver(){
+      state='over';flush();
+      const sc=score;let res=null;
+      saving=rpc('pace_game_score',{p_score:sc,p_game:'stack'}).then(r=>{res=r;if(r&&r.ok)S=r}).catch(()=>{});
+      const best=Math.max(S.week_best||0,0),isBest=sc>0&&sc>best;
+      await new Promise(r=>setTimeout(r,700));if(closed)return;
+      await saving;
+      if(isBest&&window.paceConfetti)paceConfetti(`🏆 New best this week: ${sc}!`);
+      const lft=(S&&S.left!=null)?Math.min(left,S.left):left;left=lft;
+      const o=document.createElement('div');o.className='over';
+      o.innerHTML=`<div><h3>${sc>=best&&sc>0?'Great tower! 🎉':'Tower fell! 🧱'}</h3><div class="big">${sc}</div><p class="muted" style="margin:4px 0 0">Best this week: ${esc(S.week_best!=null?S.week_best:sc)}${S.my_rank?' · Rank #'+esc(S.my_rank)+' in your batch':''}</p>
+        <p class="muted" style="margin:6px 0 0;font-size:13px">⏱ ${mmss(lft)} of play left today</p>
+        ${lft>0?'<button type="button" class="btn primary" data-again>▶ Play again</button>':'<p style="margin:12px 0 0;font-weight:700">⏳ That’s today’s 15 minutes. See you tomorrow!</p>'}<button type="button" class="btn ghost" data-close>Leaderboard</button></div>`;
+      ov.appendChild(o);
+      const a=o.querySelector('[data-again]');if(a)a.onclick=e=>{e.stopPropagation();o.remove();hint.style.display='';reset()};
+      o.querySelector('[data-close]').onclick=e=>{e.stopPropagation();close()};
+    }
+    /* play time: counted only while a game is running, sent to the server every 10 seconds */
+    function flush(){if(unsent<1)return;const s=Math.round(unsent);unsent-=s;rpc('pace_game_tick',{p_secs:s}).then(l=>{if(typeof l==='number')left=Math.min(left,l)}).catch(()=>{unsent+=s})}
+    function timeUp(){if(state!=='play')return;cur&&falls.push(Object.assign({},cur,{vy:0,a:1}));cur=null;gameOver()}
+    function loop(t){if(closed)return;const dt=Math.min(.05,(t-(lastT||t))/1000);lastT=t;
+      if(state==='play'&&!document.hidden){left-=dt;unsent+=dt;tickT+=dt;if(tickT>=10){tickT=0;flush()}
+        tmEl.textContent='⏱ '+mmss(left);if(left<=0){left=0;timeUp()}
+        if(cur){const ax=dir===0?'x':'z';cur[ax]+=cur.v*dt;if(cur[ax]>4.5||cur[ax]<-4.5){cur.v=-cur.v;cur[ax]=Math.max(-4.5,Math.min(4.5,cur[ax]))}}}
+      const target=Math.max(0,(stack.length-6)*BH);camY+=(target-camY)*Math.min(1,dt*4);
+      falls.forEach(b=>{b.vy+=dt*9;b.y-=b.vy*dt;b.a-=dt*.8});falls=falls.filter(b=>b.a>0);
+      draw();raf=requestAnimationFrame(loop)}
+    const onTap=e=>{if(e.target.closest('.x')||e.target.closest('.over'))return;e.preventDefault();drop()};
+    ov.addEventListener('pointerdown',onTap);
+    const key=e=>{if(e.code==='Space'||e.key==='Enter'){e.preventDefault();drop()}else if(e.key==='Escape')close()};document.addEventListener('keydown',key);
+    const vis=()=>{if(document.hidden)flush();lastT=0};document.addEventListener('visibilitychange',vis);
+    function close(){if(closed)return;closed=true;flush();cancelAnimationFrame(raf);removeEventListener('resize',size);document.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',vis);
+      ov.remove();document.body.style.overflow=prevOv;setTimeout(()=>{rpc('pace_game_state',{p_game:'stack'}).then(r=>{S=r;paint()}).catch(()=>paint())},400)}
+    ov.querySelector('.x').onclick=e=>{e.stopPropagation();if(state==='play'&&score>0){state='over';gameOver()}else close()};
+    reset();raf=requestAnimationFrame(loop);
+  }
+  return open;
+})();
+</script>
 <!-- ===== PACE in-app Back button (works with iPad swipe-back and phone back key too) ===== -->
 <style id="pace-back-css">
 .pace-back{display:none;align-items:center;gap:4px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;
@@ -6397,8 +6537,8 @@ async function member(user,role){
     /* students and parents get the dark look unless they picked light themselves (Me → Light / dark mode) */
     if(!window.__peDarkSet){window.__peDarkSet=1;let m=null;try{m=localStorage.getItem('pace-member-theme')}catch(_){}
       const want=m||'dark';if(document.documentElement.dataset.theme!==want){document.documentElement.setAttribute('data-theme',want);document.documentElement.style.colorScheme=want}}
-    V.innerHTML=top+`${tt0?homeHead():''}<div class="pg-wrap">${pageHead()}${tt0&&window.PM?'<div id="pgAN"></div>':''}${tab==='xn'&&window.PXN?'<div id="pgXN">'+(PXN.html(user.id,FG)||'<div class="hm-empty">No exam notices right now.</div>')+'</div>':''}<div class="pe-filter pg-tabs">${chip('tt','📅 Timetable')}${chip('hw','📝 Homework'+(up.length?' <i class="pg-cnt">'+up.length+'</i>':''))}${chip('mat','📚 Materials')}${chip('tst','✍️ Tests')}${window.PM?chip('res','🏅 Results'):''}${isStu?chip('mist','🎯 Mistakes'):''}${window.peDoctor&&(role==='student'||role==='parent')?chip('doc','🩺 Exam Doctor'):''}${isStu?chip('dbt','❓ Doubts'):''}${isStu?chip('fx','🧮 Formulas'):''}</div>${tab==='tt'||tab==='home'?'<div id="pgDoubt">'+doubtHTML()+'</div>':''}${tab==='hw'?homework():tab==='mat'?materials():tab==='tst'?'<div id="pgTests"></div>':tab==='mist'?'<div id="pgMist"></div>':tab==='doc'?'<div id="pgDoc"></div>':tab==='dbt'?'<div id="pgDbt"></div>':tab==='res'?'<div id="pgRes"></div>':tab==='focus'?'<div id="pgFocus"></div>':tab==='ncert'?'<div id="pgNcert"></div>':tab==='fx'?formulas():tab==='home'?homeBody():tab==='study'?studyHub():tab==='me'?meView():tab==='xn'?'':(isStu?fxTeaser():'')+timetable()}</div>${navHTML()}`;
-    $('pgOut').onclick=signOut;if(tab==='mat'&&window.PLIB&&role==='student')PLIB.student($('pgLib'),user);if(tab==='mat'&&window.JEELIB&&role==='student')JEELIB.student($('pgJee'),user);if(tab==='tst'&&window.peTests)window.peTests($('pgTests'),user,role);if(tab==='mist'&&window.peMistakes)window.peMistakes($('pgMist'),user,role);if(tab==='doc'&&window.peDoctor)window.peDoctor($('pgDoc'),user,role);if(tab==='focus'&&window.peFocus)window.peFocus($('pgFocus'),user,role);if(tab==='ncert'&&window.peNCERT)window.peNCERT($('pgNcert'),P);if(tab==='res'&&window.PM)PM.myResults($('pgRes')).catch(e=>{$('pgRes').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='dbt'&&window.PM)PM.studentDoubts($('pgDbt'),user).catch(e=>{$('pgDbt').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='fx')typeset();window.__pgPop=t=>{tab=t;window.__pgTab=t;if(t==='fx'){fday=todayStr();fmode='day'}paint()};if(window.paceNav)paceNav.refresh();if(isStu&&window.peQuizBanner&&$('pgQB'))peQuizBanner($('pgQB'),user);if(window.PM){PM.annCard($('pgAN'));if(isStu){PM.dppCard($('pgDPP'),user);const sc=$('pgScan');if(sc)sc.onclick=()=>PM.scan()}else if($('pgWR'))PM.parentReport($('pgWR')).catch(()=>{})}if(window.PXN&&$('pgXN'))PXN.bind($('pgXN'),user.id);if(window.paceDiwali)setTimeout(()=>paceDiwali(String((P&&P.name)||'').trim().split(/\s+/)[0]),400);if(window.PNS&&$('pgNotif'))PNS.mount($('pgNotif'),{role,url:location.pathname});
+    V.innerHTML=top+`${tt0?homeHead():''}<div class="pg-wrap">${pageHead()}${tt0&&window.PM?'<div id="pgAN"></div>':''}${tab==='xn'&&window.PXN?'<div id="pgXN">'+(PXN.html(user.id,FG)||'<div class="hm-empty">No exam notices right now.</div>')+'</div>':''}<div class="pe-filter pg-tabs">${chip('tt','📅 Timetable')}${chip('hw','📝 Homework'+(up.length?' <i class="pg-cnt">'+up.length+'</i>':''))}${chip('mat','📚 Materials')}${chip('tst','✍️ Tests')}${window.PM?chip('res','🏅 Results'):''}${isStu?chip('mist','🎯 Mistakes'):''}${window.peDoctor&&(role==='student'||role==='parent')?chip('doc','🩺 Exam Doctor'):''}${isStu?chip('dbt','❓ Doubts'):''}${isStu?chip('fx','🧮 Formulas'):''}${isStu&&window.peGame?chip('game','🎮 Games'):''}</div>${tab==='tt'||tab==='home'?'<div id="pgDoubt">'+doubtHTML()+'</div>':''}${tab==='hw'?homework():tab==='mat'?materials():tab==='tst'?'<div id="pgTests"></div>':tab==='mist'?'<div id="pgMist"></div>':tab==='doc'?'<div id="pgDoc"></div>':tab==='dbt'?'<div id="pgDbt"></div>':tab==='res'?'<div id="pgRes"></div>':tab==='focus'?'<div id="pgFocus"></div>':tab==='game'?'<div id="pgGame"></div>':tab==='ncert'?'<div id="pgNcert"></div>':tab==='fx'?formulas():tab==='home'?homeBody():tab==='study'?studyHub():tab==='me'?meView():tab==='xn'?'':(isStu?fxTeaser():'')+timetable()}</div>${navHTML()}`;
+    $('pgOut').onclick=signOut;if(tab==='mat'&&window.PLIB&&role==='student')PLIB.student($('pgLib'),user);if(tab==='mat'&&window.JEELIB&&role==='student')JEELIB.student($('pgJee'),user);if(tab==='tst'&&window.peTests)window.peTests($('pgTests'),user,role);if(tab==='mist'&&window.peMistakes)window.peMistakes($('pgMist'),user,role);if(tab==='doc'&&window.peDoctor)window.peDoctor($('pgDoc'),user,role);if(tab==='focus'&&window.peFocus)window.peFocus($('pgFocus'),user,role);if(tab==='game'&&window.peGame)window.peGame($('pgGame'));if(tab==='ncert'&&window.peNCERT)window.peNCERT($('pgNcert'),P);if(tab==='res'&&window.PM)PM.myResults($('pgRes')).catch(e=>{$('pgRes').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='dbt'&&window.PM)PM.studentDoubts($('pgDbt'),user).catch(e=>{$('pgDbt').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='fx')typeset();window.__pgPop=t=>{tab=t;window.__pgTab=t;if(t==='fx'){fday=todayStr();fmode='day'}paint()};if(window.paceNav)paceNav.refresh();if(isStu&&window.peQuizBanner&&$('pgQB'))peQuizBanner($('pgQB'),user);if(window.PM){PM.annCard($('pgAN'));if(isStu){PM.dppCard($('pgDPP'),user);const sc=$('pgScan');if(sc)sc.onclick=()=>PM.scan()}else if($('pgWR'))PM.parentReport($('pgWR')).catch(()=>{})}if(window.PXN&&$('pgXN'))PXN.bind($('pgXN'),user.id);if(window.paceDiwali)setTimeout(()=>paceDiwali(String((P&&P.name)||'').trim().split(/\s+/)[0]),400);if(window.PNS&&$('pgNotif'))PNS.mount($('pgNotif'),{role,url:location.pathname});
   }
   V.onclick=e=>{
     const pf=e.target.closest('[data-pfold]');if(pf){window.__peFold=window.__peFold===pf.dataset.pfold?'':pf.dataset.pfold;paint();return}
