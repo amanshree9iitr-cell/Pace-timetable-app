@@ -4177,29 +4177,29 @@ window.peGame=(function(){
       clouds=Array.from({length:7},()=>({x:R()*W,y:H*(R()*.9),s:.5+R(),v:6+R()*14}));stars=Array.from({length:70},()=>({x:R()*W,y:R()*H,r:.5+R()*1.4,p:R()*6}));
       scEl.textContent='0';lvEl.textContent='❤️❤️❤️';newHang()};
     const top=()=>tower[tower.length-1];
-    const newHang=()=>{hang={h:HUES[(floors+1)%HUES.length],win:R()<.5}};
+    let wind=0;const newHang=()=>{hang={h:HUES[(floors+1)%HUES.length],win:R()<.5};wind=floors>=8&&R()<Math.min(.7,.25+floors*.015)?(R()<.5?-1:1)*(40+Math.min(110,floors*3)+R()*40):0};
     /* the crane: rope from a trolley that drifts a little; the block swings like a pendulum */
-    const crane=()=>{const lvl=Math.min(floors,40),w=1.7+lvl*0.045,amp=0.55+Math.min(.25,lvl*0.008),drift=Math.sin(T*0.35)*Math.min(W*0.12,lvl*3);
+    const crane=()=>{const lvl=Math.min(floors,50),w=2.5+lvl*0.07,amp=0.68+Math.min(.27,lvl*0.012),dr=Math.min(W*0.24,W*0.06+lvl*W*0.006),drift=Math.sin(T*(0.6+lvl*0.02))*dr;
       const px=W/2+drift,py=Math.max(150,H*0.17),L=H*0.15,a=amp*Math.sin(T*w+ang0),da=amp*w*Math.cos(T*w+ang0);
-      return{px,py,L,a,bx:px+L*Math.sin(a),by:py+L*Math.cos(a)+BH/2,vx:L*da*Math.cos(a)+Math.cos(T*0.35)*0.35*Math.min(W*0.12,lvl*3)}};
-    const towerSway=()=>{const n=tower.length;return Math.sin(T*1.25)*sway};
+      return{px,py,L,a,bx:px+L*Math.sin(a),by:py+L*Math.cos(a)+BH/2,vx:L*da*Math.cos(a)+Math.cos(T*(0.6+lvl*0.02))*(0.6+lvl*0.02)*dr}};
+    const towerSway=()=>Math.sin(T*(1.25+floors*0.02))*sway;
     const swayAt=i=>{const n=Math.max(1,tower.length-1);return towerSway()*Math.pow(i/n,1.6)};
     function drop(){if(state!=='play'||fall||!hang)return;hint.style.display='none';
-      const c=crane();fall={x:c.bx,ys:c.by,y:null,vx:c.vx,vy:0,h:hang.h,win:hang.win,rot:0,vr:0};
+      const c=crane();fall={x:c.bx,ys:c.by,y:null,vx:c.vx+wind,vy:0,h:hang.h,win:hang.win,rot:0,vr:0};
       fall.y=ground()-fall.ys+camY+BH/2;   // convert the screen position to the world (y = bottom of the block)
       fall.y-=BH;hang=null}
     function land(){
       const t=top(),tx=t.x+swayAt(tower.length-1),dx=fall.x-tx,over=(t.w+BW)/2-Math.abs(dx);
-      if(Math.abs(dx)>BW*0.62||over<BW*0.35){   // missed or hanging too far: it tips off
+      if(Math.abs(dx)>BW*0.42||over<BW*0.55){   // missed or hanging too far: it tips off
         debris.push({x:fall.x,y:fall.y,vx:(dx>0?1:-1)*120+fall.vx*.3,vy:120,rot:0,vr:(dx>0?1:-1)*4,h:fall.h,win:fall.win});
         fall=null;lives--;lvEl.textContent='❤️'.repeat(Math.max(0,lives))+'🖤'.repeat(3-Math.max(0,lives));shake=10;combo=0;
         try{navigator.vibrate&&navigator.vibrate(60)}catch(_){}
         if(lives<=0)return gameOver();
         setTimeout(()=>{if(state==='play')newHang()},450);return}
-      let x=fall.x,perfect=Math.abs(dx)<BW*0.07;
-      if(perfect){x=tx;combo++;sway=Math.max(0,sway*0.55);const bonus=combo>=3?3:2;score+=bonus;
+      let x=fall.x,perfect=Math.abs(dx)<BW*0.045;
+      if(perfect){x=tx;combo++;sway=Math.max(0,sway*0.75);const bonus=combo>=3?3:2;score+=bonus;
         pf.textContent=combo>=3?`Perfect ×${combo}! +${bonus} ✨`:`Perfect! +${bonus} ✨`;pf.classList.add('on');setTimeout(()=>pf.classList.remove('on'),600);try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}}
-      else{combo=0;score+=1;sway=Math.min(BW*0.45,sway+Math.abs(dx)*0.28)}
+      else{combo=0;score+=1;sway=Math.min(BW*0.5,sway+Math.abs(dx)*0.5+BW*0.015)}
       tower.push({x:x-swayAt(tower.length),y:fall.y,h:fall.h,w:BW,win:fall.win,sq:1});floors++;fall=null;shake=perfect?0:3;
       scEl.textContent=score;camT=Math.max(0,(floors-3)*BH);
       setTimeout(()=>{if(state==='play')newHang()},260)}
@@ -4235,6 +4235,8 @@ window.peGame=(function(){
       if(hang&&state==='play'){cx.strokeStyle='#1f2937';cx.lineWidth=2;cx.beginPath();cx.moveTo(c.px,c.py);cx.lineTo(c.bx,c.by-BH/2);cx.stroke();
         cx.save();cx.translate(c.bx,c.by);cx.rotate(c.a*0.9);const h=hang.h;cx.fillStyle=`hsl(${h},55%,48%)`;cx.fillRect(-BW/2,-BH/2,BW,BH);cx.fillStyle=`hsl(${h},60%,62%)`;cx.fillRect(-BW/2,-BH/2,BW,5);
         cx.fillStyle='#fde68a';for(let i=0;i<3;i++)cx.fillRect(-BW/2+BW*0.1+i*BW*0.3,-BH*0.22,BW*0.16,BH*0.42);cx.restore()}
+      if(wind&&hang&&state==='play'){cx.font='bold 15px Inter,sans-serif';cx.textAlign='center';cx.fillStyle=floors>25?'#e2e8f0':'#0f172a';
+        cx.fillText(wind>0?'💨 wind →':'← wind 💨',W/2,c.py+c.L+BH+34);cx.textAlign='start'}
     }
     let saving=null;
     async function gameOver(){
