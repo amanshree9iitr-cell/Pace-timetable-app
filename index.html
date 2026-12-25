@@ -4116,8 +4116,9 @@ window.paceConfetti=function(msg){
 #gmOv{position:fixed;inset:0;z-index:100006;background:linear-gradient(180deg,#0f172a,#1e1b4b);touch-action:none;-webkit-user-select:none;user-select:none}
 #gmOv canvas{position:absolute;inset:0;width:100%;height:100%}
 #gmOv .hud{position:absolute;left:0;right:0;top:max(12px,env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center;padding:0 14px;color:#fff;pointer-events:none}
-#gmOv .hud .sc{font:900 54px/1 Inter,system-ui,sans-serif;text-shadow:0 4px 20px rgba(0,0,0,.4);position:absolute;left:0;right:0;text-align:center;top:44px}
+#gmOv .hud .sc{font:900 50px/1 Inter,system-ui,sans-serif;text-shadow:0 3px 14px rgba(0,0,0,.35);position:absolute;left:0;right:0;text-align:center;top:52px}
 #gmOv .hud .tm{font:800 14px Inter,sans-serif;background:rgba(255,255,255,.14);padding:6px 11px;border-radius:999px}
+#gmOv .hud .lv{font-size:17px;letter-spacing:1px;margin-left:auto;margin-right:10px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.3))}
 #gmOv .x{pointer-events:auto;border:0;background:rgba(255,255,255,.14);color:#fff;width:40px;height:40px;border-radius:12px;font-size:18px}
 #gmOv .hint{position:absolute;left:0;right:0;bottom:max(40px,env(safe-area-inset-bottom));text-align:center;color:#e2e8f0;font:700 16px Inter,sans-serif;animation:gmPulse 1.2s ease-in-out infinite alternate;pointer-events:none}
 #gmOv .perfect{position:absolute;left:0;right:0;top:34%;text-align:center;color:#fde68a;font:900 26px Inter,sans-serif;opacity:0;transition:opacity .2s,transform .5s;pointer-events:none}
@@ -4145,7 +4146,7 @@ window.peGame=(function(){
     if(!S||!S.ok){el.innerHTML=`<div class="gm-card"><p class="muted">${esc((S&&S.error)||'Games are for students.')}</p></div>`;return}
     const L=(board==='batch'?S.batch:S.all)||[];
     const left=S.left||0,ends=S.week_ends?new Date(S.week_ends):null;
-    el.innerHTML=`<div class="gm-card"><div class="gm-hero"><div class="gm-ico">🧱</div><div><h2>Stack Tower</h2><p>Tap to drop each block on the tower. Whatever hangs over the edge gets cut off. How high can you go?</p></div></div>
+    el.innerHTML=`<div class="gm-card"><div class="gm-hero"><div class="gm-ico">🏗️</div><div><h2>Stack Tower</h2><p>A block swings from the crane — tap to drop it onto your tower. Perfect drops score extra; miss 3 times and it’s over. How high can you build?</p></div></div>
       <div class="gm-stats"><div><b>${S.week_best!=null?esc(S.week_best):'–'}</b><span>Your best this week</span></div><div><b>${S.my_rank?'#'+esc(S.my_rank):'–'}</b><span>Rank in your batch</span></div><div><b>${mmss(left)}</b><span>Play time left today</span></div></div>
       ${left>0?'<button type="button" class="btn primary gm-play" data-play>▶ Play</button>':`<div class="gm-lock">⏳ You’ve used today’s 15 minutes of games.<br>Come back tomorrow — your time resets at midnight.</div>`}
       <p class="muted" style="font-size:11.5px;margin:10px 0 0;text-align:center">15 minutes of play a day · all-time best ${S.best!=null?esc(S.best):'–'}</p></div>
@@ -4157,58 +4158,96 @@ window.peGame=(function(){
     const p=el.querySelector('[data-play]');if(p)p.onclick=()=>play();
   }
 
-  /* ---------- the game ---------- */
+  /* ---------- the game: a block swings from the crane; tap to drop it onto the tower ---------- */
   function play(){
     let left=S.left||0;if(left<=0)return;
     const ov=document.createElement('div');ov.id='gmOv';
-    ov.innerHTML=`<canvas></canvas><div class="hud"><button type="button" class="x" aria-label="Close">✕</button><span class="tm">⏱ ${mmss(left)}</span><div class="sc">0</div></div><div class="perfect">Perfect! ✨</div><div class="hint">Tap to drop the block</div>`;
+    ov.innerHTML=`<canvas></canvas><div class="hud"><button type="button" class="x" aria-label="Close">✕</button><span class="lv">❤️❤️❤️</span><span class="tm">⏱ ${mmss(left)}</span><div class="sc">0</div></div><div class="perfect">Perfect! ✨</div><div class="hint">Tap to drop the block</div>`;
     document.body.appendChild(ov);const prevOv=document.body.style.overflow;document.body.style.overflow='hidden';
     const cv=ov.querySelector('canvas'),cx=cv.getContext('2d'),DPR=Math.min(2,window.devicePixelRatio||1);let W=0,H=0;
     const size=()=>{W=cv.clientWidth;H=cv.clientHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0)};size();addEventListener('resize',size);
-    const scEl=ov.querySelector('.sc'),tmEl=ov.querySelector('.tm'),pf=ov.querySelector('.perfect'),hint=ov.querySelector('.hint');
-    const BH=0.32;                                    // block height (world units); base block 3 x 3
-    let stack,cur,falls,score,dir,speed,camY,combo,state,hue0,raf=0,lastT=0,played=0,unsent=0,tickT=0,closed=false;
-    const reset=()=>{hue0=Math.random()*360;stack=[{x:0,z:0,w:3,d:3,y:0,h:hue0}];falls=[];score=0;combo=0;dir=0;speed=2.2;camY=0;spawn();state='play';scEl.textContent='0'};
-    const spawn=()=>{const t=stack[stack.length-1];dir=1-dir;cur={x:dir===0?-4.5:t.x,z:dir===1?-4.5:t.z,w:t.w,d:t.d,y:t.y+BH,h:(hue0+stack.length*7)%360,v:speed}};
-    /* isometric drawing */
-    const K=()=>Math.min(W,H*0.75)/7.2;
-    const P=(x,y,z)=>{const k=K();return[W/2+(x-z)*k*.866,H*.62+(x+z)*k*.5-(y-camY)*k]};
-    const col=(h,l)=>`hsl(${h},62%,${l}%)`;
-    function box(b,alpha){
-      const x0=b.x-b.w/2,x1=b.x+b.w/2,z0=b.z-b.d/2,z1=b.z+b.d/2,y0=b.y,y1=b.y+BH;cx.globalAlpha=alpha==null?1:alpha;
-      const f=(pts,c)=>{cx.beginPath();pts.forEach((p,i)=>{const q=P(...p);i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1])});cx.closePath();cx.fillStyle=c;cx.fill()};
-      f([[x1,y0,z0],[x1,y0,z1],[x1,y1,z1],[x1,y1,z0]],col(b.h,42));     // right side (x+)
-      f([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],col(b.h,52));     // left side (z+)
-      f([[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]],col(b.h,66));     // top
-      cx.globalAlpha=1}
+    const scEl=ov.querySelector('.sc'),tmEl=ov.querySelector('.tm'),lvEl=ov.querySelector('.lv'),pf=ov.querySelector('.perfect'),hint=ov.querySelector('.hint');
+    const R=Math.random;
+    let BW,BH,tower,hang,fall,debris,score,floors,lives,combo,camY,camT,state,T,sway,ang0,raf=0,lastT=0,unsent=0,tickT=0,closed=false,clouds,stars,shake=0;
+    const dims=()=>{BW=Math.min(W*0.34,150);BH=BW*0.62};
+    const ground=()=>H*0.86;
+    const sx=(x)=>x, sy=(y)=>ground()-(y-camY);           // world y grows upward from the ground
+    const HUES=[205,340,28,150,265,10,185,45];
+    const reset=()=>{dims();tower=[{x:W/2,y:0,h:HUES[0],w:BW*1.15}];fall=null;debris=[];score=0;floors=0;lives=3;combo=0;camY=0;camT=0;state='play';T=0;sway=0;ang0=R()*6;
+      clouds=Array.from({length:7},()=>({x:R()*W,y:H*(R()*.9),s:.5+R(),v:6+R()*14}));stars=Array.from({length:70},()=>({x:R()*W,y:R()*H,r:.5+R()*1.4,p:R()*6}));
+      scEl.textContent='0';lvEl.textContent='❤️❤️❤️';newHang()};
+    const top=()=>tower[tower.length-1];
+    const newHang=()=>{hang={h:HUES[(floors+1)%HUES.length],win:R()<.5}};
+    /* the crane: rope from a trolley that drifts a little; the block swings like a pendulum */
+    const crane=()=>{const lvl=Math.min(floors,40),w=1.7+lvl*0.045,amp=0.55+Math.min(.25,lvl*0.008),drift=Math.sin(T*0.35)*Math.min(W*0.12,lvl*3);
+      const px=W/2+drift,py=Math.max(150,H*0.17),L=H*0.15,a=amp*Math.sin(T*w+ang0),da=amp*w*Math.cos(T*w+ang0);
+      return{px,py,L,a,bx:px+L*Math.sin(a),by:py+L*Math.cos(a)+BH/2,vx:L*da*Math.cos(a)+Math.cos(T*0.35)*0.35*Math.min(W*0.12,lvl*3)}};
+    const towerSway=()=>{const n=tower.length;return Math.sin(T*1.25)*sway};
+    const swayAt=i=>{const n=Math.max(1,tower.length-1);return towerSway()*Math.pow(i/n,1.6)};
+    function drop(){if(state!=='play'||fall||!hang)return;hint.style.display='none';
+      const c=crane();fall={x:c.bx,ys:c.by,y:null,vx:c.vx,vy:0,h:hang.h,win:hang.win,rot:0,vr:0};
+      fall.y=ground()-fall.ys+camY+BH/2;   // convert the screen position to the world (y = bottom of the block)
+      fall.y-=BH;hang=null}
+    function land(){
+      const t=top(),tx=t.x+swayAt(tower.length-1),dx=fall.x-tx,over=(t.w+BW)/2-Math.abs(dx);
+      if(Math.abs(dx)>BW*0.62||over<BW*0.35){   // missed or hanging too far: it tips off
+        debris.push({x:fall.x,y:fall.y,vx:(dx>0?1:-1)*120+fall.vx*.3,vy:120,rot:0,vr:(dx>0?1:-1)*4,h:fall.h,win:fall.win});
+        fall=null;lives--;lvEl.textContent='❤️'.repeat(Math.max(0,lives))+'🖤'.repeat(3-Math.max(0,lives));shake=10;combo=0;
+        try{navigator.vibrate&&navigator.vibrate(60)}catch(_){}
+        if(lives<=0)return gameOver();
+        setTimeout(()=>{if(state==='play')newHang()},450);return}
+      let x=fall.x,perfect=Math.abs(dx)<BW*0.07;
+      if(perfect){x=tx;combo++;sway=Math.max(0,sway*0.55);const bonus=combo>=3?3:2;score+=bonus;
+        pf.textContent=combo>=3?`Perfect ×${combo}! +${bonus} ✨`:`Perfect! +${bonus} ✨`;pf.classList.add('on');setTimeout(()=>pf.classList.remove('on'),600);try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}}
+      else{combo=0;score+=1;sway=Math.min(BW*0.45,sway+Math.abs(dx)*0.28)}
+      tower.push({x:x-swayAt(tower.length),y:fall.y,h:fall.h,w:BW,win:fall.win,sq:1});floors++;fall=null;shake=perfect?0:3;
+      scEl.textContent=score;camT=Math.max(0,(floors-3)*BH);
+      setTimeout(()=>{if(state==='play')newHang()},260)}
+    /* drawing */
+    const sky=()=>{const k=Math.min(1,floors/45);   // day → sunset → night as the tower grows
+      const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t)),A=[[125,200,250],[255,170,120],[30,27,75]],B=[[224,242,254],[255,214,165],[15,23,42]];
+      const seg=k<.5?0:1,t=k<.5?k*2:(k-.5)*2,c1=mix(A[seg],A[seg+1],t),c2=mix(B[seg],B[seg+1],t);
+      const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,`rgb(${c1})`);g.addColorStop(1,`rgb(${c2})`);cx.fillStyle=g;cx.fillRect(0,0,W,H);
+      if(k>.55){cx.globalAlpha=Math.min(1,(k-.55)*3);stars.forEach(s=>{cx.fillStyle='#fff';cx.globalAlpha=Math.min(1,(k-.55)*3)*(.4+.6*Math.abs(Math.sin(T+s.p)));cx.beginPath();cx.arc(s.x,s.y,s.r,0,7);cx.fill()});cx.globalAlpha=1}
+      clouds.forEach(c=>{c.x+=c.v*0.016;if(c.x>W+80)c.x=-80;const y=((c.y+camY*0.25)%(H*1.2))-H*0.1;cx.globalAlpha=k>.7?.25:.85;cx.fillStyle='#fff';
+        cx.beginPath();cx.ellipse(c.x,y,38*c.s,14*c.s,0,0,7);cx.ellipse(c.x+22*c.s,y-8*c.s,24*c.s,14*c.s,0,0,7);cx.ellipse(c.x-20*c.s,y-4*c.s,20*c.s,11*c.s,0,0,7);cx.fill()});cx.globalAlpha=1};
+    function block(x,ybot,w,h,hue,win,rot){   // a building floor: x = centre, ybot = world bottom
+      const X=sx(x),Y=sy(ybot);cx.save();cx.translate(X,Y-h/2);if(rot)cx.rotate(rot);
+      cx.fillStyle=`hsl(${hue},55%,48%)`;cx.fillRect(-w/2,-h/2,w,h);
+      cx.fillStyle=`hsl(${hue},55%,38%)`;cx.fillRect(-w/2,h/2-6,w,6);
+      cx.fillStyle=`hsl(${hue},60%,62%)`;cx.fillRect(-w/2,-h/2,w,5);
+      const n=w>BW?4:3,ww=w*0.16,gap=(w-n*ww)/(n+1);
+      for(let i=0;i<n;i++){const lit=(win?i%2===0:i%2===1)||floors>25;cx.fillStyle=lit?'#fde68a':'rgba(15,23,42,.55)';cx.fillRect(-w/2+gap+i*(ww+gap),-h*0.22,ww,h*0.42)}
+      cx.restore()}
     function draw(){
-      const h=(hue0+stack.length*7)%360,g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,`hsl(${h},45%,22%)`);g.addColorStop(1,`hsl(${(h+40)%360},50%,10%)`);
-      cx.fillStyle=g;cx.fillRect(0,0,W,H);
-      const from=Math.max(0,stack.length-40);for(let i=from;i<stack.length;i++)box(stack[i]);
-      if(cur&&state==='play')box(cur);
-      falls.forEach(b=>box(b,Math.max(0,b.a)));
+      const sh=shake>0?(R()-.5)*shake:0;shake*=0.85;
+      sky();cx.save();cx.translate(sh,0);
+      const gy=sy(0);if(gy<H+20){cx.fillStyle='#14532d';cx.fillRect(0,gy,W,H-gy+30);cx.fillStyle='#166534';cx.fillRect(0,gy,W,8)}
+      const from=Math.max(0,tower.length-14);
+      for(let i=from;i<tower.length;i++){const b=tower[i];block(b.x+swayAt(i),b.y,b.w,BH,b.h,b.win,i?swayAt(i)*0.002:0);
+        if(i===0){cx.fillStyle='#78350f';const X=sx(b.x+swayAt(0)),Y=sy(0);cx.fillRect(X-BW*0.09,Y-BH*0.5,BW*0.18,BH*0.5)}}
+      debris.forEach(d=>block(d.x,d.y,BW,BH,d.h,d.win,d.rot));
+      if(fall)block(fall.x,fall.y,BW,BH,fall.h,fall.win,0);
+      cx.restore();
+      /* crane at the top of the screen */
+      const c=crane();cx.fillStyle='#f59e0b';cx.fillRect(0,c.py-16,W,7);cx.fillStyle='#b45309';for(let x=-((T*20)%24);x<W;x+=24){cx.fillRect(x,c.py-16,3,7)}
+      cx.fillStyle='#334155';cx.fillRect(c.px-16,c.py-12,32,12);
+      if(hang&&state==='play'){cx.strokeStyle='#1f2937';cx.lineWidth=2;cx.beginPath();cx.moveTo(c.px,c.py);cx.lineTo(c.bx,c.by-BH/2);cx.stroke();
+        cx.save();cx.translate(c.bx,c.by);cx.rotate(c.a*0.9);const h=hang.h;cx.fillStyle=`hsl(${h},55%,48%)`;cx.fillRect(-BW/2,-BH/2,BW,BH);cx.fillStyle=`hsl(${h},60%,62%)`;cx.fillRect(-BW/2,-BH/2,BW,5);
+        cx.fillStyle='#fde68a';for(let i=0;i<3;i++)cx.fillRect(-BW/2+BW*0.1+i*BW*0.3,-BH*0.22,BW*0.16,BH*0.42);cx.restore()}
     }
-    function drop(){
-      if(state!=='play')return;hint.style.display='none';
-      const t=stack[stack.length-1],ax=dir===0?'x':'z',sz=dir===0?'w':'d',delta=cur[ax]-t[ax],over=t[sz]-Math.abs(delta);
-      if(over<=0){falls.push(Object.assign({},cur,{vy:0,a:1}));cur=null;return gameOver()}
-      if(Math.abs(delta)<0.06){cur[ax]=t[ax];combo++;if(combo>=3&&cur[sz]<3){cur[sz]=Math.min(3,cur[sz]+0.12)}
-        pf.textContent=combo>=3?`Perfect ×${combo}! ✨`:'Perfect! ✨';pf.classList.add('on');setTimeout(()=>pf.classList.remove('on'),550);try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}}
-      else{combo=0;const cut=Math.abs(delta),keep=Object.assign({},cur);keep[sz]=over;keep[ax]=t[ax]+delta/2;
-        const piece=Object.assign({},cur,{vy:0,a:1});piece[sz]=cut;piece[ax]=delta>0?keep[ax]+over/2+cut/2:keep[ax]-over/2-cut/2;falls.push(piece);cur=keep}
-      stack.push({x:cur.x,z:cur.z,w:cur.w,d:cur.d,y:cur.y,h:cur.h});score++;scEl.textContent=score;speed=Math.min(6,2.2+score*0.07);spawn()}
     let saving=null;
     async function gameOver(){
-      state='over';flush();
-      const sc=score;let res=null;
-      saving=rpc('pace_game_score',{p_score:sc,p_game:'stack'}).then(r=>{res=r;if(r&&r.ok)S=r}).catch(()=>{});
+      if(state==='over')return;state='over';flush();hang=null;
+      const sc=score;
+      saving=rpc('pace_game_score',{p_score:sc,p_game:'stack'}).then(r=>{if(r&&r.ok)S=r}).catch(()=>{});
       const best=Math.max(S.week_best||0,0),isBest=sc>0&&sc>best;
-      await new Promise(r=>setTimeout(r,700));if(closed)return;
+      await new Promise(r=>setTimeout(r,900));if(closed)return;
       await saving;
       if(isBest&&window.paceConfetti)paceConfetti(`🏆 New best this week: ${sc}!`);
       const lft=(S&&S.left!=null)?Math.min(left,S.left):left;left=lft;
       const o=document.createElement('div');o.className='over';
-      o.innerHTML=`<div><h3>${sc>=best&&sc>0?'Great tower! 🎉':'Tower fell! 🧱'}</h3><div class="big">${sc}</div><p class="muted" style="margin:4px 0 0">Best this week: ${esc(S.week_best!=null?S.week_best:sc)}${S.my_rank?' · Rank #'+esc(S.my_rank)+' in your batch':''}</p>
+      o.innerHTML=`<div><h3>${isBest?'New record! 🎉':floors>=10?'Great tower! 🏙️':'Tower done! 🧱'}</h3><div class="big">${sc}</div><p class="muted" style="margin:2px 0 0">${floors} floor${floors===1?'':'s'} · best this week ${esc(S.week_best!=null?S.week_best:sc)}${S.my_rank?' · rank #'+esc(S.my_rank)+' in your batch':''}</p>
         <p class="muted" style="margin:6px 0 0;font-size:13px">⏱ ${mmss(lft)} of play left today</p>
         ${lft>0?'<button type="button" class="btn primary" data-again>▶ Play again</button>':'<p style="margin:12px 0 0;font-weight:700">⏳ That’s today’s 15 minutes. See you tomorrow!</p>'}<button type="button" class="btn ghost" data-close>Leaderboard</button></div>`;
       ov.appendChild(o);
@@ -4217,21 +4256,22 @@ window.peGame=(function(){
     }
     /* play time: counted only while a game is running, sent to the server every 10 seconds */
     function flush(){if(unsent<1)return;const s=Math.round(unsent);unsent-=s;rpc('pace_game_tick',{p_secs:s}).then(l=>{if(typeof l==='number')left=Math.min(left,l)}).catch(()=>{unsent+=s})}
-    function timeUp(){if(state!=='play')return;cur&&falls.push(Object.assign({},cur,{vy:0,a:1}));cur=null;gameOver()}
     function loop(t){if(closed)return;const dt=Math.min(.05,(t-(lastT||t))/1000);lastT=t;
-      if(state==='play'&&!document.hidden){left-=dt;unsent+=dt;tickT+=dt;if(tickT>=10){tickT=0;flush()}
-        tmEl.textContent='⏱ '+mmss(left);if(left<=0){left=0;timeUp()}
-        if(cur){const ax=dir===0?'x':'z';cur[ax]+=cur.v*dt;if(cur[ax]>4.5||cur[ax]<-4.5){cur.v=-cur.v;cur[ax]=Math.max(-4.5,Math.min(4.5,cur[ax]))}}}
-      const target=Math.max(0,(stack.length-6)*BH);camY+=(target-camY)*Math.min(1,dt*4);
-      falls.forEach(b=>{b.vy+=dt*9;b.y-=b.vy*dt;b.a-=dt*.8});falls=falls.filter(b=>b.a>0);
+      if(!document.hidden){T+=dt;
+        if(state==='play'){left-=dt;unsent+=dt;tickT+=dt;if(tickT>=10){tickT=0;flush()}tmEl.textContent='⏱ '+mmss(left);if(left<=0){left=0;fall=null;gameOver()}}
+        if(fall){fall.vy+=2600*dt;fall.y-=fall.vy*dt;fall.x+=fall.vx*dt;fall.vx*=0.99;
+          const surf=top().y+BH;if(fall.y<=surf){fall.y=surf;land()}}
+        debris.forEach(d=>{d.vy+=1800*dt;d.y-=d.vy*dt;d.x+=d.vx*dt;d.rot+=d.vr*dt});debris=debris.filter(d=>sy(d.y)<H+200);
+        camY+=(camT-camY)*Math.min(1,dt*3)}
       draw();raf=requestAnimationFrame(loop)}
     const onTap=e=>{if(e.target.closest('.x')||e.target.closest('.over'))return;e.preventDefault();drop()};
     ov.addEventListener('pointerdown',onTap);
     const key=e=>{if(e.code==='Space'||e.key==='Enter'){e.preventDefault();drop()}else if(e.key==='Escape')close()};document.addEventListener('keydown',key);
     const vis=()=>{if(document.hidden)flush();lastT=0};document.addEventListener('visibilitychange',vis);
-    function close(){if(closed)return;closed=true;flush();cancelAnimationFrame(raf);removeEventListener('resize',size);document.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',vis);
+    const rs=()=>{const o=BW;dims();if(o&&tower)tower.forEach(b=>{b.x=W/2+(b.x-W/2)})};addEventListener('resize',rs);
+    function close(){if(closed)return;closed=true;flush();cancelAnimationFrame(raf);removeEventListener('resize',size);removeEventListener('resize',rs);document.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',vis);
       ov.remove();document.body.style.overflow=prevOv;setTimeout(()=>{rpc('pace_game_state',{p_game:'stack'}).then(r=>{S=r;paint()}).catch(()=>paint())},400)}
-    ov.querySelector('.x').onclick=e=>{e.stopPropagation();if(state==='play'&&score>0){state='over';gameOver()}else close()};
+    ov.querySelector('.x').onclick=e=>{e.stopPropagation();if(state==='play'&&score>0)gameOver();else close()};
     reset();raf=requestAnimationFrame(loop);
   }
   return open;
