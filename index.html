@@ -1800,11 +1800,11 @@ function renderAIImport(view){
   fd.append('mode',document.getElementById('aiMode').value);
 
   try{
-   const resp=await fetch('https://fzgftorhxxpnihipmiix.supabase.co/functions/v1/quick-function',{
+   const resp=await fetch(PACE_CLOUD_URL+'/functions/v1/quick-function',{
     method:'POST',
     headers:{
      'Authorization':'Bearer '+((await paceCloud?.auth.getSession())?.data?.session?.access_token||''),
-     'apikey':'sb_publishable_WMyKmv0cunkBSwkkaPHtuQ_WE7rfZdb'
+     'apikey':PACE_CLOUD_KEY
     },
     body:fd
    });
@@ -2004,8 +2004,11 @@ async function paceTeacherAccounts(){
  return{data:(a.data||[]).map(r=>({user_id:r.user_id,teacher_id:r.teacher_id,teachers:byId.get(String(r.teacher_id))||null})),error:null};
 }
 /* Google sign-in and Supabase cloud backup. Local storage remains the offline fallback. */
-const PACE_CLOUD_URL='https://fzgftorhxxpnihipmiix.supabase.co';
-const PACE_CLOUD_KEY='sb_publishable_WMyKmv0cunkBSwkkaPHtuQ_WE7rfZdb';
+/* the live database is used ONLY on the live address; every other address (previews) uses the separate test database */
+const PACE_LIVE=location.hostname==='timetable-bay-five.vercel.app';
+const PACE_CLOUD_URL=PACE_LIVE?'https://fzgftorhxxpnihipmiix.supabase.co':'https://uzjlaqwvjttrjapdbofz.supabase.co';
+const PACE_CLOUD_KEY=PACE_LIVE?'sb_publishable_WMyKmv0cunkBSwkkaPHtuQ_WE7rfZdb':'sb_publishable_7Y92K0ruz-b8bs8uSzL6ow_-H92OF0C';
+if(!PACE_LIVE){const t=document.createElement('div');t.textContent='TEST COPY';t.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:4px;z-index:2147483647;background:#B42318;color:#fff;font:700 11px/1 sans-serif;padding:5px 10px;border-radius:20px;pointer-events:none';document.body.appendChild(t)}
 const PACE_GOOGLE_EMAIL='iitianspacetimetable@gmail.com';
 /* three home-screen apps on one phone (admin / ?teacher=1 / ?app=student), each with its own sign-in */
 const PACE_APP=(function(){var q=new URLSearchParams(location.search),a=q.get('app')||'',m=/[?&]teacher=1/.test(location.search)?'teacher':a;
