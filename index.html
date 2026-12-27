@@ -4099,6 +4099,14 @@ window.paceConfetti=function(msg){
 </script>
 <!-- ===== 🎮 Stack Tower: a small game for students. 15 minutes of play a day (counted on the server), weekly leaderboards ===== -->
 <style id="pace-game-css">
+.hm-dc{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:12px 14px 6px;margin:4px 0 14px}
+.hm-dc-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.hm-dc-h b{font-size:16px}.hm-dc-h span{font-size:12.5px;color:var(--muted)}
+.hm-dc-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 0;color:var(--text);font:inherit;cursor:pointer}
+.hm-dc-row>i{align-self:stretch;width:4px;border-radius:2px;background:var(--c,#378ADD);flex:none}.hm-dc-row>span:not([class]){flex:1;min-width:0}
+.hm-dc-row em{display:block;font-style:normal;font-size:12.5px;color:var(--muted)}.hm-dc-row b{display:block;font-size:14.5px;font-weight:600;line-height:1.35}.hm-dc-row small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.hm-dc-row.past{opacity:.55}.hm-dc-now,.hm-dc-done{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;flex:none}
+.hm-dc-now{background:color-mix(in srgb,#16a34a 18%,transparent);color:#22c55e}.hm-dc-done{background:color-mix(in srgb,var(--muted) 15%,transparent);color:var(--muted)}
+.hm-dc-none{border-top:1px solid var(--line);padding:12px 0;color:var(--muted);font-size:14px}
 .rd-card{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:16px;margin:0 0 14px}
 .rd-teaser{background:linear-gradient(135deg,color-mix(in srgb,#7c3aed 12%,var(--card)),color-mix(in srgb,#f59e0b 10%,var(--card)))}
 .rd-top{display:flex;gap:12px;align-items:center;margin-bottom:10px}.rd-top b{display:block;font-size:16px}.rd-top small{color:var(--muted);font-size:12.5px}
@@ -6649,11 +6657,22 @@ async function member(user,role){
     const inStudy=['study','tt','hw','mat','tst','mist','dbt','fx','ncert'].includes(tab);
     return `<nav class="hm-nav">${b('study','🏠','Home',inStudy)}${b('home','📊','Progress',tab==='home')}${isStu?b('scan','📷','Scan',false):b('doc','🩺','Doctor',tab==='doc')}${b('res','🏅','Results',tab==='res')}${b('me','👤','Me',tab==='me')}</nav>`;
   }
+  /* Home: today's classes until 3 pm; after 3 pm tomorrow's, if it has been uploaded */
+  function dayCard(){
+    const t0=todayStr(),t1=addD(t0,1),now=new Date(),hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+    const on=d=>(P.classes||[]).filter(c=>c.date===d).sort((a,b)=>String(a.start).localeCompare(String(b.start)));
+    let d=t0,L=on(t0);if(now.getHours()>=15){const N=on(t1);if(N.length){d=t1;L=N}}
+    const nm=c=>c.isHoliday?'🎄 '+esc(c.subject||'Holiday – centre closed'):c.isCollege?'College lecture':c.isTest?esc(paceClassTitle(c)):c.isDoubt?'Doubt session':c.isPractice?esc(c.subject||'Practice'):esc(c.subject||'Class')+((i=>i?' · '+esc(i.name)+' L'+i.no:'')(chap(c)));
+    const tag=c=>{if(d!==t0)return'';const st=String(c.start||''),en=String(c.end||'');if(st<=hm&&hm<en)return'<span class="hm-dc-now">Now</span>';if(en&&en<=hm)return'<span class="hm-dc-done">Done</span>';return''};
+    const rows=L.length?L.map(c=>`<button class="hm-dc-row${d===t0&&c.end&&String(c.end)<=hm?' past':''}" style="--c:${col(c)}" data-goday="${d}"><i></i><span><em>${c.isHoliday?'Centre closed':fmt12(c.start)+' – '+fmt12(c.end)}${!c.isHoliday&&T[c.teacherId]?' · '+esc(T[c.teacherId]):''}</em><b>${nm(c)}</b>${c.note&&!c.isHoliday?`<small>Note: ${esc(c.note)}</small>`:''}</span>${tag(c)}</button>`).join('')
+      :`<div class="hm-dc-none">No classes today 🎉</div>`;
+    return `<div class="hm-dc"><div class="hm-dc-h"><b>📅 ${d===t0?'Today’s classes':'Tomorrow’s classes'}</b><span>${esc(dayName(d).slice(0,3))} ${+d.slice(8)} ${new Date(d+'T00:00').toLocaleDateString('en-IN',{month:'short'})}</span></div>${rows}</div>`;
+  }
   function pageHead(){
     if(tab==='study'){const h=new Date().getHours(),nm=String((P&&P.name)||'').trim().split(/\s+/)[0];
       const bl=[...new Set((P.batches||[]).map(b=>[b.label,b.center].filter(Boolean).join(' · ')).filter(Boolean))].join(', '),rl=window.__peRoll||'';
       return `<div class="hm-ph"><h2>${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}${nm?', '+esc(nm):''} 👋</h2></div>
-        <div class="hm-idc">${bl?`<span><i>🎓</i>${esc(bl)}</span>`:''}<span data-roll ${rl?'':'hidden'}><i>🆔</i>Roll no. <b>${esc(rl)}</b></span></div>`}
+        <div class="hm-idc">${bl?`<span><i>🎓</i>${esc(bl)}</span>`:''}<span data-roll ${rl?'':'hidden'}><i>🆔</i>Roll no. <b>${esc(rl)}</b></span></div>${dayCard()}`}
     const back='study';
     return `<div class="hm-ph"><button class="hm-bk" data-tab="${back}" aria-label="Back">‹</button><h2>${esc(TITLES[tab]||'')}</h2></div>`;
   }
