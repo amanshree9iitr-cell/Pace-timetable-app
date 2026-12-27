@@ -4253,16 +4253,18 @@ window.peMeteor=(function(){
       const ph=runT*13,bob=air||sl?0:Math.abs(Math.sin(ph))*s*.04,lean=(lane-lx)*.3;
       cx.fillStyle='rgba(0,0,0,.32)';const sw=s*(.3-Math.min(.15,jy*.05));cx.beginPath();cx.ellipse(x,gy,sw,sw*.24,0,0,6.3);cx.fill();
       cx.save();cx.translate(x,y-bob);cx.rotate(lean);if(sl){cx.translate(0,s*.16);cx.scale(1.05,.58)}
-      const SK='#d08b5b',JK='#6d28d9',SL='#f97316',PT='#1e40af';
+      const SK='#d08b5b',JK='#1d4ed8',SL='#1d4ed8',PT='#1f2937';
       for(const [sd,off] of [[-1,0],[1,Math.PI]]){const lift=air?.6:Math.max(0,Math.sin(ph+off)),hx=sd*s*.08,hy=-s*.42,kx=sd*s*.1,ky=-s*.23-lift*s*.08,fx=sd*s*.09,fy=-s*.05-lift*s*.2;
         limb([hx,hy,kx,ky,fx,fy],s*.11,PT);
-        rr(fx-s*.075,fy-s*.035,s*.15,s*.09,s*.04);cx.fillStyle=lift>.35?'#e5e7eb':'#fff';cx.fill();ol(2);rr(fx-s*.075,fy+s*.025,s*.15,s*.03,2);cx.fillStyle=SL;cx.fill()}
+        rr(fx-s*.075,fy-s*.035,s*.15,s*.09,s*.04);cx.fillStyle=lift>.35?'#e5e7eb':'#fff';cx.fill();ol(2);rr(fx-s*.075,fy+s*.025,s*.15,s*.03,2);cx.fillStyle='#9ca3af';cx.fill()}
       rr(-s*.16,-s*.55,s*.32,s*.17,s*.05);cx.fillStyle=PT;cx.fill();ol(2.5);
-      for(const [sd,off] of [[-1,Math.PI],[1,0]]){const a=air?-.8:Math.sin(ph+off);limb([sd*s*.19,-s*.86,sd*s*.27,-s*.7+a*s*.05,sd*s*.24,-s*.52+a*s*.12],s*.1,SL);
+      for(const [sd,off] of [[-1,Math.PI],[1,0]]){const a=air?-.8:Math.sin(ph+off);limb([sd*s*.19,-s*.86,sd*s*.27,-s*.7+a*s*.05,sd*s*.24,-s*.52+a*s*.12],s*.085,SK);limb([sd*s*.19,-s*.88,sd*s*.25,-s*.76+a*s*.03],s*.12,SL);
         cx.fillStyle=SK;cx.beginPath();cx.arc(sd*s*.24,-s*.5+a*s*.12,s*.055,0,6.3);cx.fill();ol(2)}
-      rr(-s*.21,-s*.94,s*.42,s*.44,s*.12);cx.fillStyle=vgrad(-s*.94,-s*.5,'#7c3aed',JK);cx.fill();ol(3);
-      cx.fillStyle='#fff';cx.fillRect(-s*.21,-s*.56,s*.42,s*.03);
-      cx.fillStyle='#fde047';cx.font=`900 ${s*.13}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.strokeStyle=OL;cx.lineWidth=3;cx.strokeText('PACE',0,-s*.75);cx.fillText('PACE',0,-s*.75);
+      rr(-s*.21,-s*.95,s*.42,s*.47,s*.1);cx.fillStyle=vgrad(-s*.95,-s*.48,'#2563eb',JK);cx.fill();ol(3);
+      cx.fillStyle='#1e3a8a';rr(-s*.1,-s*.98,s*.2,s*.06,s*.03);cx.fill();ol(2);
+      cx.fillStyle='#fff';cx.textAlign='center';cx.textBaseline='middle';cx.font=`900 ${s*.12}px Inter,sans-serif`;cx.fillText('PACE',s*.01,-s*.78);
+      cx.beginPath();cx.arc(-s*.095,-s*.835,s*.018,0,6.3);cx.fill();
+      cx.font=`800 ${s*.05}px Inter,sans-serif`;cx.fillText('IIT & MEDICAL',0,-s*.68);
       cx.textAlign='start';cx.textBaseline='alphabetic';
       cx.fillStyle=SK;cx.fillRect(-s*.05,-s*1.0,s*.1,s*.08);
       cx.beginPath();cx.ellipse(0,-s*1.14,s*.19,s*.2,0,0,6.3);cx.fill();ol(3);
