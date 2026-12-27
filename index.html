@@ -4153,7 +4153,7 @@ window.peMeteor=(function(){
   const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
   const rpc=async(fn,args)=>{const r=await paceCloud.rpc(fn,args||{});if(r.error)throw new Error(r.error.message);return r.data};
   let S=null,HOST=null;
-  const RIMG={boy:new Image(),girl:new Image()};RIMG.boy.src='/runner-boy.webp';RIMG.girl.src='/runner-girl.webp';RIMG.run=new Image();RIMG.run.src='/runner-boy-run.webp';
+  const RIMG={boy:new Image(),girl:new Image()};RIMG.boy.src='/runner-boy.webp';RIMG.girl.src='/runner-girl.webp';RIMG.runboy=new Image();RIMG.runboy.src='/runner-boy-back.webp';RIMG.rungirl=new Image();RIMG.rungirl.src='/runner-girl-back.webp';
   let CH='boy';try{CH=localStorage.getItem('pace-rush-char')||'boy'}catch(_){}
   async function open(el){
     HOST=el;el.innerHTML='<div class="gm-card"><p class="muted">Loading…</p></div>';
@@ -4257,16 +4257,16 @@ window.peMeteor=(function(){
     function seg(x1,y1,x2,y2,w,c){cx.lineCap='round';cx.strokeStyle=OL;cx.lineWidth=w+2.5;cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke();cx.strokeStyle=c;cx.lineWidth=w;cx.stroke()}
     /* the runner: the PACE student artwork, legs animated in two halves */
     /* boy: the 9-frame run animation */
-    function drawRunnerSheet(){const img=RIMG.run,N=9,FW=img.naturalWidth/N,FH=img.naturalHeight;
+    function drawRunnerSheet(img){const N=9,FW=img.naturalWidth/N,FH=img.naturalHeight;
       const x=X(lx,0),gy=Y(0),y=Y(0,jy),s=H*0.2,sl=slideT>0,air=jy>0.05;
-      const th=s*1.36,tw=th*FW/FH,fr=air?1:sl?6:Math.floor(runT*13)%N,flip=lx>lane+.04;
+      const th=s*1.42,tw=th*FW/FH,fr=air?2:sl?0:Math.floor(runT*13)%N,flip=false,lean=(lane-lx)*.22;
       cx.fillStyle='rgba(0,0,0,.3)';const sw=s*(.3-Math.min(.14,jy*.05));cx.beginPath();cx.ellipse(x,gy,sw,sw*.22,0,0,6.3);cx.fill();
-      cx.save();cx.translate(x,y);if(flip)cx.scale(-1,1);if(sl){cx.rotate(-.5);cx.scale(1,.75)}else if(air)cx.rotate(-.08);
+      cx.save();cx.translate(x,y);cx.rotate(lean);if(sl)cx.scale(1.08,.6);
       cx.drawImage(img,fr*FW,0,FW,FH,-tw*.5,-th,tw,th);
       if(pw.shield>0){cx.strokeStyle=`rgba(56,189,248,${.6+Math.sin(gt*10)*.25})`;cx.lineWidth=3;cx.fillStyle='rgba(56,189,248,.12)';cx.beginPath();cx.ellipse(0,-th*.5,tw*.6,th*.56,0,0,6.3);cx.fill();cx.stroke()}
       if(pw.magnet>0){cx.font=`${s*.2}px system-ui`;cx.textAlign='center';cx.fillText('🧲',tw*.45,-th*.9);cx.textAlign='start'}
       cx.restore()}
-    function drawRunner(){if(CH==='boy'&&RIMG.run.complete&&RIMG.run.naturalWidth)return drawRunnerSheet();const img=RIMG[CH]||RIMG.boy;if(!img.complete||!img.naturalWidth)return drawRunnerVec();
+    function drawRunner(){const rs=RIMG['run'+CH];if(rs&&rs.complete&&rs.naturalWidth)return drawRunnerSheet(rs);const img=RIMG[CH]||RIMG.boy;if(!img.complete||!img.naturalWidth)return drawRunnerVec();
       const x=X(lx,0),gy=Y(0),y=Y(0,jy),s=H*0.2,sl=slideT>0,air=jy>0.05,ph=runT*12;
       const th=s*1.36,tw=th*img.naturalWidth/img.naturalHeight,IW=img.naturalWidth,IH=img.naturalHeight,HIP=.5,TOP=.6;
       const bob=air||sl?0:Math.abs(Math.cos(ph))*s*.04,lean=(lane-lx)*.25+(air||sl?0:Math.sin(ph)*.025);
