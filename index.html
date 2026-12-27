@@ -4236,7 +4236,7 @@ window.peMeteor=(function(){
       else if(o.t==='bus'){const f=box(o.l,z0,o.z+o.len,2.2,'#991b1b','#7f1d1d','#dc2626'),{x,y,w,h}=f;
         cx.fillStyle='#fef3c7';cx.fillRect(x-w,y-h*.45,w*2,h*.07);
         rr(x-w*.86,y-h*.92,w*1.72,h*.36,w*.06);cx.fillStyle='#0f172a';cx.fill();cx.fillStyle='rgba(186,230,253,.55)';cx.fillRect(x-w*.8,y-h*.88,w*.75,h*.28);cx.fillRect(x+w*.05,y-h*.88,w*.75,h*.28);
-        cx.fillStyle='#111827';cx.fillRect(x-w*.5,y-h*.99,w,h*.06);cx.fillStyle='#fbbf24';cx.font=`800 ${Math.max(6,h*.05)}px Inter,sans-serif`;cx.textAlign='center';cx.fillText('VIRAR ⇄ VASAI',x,y-h*.945);cx.textAlign='start';
+        cx.fillStyle='#111827';cx.fillRect(x-w*.5,y-h*.99,w,h*.06);cx.fillStyle='#fbbf24';cx.font=`800 ${Math.max(5,Math.min(h*.05,w*.13))}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('VIRAR ⇄ VASAI',x,y-h*.96);cx.textBaseline='alphabetic';cx.textAlign='start';
         cx.fillStyle='#fde68a';cx.beginPath();cx.arc(x-w*.72,y-h*.2,w*.09,0,6.3);cx.arc(x+w*.72,y-h*.2,w*.09,0,6.3);cx.fill();
         cx.fillStyle='#374151';cx.fillRect(x-w*.95,y-h*.1,w*1.9,h*.08);wheel(x-w*.78,y,w*.14);wheel(x+w*.78,y,w*.14)}
       else {const f=box(o.l,z0,o.z+o.len,1.45,'#facc15','#14532d','#1f2937'),{x,y,w,h}=f;
