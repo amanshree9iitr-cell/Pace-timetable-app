@@ -4155,19 +4155,19 @@ window.peMeteor=(function(){
   }
   function paint(){
     const el=HOST;if(!el)return;
-    if(!S||!S.ok){el.innerHTML=`<div class="gm-card"><p class="muted">${esc((S&&S.error)||'Meteor Dash is only for Class 11 students.')}</p></div>`;return}
+    if(!S||!S.ok){el.innerHTML=`<div class="gm-card"><p class="muted">${esc((S&&S.error)||'Meteor Dash is for Class 11 and 12 students.')}</p></div>`;return}
     const left=S.left||0,ends=S.week_ends?new Date(S.week_ends):null,T=S.teams||[],L=S.board||[];
     const tv=T.find(t=>t.team==='Vasai')||{pts:0,players:0},tr=T.find(t=>t.team==='Virar')||{pts:0,players:0},tot=(tv.pts||0)+(tr.pts||0),pv=tot?Math.round(tv.pts*100/tot):50;
     const lead=tv.pts===tr.pts?'It’s a tie!':(tv.pts>tr.pts?'Vasai':'Virar')+' is leading';
     el.innerHTML=`<div class="gm-card"><div class="gm-hero"><div class="gm-ico">🚀</div><div><h2>Meteor Dash</h2><p>Drag your rocket left and right to dodge meteors and grab ⭐ stars. It gets faster every second — one hit and it’s over!</p></div></div>
-      <div class="gm-stats"><div><b>${S.week_best!=null?esc(S.week_best):'–'}</b><span>Your best this week</span></div><div><b>${S.my_rank?'#'+esc(S.my_rank):'–'}</b><span>Rank in Class 11</span></div><div><b>${mmss(left)}</b><span>Play time left today</span></div></div>
+      <div class="gm-stats"><div><b>${S.week_best!=null?esc(S.week_best):'–'}</b><span>Your best this week</span></div><div><b>${S.my_rank?'#'+esc(S.my_rank):'–'}</b><span>Rank in ${esc(S.cls||'your class')}</span></div><div><b>${mmss(left)}</b><span>Play time left today</span></div></div>
       ${left>0?'<button type="button" class="btn primary gm-play" data-play>▶ Play</button>':`<div class="gm-lock">⏳ You’ve used today’s 15 minutes of games.<br>Come back tomorrow — your time resets at midnight.</div>`}
       <p class="muted" style="font-size:11.5px;margin:10px 0 0;text-align:center">You play for team <b>${esc(S.team)}</b> · all-time best ${S.best!=null?esc(S.best):'–'}</p></div>
-      <div class="gm-card"><h3 style="margin:0 0 8px;font-size:16px">⚔️ Vasai vs Virar — this week</h3>
+      <div class="gm-card"><h3 style="margin:0 0 8px;font-size:16px">⚔️ ${esc(S.cls||'')} · Vasai vs Virar — this week</h3>
         <div class="mt-vs"><div class="${S.team==='Vasai'?'me':''}"><small>Vasai</small><b>${esc(tv.pts)}</b><em>${esc(tv.players)} player${tv.players===1?'':'s'}</em></div><span>VS</span><div class="${S.team==='Virar'?'me':''}"><small>Virar</small><b>${esc(tr.pts)}</b><em>${esc(tr.players)} player${tr.players===1?'':'s'}</em></div></div>
         <div class="mt-bar"><i style="width:${pv}%"></i></div>
         <p class="muted" style="font-size:12px;margin:8px 0 0;text-align:center">${tot?esc(lead)+' · ':''}Team points = the top 5 players’ best scores this week</p></div>
-      <div class="gm-card"><h3 style="margin:0 0 6px;font-size:16px">🏆 Class 11 leaderboard</h3>
+      <div class="gm-card"><h3 style="margin:0 0 6px;font-size:16px">🏆 ${esc(S.cls||'Class')} leaderboard</h3>
       ${L.length?L.map((x,i)=>`<div class="gm-row${x.me?' me':''}"><span class="r">${['🥇','🥈','🥉'][i]||i+1}</span><span class="n">${esc(x.n)}${x.me?' (you)':''}<small>${esc([x.b,x.tm].filter(Boolean).join(' · '))}</small></span><span class="s">${esc(x.s)}</span></div>`).join(''):'<p class="muted" style="font-size:13px">No scores yet this week — be the first!</p>'}
       ${ends?`<p class="muted" style="font-size:11.5px;margin:10px 0 0">New week starts ${esc(ends.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'short'}))}.</p>`:''}</div>`;
     const p=el.querySelector('[data-play]');if(p)p.onclick=()=>play();
@@ -4219,7 +4219,7 @@ window.peMeteor=(function(){
       if(isBest&&window.paceConfetti)paceConfetti(`🏆 New best this week: ${sc}!`);
       const lft=(S&&S.left!=null)?Math.min(left,S.left):left;left=lft;
       const o=document.createElement('div');o.className='over';
-      o.innerHTML=`<div><h3>${isBest?'New record! 🎉':t>=45?'What a flight! 🚀':'Crashed! ☄️'}</h3><div class="big">${sc}</div><p class="muted" style="margin:2px 0 0">${Math.floor(t)} s flight · ⭐ ${starN} · best this week ${esc(S.week_best!=null?S.week_best:sc)}${S.my_rank?' · #'+esc(S.my_rank)+' in Class 11':''}</p>
+      o.innerHTML=`<div><h3>${isBest?'New record! 🎉':t>=45?'What a flight! 🚀':'Crashed! ☄️'}</h3><div class="big">${sc}</div><p class="muted" style="margin:2px 0 0">${Math.floor(t)} s flight · ⭐ ${starN} · best this week ${esc(S.week_best!=null?S.week_best:sc)}${S.my_rank?' · #'+esc(S.my_rank)+' in '+esc(S.cls||'your class'):''}</p>
         <p class="muted" style="margin:6px 0 0;font-size:13px">Points for team ${esc(S.team||'')} · ⏱ ${mmss(lft)} of play left today</p>
         ${lft>0?'<button type="button" class="btn primary" data-again>▶ Play again</button>':'<p style="margin:12px 0 0;font-weight:700">⏳ That’s today’s 15 minutes. See you tomorrow!</p>'}<button type="button" class="btn ghost" data-close>Leaderboard</button></div>`;
       ov.appendChild(o);
@@ -6681,7 +6681,7 @@ async function member(user,role){
     const F=[['day','📅','Classes and homework',[['tt','📅','Timetable','Day by day'],['hw','📝','Homework',up.length?up.length+' due':'Nothing due'],window.PXN&&['xn','📢','Exam notices','Dates and updates']]],
       ['tst','✍️','Tests and results',[['tst','✍️','Tests','Attempt and results'],window.PM&&['res','🏅','Results','All marks'],isStu&&['mist','🎯','Mistakes','Revise and retry'],window.peDoctor&&['doc','🩺','Exam Doctor','Diagnosis and plan'],['home','📊',isStu?'My progress':'Progress','Attendance, scores, syllabus']]],
       ['study','📚','Study',[['mat','📚','Materials','Papers and notes'],window.peNCERT&&['ncert','📖','NCERT books','Class 11 and 12 PDFs'],isStu&&['fx','🧮','Formulas','Daily set and quiz'],isStu&&['dbt','❓','Doubts','Ask a teacher'],window.peFocus&&['focus','🎧',isStu?'Focus mode':'Self-study',isStu?'Silence phone and study':'Hours this week']]],
-      ['fun','🎮','Games and fun',[isStu&&window.peMeteor&&(P.batches||[]).some(b=>/^\s*XI(\s|$)/i.test(b.label||''))&&['meteor','🚀','Meteor Dash','Class 11 · Vasai vs Virar'],isStu&&window.peGame&&['game','🏗️','Stack Tower','15 min a day · weekly leaderboard']]]];
+      ['fun','🎮','Games and fun',[isStu&&window.peMeteor&&(P.batches||[]).some(b=>/^\s*XII?(\s|$)/i.test(b.label||''))&&['meteor','🚀','Meteor Dash','Class 11 & 12 · Vasai vs Virar'],isStu&&window.peGame&&['game','🏗️','Stack Tower','15 min a day · weekly leaderboard']]]];
     const op=window.__peFold||'';
     return F.map(([k,ic,name,list])=>{const xs=list.filter(Boolean);if(!xs.length)return'';
       return `<div class="ah-fold${op===k?' on':''}"><button class="ah-fh" data-pfold="${k}"><i>${ic}</i><span><b>${name}</b><small>${xs.map(x=>x[2]).join(' · ')}</small></span><em>${op===k?'▴':'▾'}</em></button>
