@@ -4183,7 +4183,7 @@ window.peMeteor=(function(){
   const dayIST=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
   const MK=()=>'pace-rush-meta:'+((S&&S.name)||'me');
   function meta(){let m={};try{m=JSON.parse(localStorage.getItem(MK())||'{}')||{}}catch(_){}m.wallet=m.wallet||0;m.skins=m.skins||['orange'];m.skin=m.skin||'orange';
-    if(m.day!==dayIST()){m.day=dayIST();m.prog={};m.done={}}return m}
+    if(m.day!==dayIST()){m.day=dayIST();m.prog={};m.done={}}try{const bb=+localStorage.getItem('pace-rush-bonus')||0;if(bb>0){m.wallet+=bb;localStorage.removeItem('pace-rush-bonus');saveMeta(m)}}catch(_){}return m}
   function saveMeta(m){try{localStorage.setItem(MK(),JSON.stringify(m))}catch(_){}}
   function todayMissions(){const d=dayIST();let h=0;for(const ch of d)h=(h*31+ch.charCodeAt(0))>>>0;const pool=MISS.slice(),out=[];while(out.length<3){h=(h*1103515245+12345)>>>0;out.push(pool.splice(h%pool.length,1)[0])}return out}
   function applyRun(st){const m=meta(),done=[];m.wallet+=st.coins||0;
@@ -5019,24 +5019,28 @@ window.peMistakes=async function(box,user,role){
   let showDone=false,subj='',quiz=null;
   const wk=()=>{const d=new Date(),day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);return d.toISOString().slice(0,10)};
   const drawQuiz=()=>{const Q=quiz,x=Q.list[Q.i];
+    if(!x&&Q.daily){window.PFUN&&PFUN.dailySave(user.id,Q);
+      box.innerHTML=`<div class="mx-hero" style="text-align:center;background:linear-gradient(135deg,#7C3AED,#DB2777)"><div style="font-size:52px">🔥</div><h3>Today’s 5 done! ${Q.got}/${Q.list.length} fixed</h3><p id="mxStk">Streak saved. Come back tomorrow for 5 more — don’t break the chain!</p></div><div class="mx-b" style="justify-content:center"><button class="btn primary" data-qx>Back to my mistakes</button></div>`;
+      burst(null,120);if(typeof paceCloud!=='undefined'&&paceCloud)paceCloud.rpc('pace_fix_streak').then(r=>{const k=box.querySelector('#mxStk');if(k&&r.data)k.textContent=`🔥 ${r.data.streak}-day streak · ${r.data.cleared} mistakes cleared in total. Come back tomorrow for 5 more!`},()=>{});return}
     if(!x){const p=Math.round(Q.got/Q.list.length*100);try{localStorage.setItem('pace-quiz:'+user.id,wk())}catch(_){}
       box.innerHTML=`<div class="mx-hero" style="text-align:center"><div style="font-size:52px">${p>=70?'🏆':'💪'}</div><h3>Quiz done: ${Q.got}/${Q.list.length}</h3><p>${p>=70?'Superb! Those mistakes are now marks in your pocket.':'Good practice! Try the quiz again tomorrow and you will nail them.'}</p></div><div class="mx-b" style="justify-content:center"><button class="btn primary" data-qx>Back to my mistakes</button><button class="btn ghost" data-qa>🔁 Quiz again</button></div>`;
       if(p>=70)burst(null,120);return}
     const q=x.q,your=q.your_answer||(String(q.feedback||'').match(/Your answer:?\s*(.+?)(?:\.\s|\. ?$| is )/)||[])[1]||'',corr=String(q.correct_answer||'').split(/\n|Marking:/)[0].trim();
-    box.innerHTML=`<div class="mx-hero"><h3>🧠 Mistakes quiz · ${Q.i+1} of ${Q.list.length}</h3><div class="mx-bar"><i style="width:${Math.round(Q.i/Q.list.length*100)}%"></i></div><p>Think of the answer first, then reveal it. Be honest! 😊</p></div>
+    box.innerHTML=`<div class="mx-hero"${Q.daily?' style="background:linear-gradient(135deg,#7C3AED,#DB2777)"':''}><h3>${Q.daily?'🎯 Today’s fix 5':'🧠 Mistakes quiz'} · ${Q.i+1} of ${Q.list.length}</h3><div class="mx-bar"><i style="width:${Math.round(Q.i/Q.list.length*100)}%"></i></div><p>Think of the answer first, then reveal it. Be honest! 😊</p></div>
       <div class="mx-card${Q.open?' open':''}" style="border-left-color:#7C3AED"><div class="mx-q">${E(paceQ(q.q))} <small>· ${E(x.test.title)}</small></div>
       <div class="mx-txt" style="font-size:15px">${q.question?E(q.question):'What is the correct answer for this question?'}</div>${your&&!x.blank?`<div class="mx-your">Last time you wrote: ${E(your)}</div>`:''}
       <div class="mx-ans"><b>✓ Answer:</b> ${E(corr||'see your checked paper')}${q.missing?`<div style="margin-top:4px">📌 ${E(q.missing)}</div>`:''}</div>
       <div class="mx-b">${Q.open?`<button class="btn primary" data-qy>✓ I got it</button><button class="btn ghost" data-qn>✗ Still learning</button>`:`<button class="btn primary" data-qr>👀 Reveal answer</button>`}<button class="btn ghost" data-qx style="margin-left:auto">Exit</button></div></div>`};
   const startQuiz=todo=>{const L=[...todo].sort(()=>Math.random()-.5).slice(0,10);quiz={list:L,i:0,got:0,open:false};drawQuiz()};
   window.__mxStart=()=>{const Ls=learnt(user.id);startQuiz(items.filter(x=>!Ls.has(x.k)))};
+  const startDaily=()=>{if(!items.length||!window.PFUN)return draw();const D=PFUN.dailyPick(user.id,items,learnt(user.id));quiz={list:D.list,i:D.i,got:D.got,open:false,daily:1};drawQuiz()};
   const draw=()=>{
     const L=learnt(user.id),all=items.filter(x=>!subj||x.test.subject===subj),todo=all.filter(x=>!L.has(x.k)),done=all.length-todo.length;
     const pct=all.length?Math.round(done/all.length*100):100,subs_=[...new Set(items.map(x=>x.test.subject).filter(Boolean))];
     const shown=showDone?all:todo;let lastT='';
     box.innerHTML=`<div class="mx-hero"><h3>🎯 My Mistakes</h3><p>${all.length?`${todo.length} to redo · ${done} redone ✓ — solve each one again, then tap “I've redone it”.`:'No mistakes yet — keep it up! 🌟'}</p>
       <div class="mx-bar"><i style="width:${pct}%"></i></div><p style="font-size:12px">${pct}% mastered · ${E(quote())}</p>
-      ${todo.length?`<button class="btn" data-qs style="margin-top:10px;background:#fff;color:#6D28D9;border:0;font-weight:800">🧠 Start quiz (${Math.min(10,todo.length)} questions)</button>`:''}</div>
+      ${items.length&&window.PFUN?`<button class="btn" data-qd style="margin-top:10px;margin-right:6px;background:#FDE68A;color:#7C2D12;border:0;font-weight:800">🎯 Today’s fix 5 🔥</button>`:''}${todo.length?`<button class="btn" data-qs style="margin-top:10px;background:#fff;color:#6D28D9;border:0;font-weight:800">🧠 Start quiz (${Math.min(10,todo.length)} questions)</button>`:''}</div>
       <div class="mx-tools">${subs_.length>1?`<button class="pe-chip${subj?'':' act'}" data-sj="">All</button>${subs_.map(x=>`<button class="pe-chip${subj===x?' act':''}" data-sj="${E(x)}">${E(x)}</button>`).join('')}`:''}
         ${done?`<button class="pe-chip${showDone?' act':''}" data-sd>${showDone?'Hide':'Show'} redone (${done})</button>`:''}</div>
       ${shown.length?shown.map(x=>{const q=x.q,h=lastT!==x.test.id?`<div class="mx-test">${E(x.test.title)}${x.test.subject?' · '+E(x.test.subject):''}</div>`:'';lastT=x.test.id;
@@ -5052,10 +5056,11 @@ window.peMistakes=async function(box,user,role){
         :`<div class="card mx-empty"><div>${all.length?'🏆':'🌟'}</div><h3 style="margin:6px 0">${all.length?'All mistakes mastered!':'Nothing to fix yet'}</h3><p class="muted" style="margin:0">${all.length?'Brilliant work. Every corrected mistake is a mark you will win in the exam.':'When your tests are checked, any wrong answers will appear here so you can learn them.'}</p></div>`}`;
   };
   box.onclick=e=>{
+    if(e.target.closest('[data-qd]'))return startDaily();
     if(e.target.closest('[data-qs]')){const Ls=learnt(user.id);return startQuiz(items.filter(x=>!subj||x.test.subject===subj).filter(x=>!Ls.has(x.k)))}
     if(quiz){if(e.target.closest('[data-qr]')){quiz.open=true;return drawQuiz()}
-      if(e.target.closest('[data-qy]')){const L=learnt(user.id);L.add(quiz.list[quiz.i].k);saveL(user.id,L);cloudDone(quiz.list[quiz.i].k,true);quiz.got++;quiz.i++;quiz.open=false;return drawQuiz()}
-      if(e.target.closest('[data-qn]')){quiz.i++;quiz.open=false;return drawQuiz()}
+      if(e.target.closest('[data-qy]')){const L=learnt(user.id);L.add(quiz.list[quiz.i].k);saveL(user.id,L);cloudDone(quiz.list[quiz.i].k,true);quiz.got++;quiz.i++;quiz.open=false;if(quiz.daily&&window.PFUN)PFUN.dailySave(user.id,quiz);return drawQuiz()}
+      if(e.target.closest('[data-qn]')){quiz.i++;quiz.open=false;if(quiz.daily&&window.PFUN)PFUN.dailySave(user.id,quiz);return drawQuiz()}
       if(e.target.closest('[data-qa]')){const Ls=learnt(user.id);return startQuiz(items.filter(x=>!Ls.has(x.k)).length?items.filter(x=>!Ls.has(x.k)):items)}
       if(e.target.closest('[data-qx]')){quiz=null;return draw()}return}
     const c=e.target.closest('.mx-card');
@@ -5070,7 +5075,7 @@ window.peMistakes=async function(box,user,role){
     if(e.target.closest('[data-qfull]')){e.preventDefault();paceCloud.storage.from('test-files').createSignedUrl(e.target.closest('[data-qfull]').dataset.qfull,600).then(r=>{if(r.data)window.open(r.data.signedUrl,'_blank')});return}
     if(e.target.closest('[data-lr]')){const L=learnt(user.id);L.add(c.dataset.k);saveL(user.id,L);cloudDone(c.dataset.k,true);burst(e.target,18);setTimeout(draw,350);return}
     if(e.target.closest('[data-un]')){const L=learnt(user.id);L.delete(c.dataset.k);saveL(user.id,L);cloudDone(c.dataset.k,false);return draw()}};
-  if(window.__mxQuizNext){window.__mxQuizNext=0;window.__mxStart()}else draw();
+  if(window.__mxDaily){window.__mxDaily=0;startDaily()}else if(window.__mxQuizNext){window.__mxQuizNext=0;window.__mxStart()}else draw();
 };
 
 /* ---------- progress card + messages on the Tests page ---------- */
@@ -5329,19 +5334,22 @@ PM.studentDoubts=async function(el,user){
   el.innerHTML='<p class="muted">Loading…</p>';
   const [a,d]=await Promise.all([paceCloud.from('pace_member_accounts').select('batch_id,name').eq('user_id',user.id).limit(1),paceCloud.from('pace_doubts').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(50)]);
   const me=(a.data||[])[0]||{};let photo=null;
-  el.innerHTML=`<div class="mx-hero" style="background:linear-gradient(135deg,#0EA5E9,#6366F1)"><h3>❓ Ask a doubt</h3><p>Stuck on a question? Ask your teachers here. A clear photo helps!</p></div>
+  el.innerHTML=`<div class="mx-hero" style="background:linear-gradient(135deg,#0EA5E9,#6366F1)"><h3>❓ Ask a doubt · 📸 Doubt Snap</h3><p>Snap the question (or type it). The AI gives you a hint first — still stuck, open the full solution. Your teacher also sees it and can reply.</p></div>
     ${d.error?`<p style="color:var(--coral)">${E(d.error.message)}</p>`:''}
     <div class="card"><div class="pm-grid2"><div class="field"><label>Subject</label><select id="dbS"><option>Physics</option><option>Chemistry</option><option>Mathematics</option><option>Biology</option><option>Other</option></select></div>
     <div class="field"><label>Photo (optional)</label><label class="btn ghost" style="justify-content:center">📷 Add photo<input type="file" accept="image/*" id="dbP" hidden></label></div></div>
     <div class="field" style="margin-top:8px"><label>Your doubt</label><textarea id="dbQ" rows="3" maxlength="2000" placeholder="Write the question and where you are stuck…"></textarea></div><div id="dbPv"></div>
-    <button class="btn primary" id="dbGo" style="margin-top:8px">Send doubt</button><p class="muted" id="dbM" style="font-size:12.5px"></p></div>
+    <button class="btn primary" id="dbGo" style="margin-top:8px">Send doubt + get AI hint 💡</button><p class="muted" id="dbM" style="font-size:12.5px"></p></div>
     ${(d.data||[]).map(x=>`<div class="pm-card"><div style="display:flex;gap:8px;align-items:center"><b>${E(x.subject||'')}</b><span class="pm-tag" style="${x.status==='solved'?'background:color-mix(in srgb,#16A34A 14%,var(--card));color:#15803D':''}">${x.status==='solved'?'✓ Answered':'⏳ Waiting'}</span><small class="muted" style="margin-left:auto">${new Date(x.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</small></div>
       <div style="margin-top:6px;white-space:pre-wrap">${E(x.question||'')}</div>${x.photo?`<img src="${E(x.photo)}" alt="">`:''}
+      ${window.PFUN?PFUN.doubtAI(x):''}
       ${x.reply?`<div style="margin-top:8px;padding:10px;border-radius:10px;background:color-mix(in srgb,#16A34A 12%,var(--card));white-space:pre-wrap"><b>💬 ${E(x.replied_by||'Teacher')}:</b> ${E(x.reply)}</div>`:''}</div>`).join('')}`;
+  if(window.PFUN)PFUN.bindDoubts(el,d.data||[]);
   el.querySelector('#dbP').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{photo=await shrink(f);el.querySelector('#dbPv').innerHTML=`<img src="${photo}" style="max-width:160px;border-radius:10px;margin-top:8px">`}catch(_){toast('Could not read that photo',1)}};
   el.querySelector('#dbGo').onclick=async e=>{const q=el.querySelector('#dbQ').value.trim();if(!q&&!photo)return el.querySelector('#dbM').textContent='Write your doubt or add a photo.';
-    e.target.disabled=true;const r=await paceCloud.from('pace_doubts').insert({user_id:user.id,name:me.name||null,batch_id:me.batch_id?String(me.batch_id):null,subject:el.querySelector('#dbS').value,question:q,photo});
-    if(r.error){e.target.disabled=false;return el.querySelector('#dbM').textContent=r.error.message}toast('Doubt sent ✓ Your teacher will reply here.');PM.studentDoubts(el,user)};
+    e.target.disabled=true;const r=await paceCloud.from('pace_doubts').insert({user_id:user.id,name:me.name||null,batch_id:me.batch_id?String(me.batch_id):null,subject:el.querySelector('#dbS').value,question:q,photo}).select('id').single();
+    if(r.error){e.target.disabled=false;return el.querySelector('#dbM').textContent=r.error.message}toast('Doubt sent ✓ Getting an AI hint…');await PM.studentDoubts(el,user);
+    const b=el.querySelector(`[data-ai="${r.data.id}"] [data-aih]`);if(b)b.click()};
 };
 PM.staffDoubts=async function(el,ctx){
   el.innerHTML='<p class="muted">Loading doubts…</p>';
@@ -5350,14 +5358,18 @@ PM.staffDoubts=async function(el,ctx){
   let f=ctx.subject||'';
   const draw=()=>{const L=(d.data||[]).filter(x=>!f||x.subject===f).sort((a,b)=>(a.status==='open'?0:1)-(b.status==='open'?0:1));const subs=[...new Set((d.data||[]).map(x=>x.subject).filter(Boolean))];
     el.innerHTML=`<div class="card"><h2 style="margin:0 0 4px">❓ Student doubts</h2><p class="muted" style="margin:0 0 8px;font-size:13px">${(d.data||[]).filter(x=>x.status==='open').length} waiting for a reply.</p>
+      ${(()=>{const m={};(d.data||[]).filter(x=>x.topic&&(!f||x.subject===f)).forEach(x=>{m[x.topic]=(m[x.topic]||0)+1});const t=Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,8);
+        return t.length?`<div style="font-size:12.5px;font-weight:700;margin:4px 0">🤯 Topics confusing students most</div><div class="pf-conf">${t.map(([k,n])=>`<span>${E(k)} · ${n}</span>`).join('')}</div>`:''})()}
       ${d.error?`<p style="color:var(--coral)">${E(/pace_doubts/.test(d.error.message)?'Run more.sql in Supabase first. ':'')+E(d.error.message)}</p>`:''}
       <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="pe-chip${f?'':' act'}" data-sf="">All</button>${subs.map(s=>`<button class="pe-chip${f===s?' act':''}" data-sf="${E(s)}">${E(s)}</button>`).join('')}</div>
-      ${L.map(x=>`<div class="pm-card" data-id="${x.id}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${E(x.name||'Student')}</b><span class="muted">${E(bn(x.batch_id))} · ${E(x.subject||'')}</span><span class="pm-tag" style="${x.status==='solved'?'background:color-mix(in srgb,#16A34A 14%,var(--card));color:#15803D':''}">${x.status==='solved'?'✓ Answered':'⏳ Waiting'}</span><small class="muted" style="margin-left:auto">${new Date(x.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}</small></div>
+      ${L.map(x=>`<div class="pm-card" data-id="${x.id}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${E(x.name||'Student')}</b><span class="muted">${E(bn(x.batch_id))} · ${E(x.subject||'')}</span>${x.topic?`<span class="pf-topic">${E(x.topic)}</span>`:''}<span class="pm-tag" style="${x.status==='solved'?'background:color-mix(in srgb,#16A34A 14%,var(--card));color:#15803D':''}">${x.status==='solved'?'✓ Answered':'⏳ Waiting'}</span><small class="muted" style="margin-left:auto">${new Date(x.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}</small></div>
         <div style="margin-top:6px;white-space:pre-wrap">${E(x.question||'')}</div>${x.photo?`<img src="${E(x.photo)}" alt="">`:''}
+        ${x.ai_hint?`<details style="margin-top:6px"><summary class="muted" style="font-size:13px;cursor:pointer">🤖 What the AI told the student</summary><div class="pf-ai"><b>Hint:</b> ${E(x.ai_hint)}</div>${x.ai_solution?`<div class="pf-sol"><b>Solution:</b>\n${E(x.ai_solution)}</div><button class="btn ghost" data-useai="${x.id}" style="margin-top:6px">↳ Use AI solution as my reply</button>`:''}</details>`:''}
         ${x.reply?`<div style="margin-top:8px;padding:10px;border-radius:10px;background:color-mix(in srgb,#16A34A 12%,var(--card));white-space:pre-wrap"><b>${E(x.replied_by||'Teacher')}:</b> ${E(x.reply)}</div>`:''}
         <textarea rows="2" placeholder="${x.reply?'Edit reply…':'Write the answer…'}" style="width:100%;box-sizing:border-box;margin-top:8px">${E(x.reply||'')}</textarea><button class="btn primary" data-rp="${x.id}" style="margin-top:6px">Send reply</button></div>`).join('')||'<p class="muted">No doubts yet.</p>'}</div>`};
   draw();
   el.onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.sf!==undefined){f=b.dataset.sf;return draw()}
+    if(b.dataset.useai){const x=(d.data||[]).find(z=>z.id===b.dataset.useai),ta=b.closest('.pm-card').querySelector('textarea');if(x&&ta){ta.value='✅ Checked by your teacher:\n'+x.ai_solution;ta.focus()}return}
     if(!b.dataset.rp)return;const c=b.closest('.pm-card'),txt=c.querySelector('textarea').value.trim();if(!txt)return;
     b.disabled=true;const who=ctx.name||'Teacher',r=await paceCloud.from('pace_doubts').update({reply:txt,status:'solved',replied_by:who,replied_at:new Date().toISOString()}).eq('id',b.dataset.rp);
     if(r.error){b.disabled=false;return toast(r.error.message,1)}const x=(d.data||[]).find(z=>z.id===b.dataset.rp);
@@ -6515,11 +6527,11 @@ PM.omr=async function(el,ctx){
 /* ===== admin menu pages ===== */
 if(typeof NAV_ITEMS!=='undefined'&&typeof render==='function'&&!/[?&](teacher|student)=1/.test(location.search)){
   const add=(id,label,ic)=>{if(!NAV_ITEMS.some(x=>x.id===id))NAV_ITEMS.splice(Math.max(0,NAV_ITEMS.findIndex(x=>x.id==='leave')),0,{id,label,ic})};
-  add('results','Results','🏅');add('upload','Upload answer sheets','📤');add('announce','Announcements','📢');add('review','Review Queue','🧐');add('attend','Attendance','📷');add('tcal','Test Calendar','🗓️');add('doubts','Doubts','❓');add('omr','OMR tests','🧾');add('aimeter','AI credit meter','💳');
+  add('results','Results','🏅');add('upload','Upload answer sheets','📤');add('announce','Announcements','📢');add('review','Review Queue','🧐');add('attend','Attendance','📷');add('tcal','Test Calendar','🗓️');add('doubts','Doubts','❓');add('omr','OMR tests','🧾');add('rcards','Report cards','📊');add('heat','Weak topics','🔍');add('aimeter','AI credit meter','💳');
   const prevR=render;
   render=function(){prevR.apply(this,arguments);
     if(!window.__mtChk&&UI.accessRole==='admin'&&ok()){window.__mtChk=1;setTimeout(()=>PM.creditCheck(),2500)}
-    const pages={omr:PM.omr,aimeter:PM.aimeter,upload:PM.upload,results:PM.results,announce:PM.announce,review:PM.review,attend:PM.attendance,tcal:PM.calendar,doubts:PM.staffDoubts};const f=pages[UI.tab];if(!f)return;
+    const pages={omr:PM.omr,aimeter:PM.aimeter,upload:PM.upload,results:PM.results,announce:PM.announce,review:PM.review,attend:PM.attendance,tcal:PM.calendar,doubts:PM.staffDoubts,rcards:(el,c)=>window.PFUN?PFUN.reports(el,c):Promise.resolve(),heat:(el,c)=>window.PFUN?PFUN.heat(el,c):Promise.resolve()};const f=pages[UI.tab];if(!f)return;
     const v=document.getElementById('view');if(!v)return;
     if(UI.accessRole!=='admin'){v.innerHTML='<div class="card"><p class="muted">Admin only.</p></div>';return}
     if(!ok()){v.innerHTML='<div class="card"><p class="muted">Connect to the internet first.</p></div>';return}
@@ -6532,6 +6544,8 @@ PM.teacherMount=function(payload){
   const mk=(id)=>{let s=document.getElementById(id);if(!s){s=document.createElement('section');s.id=id;s.style.marginTop='16px';anchor.after(s)}return s};
   const ctx={batches:payload.batches||[],classes:payload.classes||[],name:(payload.teacher&&payload.teacher.name)||'Teacher',subject:(payload.teacher&&payload.teacher.subject)||''};
   PM.staffDoubts(mk('peDbt'),ctx).catch(()=>{});PM.attendance(mk('peAtt'),ctx).catch(()=>{});PM.announce(mk('peAnn'),ctx).catch(()=>{});
+  if(window.PFUN){const fold=(id,t,run)=>{const s=mk(id);s.innerHTML=`<details class="card" style="padding:12px"><summary style="cursor:pointer;font-weight:800">${t}</summary><div style="margin-top:8px"></div></details>`;const dd=s.querySelector('details');dd.ontoggle=()=>{if(dd.open&&!dd.__r){dd.__r=1;run(dd.querySelector('div')).catch(()=>{})}}};
+    fold('pfRep','📊 Weekly report cards (add remarks, share on WhatsApp)',el=>PFUN.reports(el,ctx));fold('pfHeat','🔍 Weak-topic heat map',el=>PFUN.heat(el,ctx))}
 };
 })();
 </script>
@@ -7153,14 +7167,14 @@ async function member(user,role){
       ['study','📚','Study',[['mat','📚','Materials','Papers and notes'],window.peNCERT&&['ncert','📖','NCERT books','Class 11 and 12 PDFs'],isStu&&['fx','🧮','Formulas','Daily set and quiz'],isStu&&['dbt','❓','Doubts','Ask a teacher'],window.peFocus&&['focus','🎧',isStu?'Focus mode':'Self-study',isStu?'Silence phone and study':'Hours this week']]],
       ['fun','🎮','Games and fun',[isStu&&window.peMeteor&&(P.batches||[]).some(b=>/^\s*XII?(\s|$)/i.test(b.label||''))&&['meteor','🏃','PACE Rush','Class 11 & 12 · Vasai vs Virar'],isStu&&window.peGame&&['game','🏗️','Stack Tower','15 min a day · weekly leaderboard']]]];
     const op=window.__peFold||'';
-    return F.map(([k,ic,name,list])=>{const xs=list.filter(Boolean);if(!xs.length)return'';
+    return '<div id="pgFun"></div>'+F.map(([k,ic,name,list])=>{const xs=list.filter(Boolean);if(!xs.length)return'';
       return `<div class="ah-fold${op===k?' on':''}"><button class="ah-fh" data-pfold="${k}"><i>${ic}</i><span><b>${name}</b><small>${xs.map(x=>x[2]).join(' · ')}</small></span><em>${op===k?'▴':'▾'}</em></button>
         ${op===k?`<div class="hm-grid" style="padding:0 12px 12px">${xs.map(x=>it(...x)).join('')}</div>`:''}</div>`}).join('');
   }
   function meView(){
     const bl=(P.batches||[]).map(b=>`<div class="hm-sb" style="margin:6px 0"><span>${esc(b.label||'Batch')}</span><b style="font-weight:500">${esc(b.center||'')}</b></div>`).join('');
     return `<div class="hm-card" style="text-align:center"><div class="hm-av">${esc(String((P&&P.name)||'P').trim().charAt(0).toUpperCase())}</div><div class="hm-nm" style="color:var(--text)">${esc((P&&P.name)||'')}</div><div class="muted" style="font-size:13px">${esc(LABEL[role]||'')}</div></div>
-      ${bl?`<div class="hm-card"><div class="hm-ct">My batches</div>${bl}</div>`:''}${installCard()}
+      <div id="pgMeFun"></div>${bl?`<div class="hm-card"><div class="hm-ct">My batches</div>${bl}</div>`:''}${installCard()}
       <button class="btn ghost" data-me="theme" style="width:100%;box-sizing:border-box;margin:0 0 10px;min-height:46px;justify-content:center">🌓 Light / dark mode</button>
       <button class="btn ghost" data-me="out" style="width:100%;box-sizing:border-box;min-height:46px;justify-content:center;color:var(--coral)">Sign out</button>`;
   }
@@ -7195,7 +7209,7 @@ async function member(user,role){
     if(!window.__peDarkSet){window.__peDarkSet=1;let m=null;try{m=localStorage.getItem('pace-member-theme')}catch(_){}
       const want=m||'dark';if(document.documentElement.dataset.theme!==want){document.documentElement.setAttribute('data-theme',want);document.documentElement.style.colorScheme=want}}
     V.innerHTML=top+`${tt0?homeHead():''}<div class="pg-wrap">${pageHead()}${tt0&&window.PM?'<div id="pgAN"></div>':''}${tab==='xn'&&window.PXN?'<div id="pgXN">'+(PXN.html(user.id,FG)||'<div class="hm-empty">No exam notices right now.</div>')+'</div>':''}<div class="pe-filter pg-tabs">${chip('tt','📅 Timetable')}${chip('hw','📝 Homework'+(up.length?' <i class="pg-cnt">'+up.length+'</i>':''))}${chip('mat','📚 Materials')}${chip('tst','✍️ Tests')}${window.PM?chip('res','🏅 Results'):''}${isStu?chip('mist','🎯 Mistakes'):''}${window.peDoctor&&(role==='student'||role==='parent')?chip('doc','🩺 Exam Doctor'):''}${isStu?chip('dbt','❓ Doubts'):''}${isStu?chip('fx','🧮 Formulas'):''}${isStu&&window.peGame?chip('game','🎮 Games'):''}</div>${tab==='tt'||tab==='home'?'<div id="pgDoubt">'+doubtHTML()+'</div>':''}${tab==='hw'?homework():tab==='mat'?materials():tab==='tst'?'<div id="pgTests"></div>':tab==='mist'?'<div id="pgMist"></div>':tab==='doc'?'<div id="pgDoc"></div>':tab==='dbt'?'<div id="pgDbt"></div>':tab==='res'?'<div id="pgRes"></div>':tab==='focus'?'<div id="pgFocus"></div>':tab==='game'?'<div id="pgGame"></div>':tab==='meteor'?'<div id="pgMeteor"></div>':tab==='ncert'?'<div id="pgNcert"></div>':tab==='fx'?formulas():tab==='home'?homeBody():tab==='study'?studyHub():tab==='me'?meView():tab==='xn'?'':(isStu?fxTeaser():'')+timetable()}</div>${navHTML()}`;
-    $('pgOut').onclick=signOut;if(tab==='mat'&&window.PLIB&&role==='student')PLIB.student($('pgLib'),user);if(tab==='mat'&&window.JEELIB&&role==='student')JEELIB.student($('pgJee'),user);if(tab==='tst'&&window.peTests)window.peTests($('pgTests'),user,role);if(tab==='mist'&&window.peMistakes)window.peMistakes($('pgMist'),user,role);if(tab==='doc'&&window.peDoctor)window.peDoctor($('pgDoc'),user,role);if(tab==='focus'&&window.peFocus)window.peFocus($('pgFocus'),user,role);if(tab==='game'&&window.peGame)window.peGame($('pgGame'));if(tab==='meteor'&&window.peMeteor)window.peMeteor($('pgMeteor'));if(tab==='ncert'&&window.peNCERT)window.peNCERT($('pgNcert'),P);if(tab==='res'&&window.PM)PM.myResults($('pgRes')).catch(e=>{$('pgRes').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='dbt'&&window.PM)PM.studentDoubts($('pgDbt'),user).catch(e=>{$('pgDbt').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='fx')typeset();window.__pgPop=t=>{tab=t;window.__pgTab=t;if(t==='fx'){fday=todayStr();fmode='day'}paint()};if(window.paceNav)paceNav.refresh();if(isStu&&window.peQuizBanner&&$('pgQB'))peQuizBanner($('pgQB'),user);if(window.PM){PM.annCard($('pgAN'));if(isStu){PM.dppCard($('pgDPP'),user);const sc=$('pgScan');if(sc)sc.onclick=()=>PM.scan()}else if($('pgWR'))PM.parentReport($('pgWR')).catch(()=>{})}if(window.PXN&&$('pgXN'))PXN.bind($('pgXN'),user.id);if(window.paceDiwali)setTimeout(()=>paceDiwali(String((P&&P.name)||'').trim().split(/\s+/)[0]),400);if(window.PNS&&$('pgNotif'))PNS.mount($('pgNotif'),{role,url:location.pathname});
+    $('pgOut').onclick=signOut;if(tab==='mat'&&window.PLIB&&role==='student')PLIB.student($('pgLib'),user);if(tab==='mat'&&window.JEELIB&&role==='student')JEELIB.student($('pgJee'),user);if(tab==='tst'&&window.peTests)window.peTests($('pgTests'),user,role);if(tab==='mist'&&window.peMistakes)window.peMistakes($('pgMist'),user,role);if(tab==='doc'&&window.peDoctor)window.peDoctor($('pgDoc'),user,role);if(tab==='focus'&&window.peFocus)window.peFocus($('pgFocus'),user,role);if(tab==='game'&&window.peGame)window.peGame($('pgGame'));if(tab==='meteor'&&window.peMeteor)window.peMeteor($('pgMeteor'));if(tab==='ncert'&&window.peNCERT)window.peNCERT($('pgNcert'),P);if(tab==='res'&&window.PM)PM.myResults($('pgRes')).catch(e=>{$('pgRes').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='dbt'&&window.PM)PM.studentDoubts($('pgDbt'),user).catch(e=>{$('pgDbt').innerHTML='<p class="muted">'+esc(e.message||e)+'</p>'});if(tab==='fx')typeset();window.__pgPop=t=>{tab=t;window.__pgTab=t;if(t==='fx'){fday=todayStr();fmode='day'}paint()};if(window.paceNav)paceNav.refresh();if(isStu&&window.peQuizBanner&&$('pgQB'))peQuizBanner($('pgQB'),user);if(window.PM){PM.annCard($('pgAN'));if(isStu){PM.dppCard($('pgDPP'),user);const sc=$('pgScan');if(sc)sc.onclick=()=>PM.scan()}else if($('pgWR'))PM.parentReport($('pgWR')).catch(()=>{})}if(window.PXN&&$('pgXN'))PXN.bind($('pgXN'),user.id);if(window.paceDiwali)setTimeout(()=>paceDiwali(String((P&&P.name)||'').trim().split(/\s+/)[0]),400);if(window.PNS&&$('pgNotif'))PNS.mount($('pgNotif'),{role,url:location.pathname});if(window.PFUN&&$('pgFun'))PFUN.home($('pgFun'),user,role).catch(()=>{});if(window.PFUN&&$('pgMeFun'))PFUN.me($('pgMeFun'),user,role).catch(()=>{});
   }
   V.onclick=e=>{
     const pf=e.target.closest('[data-pfold]');if(pf){window.__peFold=window.__peFold===pf.dataset.pfold?'':pf.dataset.pfold;paint();return}
@@ -8988,7 +9002,7 @@ body.th-on #shell main{padding-top:0!important;padding-bottom:96px!important}
 (function(){
 if(typeof NAV_ITEMS==='undefined'||typeof render!=='function'||/[?&](teacher=1|app=student)/.test(location.search))return;
 /* the two main folders at the top of Home */
-const FOLDERS=[['sch','📅','Schedule',['aiimport','schedule','faculty','students']],['tst','📝','Tests',['tests','omr','upload','results','tcal']],
+const FOLDERS=[['sch','📅','Schedule',['aiimport','schedule','faculty','students']],['tst','📝','Tests',['tests','omr','upload','results','rcards','heat','tcal']],
  ['ppl','👥','Students and faculty',['members','setup','chapters','access','reports','leave']]];
 const GROUPS=[
  ['Tests and results',['review','aimeter']],
@@ -8996,7 +9010,7 @@ const GROUPS=[
  ['Teachers',['setup','chapters','leave','reports','access']],
  ['Account',['profile']]];
 const SUB={schedule:'Add and edit classes',weekly:'Whole week at a glance',aiimport:'Photo or WhatsApp text',faculty:'Send to teachers',students:'Send to batches',predict:'Plan the next week',
- tests:'Create and AI-check',omr:'Bubble-sheet tests',upload:'Scan answer sheets',review:'Check before release',results:'All marks',tcal:'Upcoming tests',aimeter:'AI usage and credit',
+ tests:'Create and AI-check',omr:'Bubble-sheet tests',upload:'Scan answer sheets',review:'Check before release',results:'All marks',rcards:'Weekly cards for parents',heat:'Chapters batches get wrong',tcal:'Upcoming tests',aimeter:'AI usage and credit',
  members:'Logins for students',attend:'QR attendance',doubts:'Student questions',announce:'Messages to batches',notices:'Exam dates',materials:'Notes and papers',
  setup:'Teachers and batches',chapters:'Chapters and lecture no.',leave:'Teacher leave',reports:'Hours and pay',access:'Teacher logins',profile:'Dark mode, sign out'};
 const esc_=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -9414,6 +9428,231 @@ window.peFocus=(el,user,role)=>{if(!el)return;render(el,user,role).catch(e=>{el.
   .nc-ch i{font-style:normal;min-width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:600;background:rgba(55,138,221,.14);color:var(--accent,#378ADD)}
   .nc-ch span{flex:1;font-size:14px}.nc-ch em{font-style:normal;font-size:11.5px;color:var(--text-muted)}.nc-ch:active{opacity:.6}`;
   document.head.appendChild(css);
+})();
+</script>
+<!-- ===== PACE fun & insight: battles, fix-5 streak, hall of fame, report cards, weak-topic heat map ===== -->
+<style id="pace-fun-css">
+.pf-wrap{display:flex;flex-direction:column;gap:10px;margin:0 0 12px}
+.pf-card{border-radius:16px;padding:14px;border:1px solid var(--line);background:var(--card);color:var(--text);text-align:left;width:100%;box-sizing:border-box;font:inherit}
+button.pf-card{cursor:pointer}button.pf-card:active{transform:scale(.99)}
+.pf-h{display:flex;align-items:center;gap:8px;margin:0 0 6px}.pf-h b{font-size:15px}.pf-h small{margin-left:auto;color:var(--text-muted);font-size:12px}
+.pf-fix{background:linear-gradient(135deg,#7C3AED,#DB2777);color:#fff;border:0}.pf-fix small{color:rgba(255,255,255,.85)!important}
+.pf-fixrow{display:flex;gap:8px;align-items:center}.pf-dots{display:flex;gap:5px}.pf-dots i{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.3);display:inline-block}.pf-dots i.on{background:#fff}
+.pf-big{font-size:26px;font-weight:800;line-height:1}.pf-sub{font-size:12.5px;opacity:.9}
+.pf-bat{background:linear-gradient(135deg,#0F172A,#1E3A8A);color:#fff;border:0}.pf-bat .pf-h small{color:#cbd5e1}
+.pf-vs{display:flex;align-items:center;gap:10px;margin-top:4px}.pf-vs>div{flex:1;text-align:center;background:rgba(255,255,255,.08);border-radius:12px;padding:8px 4px}
+.pf-vs b{display:block;font-size:14px}.pf-vs em{font-style:normal;font-size:20px;font-weight:800}.pf-vs small{display:block;font-size:11.5px;color:#cbd5e1}
+.pf-vsx{flex:0 0 auto!important;background:none!important;font-size:22px}
+.pf-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.pf-badges span{font-size:12px;background:rgba(255,255,255,.12);border-radius:999px;padding:3px 9px}
+.pf-hof .pf-tabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px}.pf-hof .pf-tabs button{flex:0 0 auto;border:1px solid var(--line);background:none;color:var(--text);border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px}
+.pf-hof .pf-tabs button.on{background:#F59E0B;border-color:#F59E0B;color:#111}
+.pf-pod{display:flex;gap:8px}.pf-pod>div{flex:1;text-align:center;min-width:0}
+.pf-av{width:44px;height:44px;border-radius:50%;margin:0 auto 4px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:16px}
+.pf-pod b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pf-pod small{font-size:11px;color:var(--text-muted)}
+.pf-lbl{font-size:12px;font-weight:700;color:var(--text-muted);margin:10px 0 6px;text-transform:uppercase;letter-spacing:.04em}
+.pf-ov{position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:14px}
+.pf-ovb{background:var(--card);color:var(--text);border-radius:16px;max-width:460px;width:100%;max-height:92vh;overflow:auto;padding:14px;box-sizing:border-box}
+.pf-ovb img{width:100%;border-radius:10px;display:block}
+.pf-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.pf-btns .btn{flex:1;justify-content:center}
+.pf-heat{overflow:auto;border:1px solid var(--line);border-radius:12px}
+.pf-heat table{border-collapse:collapse;font-size:12.5px;min-width:100%}.pf-heat th,.pf-heat td{padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.pf-heat th{position:sticky;top:0;background:var(--card);z-index:1;font-weight:700}.pf-heat td:first-child,.pf-heat th:first-child{position:sticky;left:0;background:var(--card);white-space:normal;min-width:150px;max-width:220px}
+.pf-cell{display:inline-block;min-width:46px;text-align:center;border-radius:8px;padding:4px 6px;font-weight:700;color:#111}
+.pf-rr{display:flex;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}.pf-rr b{flex:1;min-width:140px}
+.pf-rr textarea{width:100%;box-sizing:border-box;font:inherit;font-size:13px}
+.pf-ai{margin-top:8px;padding:10px;border-radius:10px;background:color-mix(in srgb,#F59E0B 14%,var(--card));white-space:pre-wrap;font-size:14px}
+.pf-sol{margin-top:8px;padding:10px;border-radius:10px;background:color-mix(in srgb,#6366F1 14%,var(--card));white-space:pre-wrap;font-size:14px}
+.pf-topic{display:inline-block;font-size:11.5px;border-radius:999px;padding:2px 8px;background:color-mix(in srgb,#6366F1 18%,var(--card));margin-left:4px}
+.pf-conf{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.pf-conf span{font-size:12.5px;border-radius:999px;padding:4px 10px;background:color-mix(in srgb,#EF4444 14%,var(--card))}
+</style>
+<script>
+(function(){
+const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const say=(m,bad)=>{if(typeof window.toast==='function')return window.toast(m,bad);const t=document.createElement('div');t.className='pm-toast'+(bad?' bad':'');t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),4200)};
+const cloud=()=>(typeof paceCloud!=='undefined'&&paceCloud)||window.paceCloud||null;
+const rpc=async(n,a)=>{const r=await cloud().rpc(n,a||{});if(r.error)throw new Error(r.error.message);return r.data};
+const dayIST=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
+const dmy=d=>{if(!d)return'';const x=new Date(String(d).slice(0,10)+'T00:00');return x.getDate()+' '+x.toLocaleDateString('en-IN',{month:'short'})};
+const AVC=['#F97316','#6366F1','#10B981','#EC4899','#0EA5E9','#EAB308','#8B5CF6','#14B8A6'];
+const avc=n=>{let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))>>>0;return AVC[h%AVC.length]};
+const ini=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase();
+const pct=v=>v==null?'—':(Math.round(+v*10)/10)+'%';
+const BADGES=[[1,'⚔️','First win'],[3,'🛡️','Rising rival'],[5,'🏆','Battle champ'],[10,'👑','Battle legend']];
+const STREAKB=[[3,'🔥','3-day fixer'],[7,'💎','7-day fixer'],[15,'🚀','15-day fixer'],[30,'🌟','30-day fixer']];
+const PF=window.PFUN={};
+
+/* ---------- Home cards ---------- */
+PF.home=async function(el,user,role){
+  if(!el||!cloud())return;const stu=role==='student';
+  const ck=role+':'+user.id;if(PF._c&&PF._c.k===ck&&Date.now()-PF._c.t<60000&&!PF._dirty){var cached=PF._c.v}PF._dirty=0;
+  const [fx,bt,hf]=cached||await Promise.all([stu?rpc('pace_fix_streak').catch(()=>null):null,(stu||role==='parent')?rpc('pace_battle_state').catch(()=>null):null,rpc('pace_hall_of_fame').catch(()=>null)]);
+  if(!cached)PF._c={k:ck,t:Date.now(),v:[fx,bt,hf]};
+  if(!el.isConnected)return;
+  let h='';
+  if(stu&&fx){const t=fx.today||{n:0,got:0},n=Math.min(5,t.n||0);
+    h+=`<button class="pf-card pf-fix" data-pf="fix"><div class="pf-h"><b>🎯 Fix my mistakes · today’s 5</b><small>${n>=5?'Done ✓':'Tap to start'}</small></div>
+      <div class="pf-fixrow"><div><div class="pf-big">🔥 ${fx.streak||0}</div><div class="pf-sub">day streak</div></div>
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><div class="pf-dots">${[0,1,2,3,4].map(i=>`<i class="${i<n?'on':''}"></i>`).join('')}</div><div class="pf-sub">${n}/5 today</div></div>
+      <div style="text-align:right"><div class="pf-big">${fx.cleared||0}</div><div class="pf-sub">mistakes cleared</div></div></div></button>`}
+  if(bt&&bt.ok&&bt.current){const c=bt.current,me=stu?'You':'Your child';
+    const st={waiting:'⏳ Waiting for the next test',won:'🏆 Won!',lost:'😤 Lost — next one is yours',draw:'🤝 Draw'}[c.status]||'';
+    const coins=PF.battleCoins(user,bt);
+    h+=`<div class="pf-card pf-bat"><div class="pf-h"><b>⚔️ Test battle</b><small>${bt.wins||0}W · ${bt.losses||0}L${bt.draws?' · '+bt.draws+'D':''}</small></div>
+      <div class="pf-vs"><div><small>${me}</small><em>${pct(c.me)}</em><small>${dmy(c.day)}${c.me_next!=null?' → '+pct(c.me_next):''}</small></div><div class="pf-vsx">⚡</div>
+      <div><small>${H(c.opp)} · ${H(c.opp_centre||'')}</small><em>${pct(c.opp_pct)}</em><small>${c.opp_next!=null?'next → '+pct(c.opp_next):'next test: —'}</small></div></div>
+      <div class="pf-sub" style="margin-top:8px">${st} · Whoever <b>improves more</b> in the next test wins.${coins?` +${coins} Rush coins 🪙`:''}</div>
+      ${PF.badgeHTML(bt.wins||0)}</div>`}
+  if(hf&&(hf.groups||[]).length)h+=`<div class="pf-card pf-hof" id="pfHof"></div>`;
+  if(role==='parent')h+=`<button class="pf-card" data-pf="rep" style="border-left:4px solid #F97316"><div class="pf-h"><b>📊 Weekly report card</b><small>View & share ›</small></div><div class="muted" style="font-size:13px">Attendance, test marks, rank trend and the teacher’s remark — as a picture you can send on WhatsApp.</div></button>`;
+  el.innerHTML=h?`<div class="pf-wrap">${h}</div>`:'';
+  if(hf&&(hf.groups||[]).length)PF.hof(el.querySelector('#pfHof'),hf);
+  el.onclick=e=>{const b=e.target.closest('[data-pf]');if(!b)return;
+    if(b.dataset.pf==='fix'){window.__mxDaily=1;if(window.__pgPop)window.__pgPop('mist')}
+    if(b.dataset.pf==='rep')PF.myCard()};
+};
+PF.badgeHTML=w=>{const got=BADGES.filter(b=>w>=b[0]);return got.length?`<div class="pf-badges">${got.map(b=>`<span>${b[1]} ${b[2]}</span>`).join('')}</div>`:''};
+/* Rush coins: 50 per battle win, once per win, added to the PACE Rush wallet next time the game opens */
+PF.battleCoins=(user,bt)=>{try{const k='pace-battle-paid:'+user.id,paid=+localStorage.getItem(k)||0,w=bt.wins||0;
+  if(w>paid){localStorage.setItem(k,String(w));const add=(w-paid)*50;localStorage.setItem('pace-rush-bonus',String((+localStorage.getItem('pace-rush-bonus')||0)+add));return add}}catch(_){}return 0};
+PF.hof=function(el,hf){let gi=0;const G=hf.groups;
+  const pod=(L,imp)=>L.length?`<div class="pf-pod">${L.map((x,i)=>`<div><div class="pf-av" style="background:${avc(x.n)}">${H(ini(x.n))}</div><b>${['🥇','🥈','🥉'][i]||''} ${H(x.n)}</b><small>${imp?'▲ '+H(x.up)+'%':H(x.p)+'%'} · ${H(x.c)}</small></div>`).join('')}</div>`:'<div class="muted" style="font-size:12.5px">Shown after two weeks of tests.</div>';
+  const draw=()=>{const g=G[gi];
+    el.innerHTML=`<div class="pf-h"><b>🏅 Hall of Fame</b><small>${dmy(g.from)} – ${dmy(g.to)}</small></div>
+      ${G.length>1?`<div class="pf-tabs">${G.map((x,i)=>`<button class="${i===gi?'on':''}" data-g="${i}">${H(x.label)}</button>`).join('')}</div>`:`<div class="muted" style="font-size:12.5px;margin-bottom:6px">${H(g.label)}</div>`}
+      <div class="pf-lbl">Top scorers</div>${pod(g.top||[],0)}<div class="pf-lbl">Most improved</div>${pod(g.imp||[],1)}
+      <div class="muted" style="font-size:11.5px;margin-top:8px">Everyone who wrote this week’s tests is in the race — your name can be here next week! 💪</div>`;
+    el.querySelectorAll('[data-g]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();gi=+b.dataset.g;draw()})};
+  draw()};
+
+/* ---------- Me page: streak, cleared, badges ---------- */
+PF.me=async function(el,user,role){if(!el||role!=='student'||!cloud())return;
+  const [fx,bt]=await Promise.all([rpc('pace_fix_streak').catch(()=>null),rpc('pace_battle_state').catch(()=>null)]);
+  if(!fx&&!bt)return;const w=(bt&&bt.wins)||0,s=(fx&&fx.best)||0;
+  const all=[...BADGES.filter(b=>w>=b[0]),...STREAKB.filter(b=>s>=b[0])];
+  el.innerHTML=`<div class="hm-card"><div class="hm-ct">My achievements</div>
+    <div style="display:flex;gap:8px;text-align:center;margin:6px 0"><div style="flex:1"><div class="pf-big">🔥 ${(fx&&fx.streak)||0}</div><small class="muted">fix streak (best ${s})</small></div>
+    <div style="flex:1"><div class="pf-big">${(fx&&fx.cleared)||0}</div><small class="muted">mistakes cleared</small></div>
+    <div style="flex:1"><div class="pf-big">${w}</div><small class="muted">battles won</small></div></div>
+    ${all.length?`<div class="pf-badges">${all.map(b=>`<span style="background:color-mix(in srgb,#F59E0B 18%,var(--card))">${b[1]} ${b[2]}</span>`).join('')}</div>`:'<small class="muted">Win a test battle or keep a 3-day fix streak to earn your first badge.</small>'}</div>`};
+
+/* ---------- daily fix-5 (used by Mistakes) ---------- */
+PF.dailyPick=function(uid,items,learnt){const d=dayIST(),K='pace-fix:'+uid;let S=null;try{S=JSON.parse(localStorage.getItem(K)||'null')}catch(_){}
+  if(S&&S.day===d){const L=S.keys.map(k=>items.find(x=>x.k===k)).filter(Boolean);if(L.length)return{list:L,i:Math.min(S.i||0,L.length),got:S.got||0}}
+  let h=0;for(const c of d+uid)h=(h*31+c.charCodeAt(0))>>>0;const rnd=()=>(h=(h*1103515245+12345)>>>0)/4294967296;
+  const todo=items.filter(x=>!learnt.has(x.k)).map(x=>[rnd(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  let L=todo.slice(0,5);if(L.length<5){const rest=items.filter(x=>!L.includes(x)).map(x=>[rnd(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);L=L.concat(rest.slice(0,5-L.length))}
+  try{localStorage.setItem(K,JSON.stringify({day:d,keys:L.map(x=>x.k),i:0,got:0}))}catch(_){}return{list:L,i:0,got:0}};
+PF.dailySave=function(uid,Q){PF._dirty=1;const d=dayIST();try{localStorage.setItem('pace-fix:'+uid,JSON.stringify({day:d,keys:Q.list.map(x=>x.k),i:Q.i,got:Q.got}))}catch(_){}
+  const n=Q.list.length>=5?Math.min(5,Q.i):(Q.i>=Q.list.length?5:Q.i);
+  cloud().from('pace_fix_days').upsert({day:d,n,got:Math.min(Q.got,n),updated_at:new Date().toISOString()},{onConflict:'user_id,day'}).then(()=>{},()=>{})};
+
+/* ---------- Report card picture ---------- */
+PF.cardCanvas=function(c){const W=1080,Hh=1350,cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const g=cv.getContext('2d');
+  const F=(s,w)=>`${w||400} ${s}px -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif`;
+  const txt=(t,x,y,s,col,w,al)=>{g.font=F(s,w);g.fillStyle=col||'#0f172a';g.textAlign=al||'left';g.fillText(String(t),x,y)};
+  const fit=(t,max,s,w)=>{g.font=F(s,w);t=String(t||'');if(g.measureText(t).width<=max)return t;while(t.length>1&&g.measureText(t+'…').width>max)t=t.slice(0,-1);return t+'…'};
+  const rr=(x,y,w,h,r,fill)=>{g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);g.fillStyle=fill;g.fill()};
+  g.fillStyle='#FFF7ED';g.fillRect(0,0,W,Hh);
+  const gr=g.createLinearGradient(0,0,W,0);gr.addColorStop(0,'#F97316');gr.addColorStop(1,'#DB2777');g.fillStyle=gr;g.fillRect(0,0,W,210);
+  txt('PACE IIT & Medical',60,82,40,'#fff',800);txt('Weekly report card',60,135,34,'rgba(255,255,255,.92)',500);
+  txt(dmy(c.from)+' – '+dmy(c.to)+' '+String(c.to||'').slice(0,4),W-60,135,30,'#fff',600,'right');
+  rr(40,240,W-80,150,24,'#fff');
+  txt(fit(c.name,W-220,52,800),80,310,52,'#0f172a',800);
+  txt(fit([c.batch,c.centre].filter(Boolean).join(' · ')+(c.roll?'  ·  Roll '+c.roll:''),W-160,30),80,360,30,'#64748b',500);
+  // stat tiles
+  const att=c.attendance||{},tiles=[['Attendance',att.held?att.present+'/'+att.held:'—',att.held?Math.round(att.present/att.held*100)+'% present':'not recorded'],
+    ['Tests this week',String((c.tests||[]).length),(c.tests||[]).length?'avg '+Math.round(c.tests.reduce((a,t)=>a+(+t.pct||0),0)/c.tests.length)+'%':'none this week'],
+    ['Mistakes redone',String((c.mistakes||{}).week||0),'total '+((c.mistakes||{}).total||0)+(c.streak?' · 🔥'+c.streak:'')]];
+  tiles.forEach((t,i)=>{const x=40+i*((W-80-40)/3+20),w=(W-80-40)/3;rr(x,420,w,170,22,'#fff');txt(t[0],x+w/2,470,26,'#64748b',600,'center');txt(t[1],x+w/2,535,52,'#0f172a',800,'center');txt(t[2],x+w/2,572,22,'#94a3b8',500,'center')});
+  // tests table
+  rr(40,620,W-80,360,24,'#fff');txt('Test marks',80,672,30,'#0f172a',800);
+  let L=(c.tests||[]).slice(-5);const note=!L.length&&c.latest;if(note)L=[c.latest];
+  if(!L.length)txt('No test results yet.',80,740,28,'#94a3b8',500);
+  L.forEach((t,i)=>{const y=730+i*50;txt(fit(t.title,470,26,600),80,y,26,'#0f172a',600);txt(dmy(t.day),600,y,24,'#94a3b8',500);
+    txt((+t.score)+'/'+t.max,800,y,26,'#0f172a',700,'right');const p=+t.pct||0;txt(Math.round(p)+'%',900,y,26,p>=75?'#16A34A':p>=50?'#D97706':'#DC2626',800,'right');
+    txt(t.rank?'#'+t.rank+'/'+t.of:'',W-80,y,24,'#6366F1',700,'right')});
+  if(note)txt('No test this week — latest result shown.',80,730+60,22,'#94a3b8',500);
+  // trend
+  rr(40,1000,W-80,180,24,'#fff');txt('Score trend (last tests)',80,1045,26,'#0f172a',800);
+  const T=(c.trend||[]).map(x=>+x.pct||0);if(T.length>1){const x0=100,x1=W-100,lo=Math.max(0,Math.min(...T)-10),hi=Math.min(100,Math.max(...T)+5),tsc=v=>(v-lo)/Math.max(1,hi-lo)*100,y0=1160,y1=1075;g.strokeStyle='#F97316';g.lineWidth=6;g.lineJoin='round';g.beginPath();
+    T.forEach((v,i)=>{const x=x0+(x1-x0)*i/(T.length-1),y=y0-(y0-y1)*Math.max(0,Math.min(100,tsc(v)))/100;i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();
+    T.forEach((v,i)=>{const x=x0+(x1-x0)*i/(T.length-1),y=y0-(y0-y1)*Math.max(0,Math.min(100,tsc(v)))/100;g.beginPath();g.arc(x,y,9,0,7);g.fillStyle='#fff';g.fill();g.lineWidth=4;g.stroke();txt(Math.round(v)+'%',x,y-18,20,'#64748b',700,'center')})}
+  else txt(T.length?'One test so far: '+Math.round(T[0])+'%':'—',80,1110,26,'#94a3b8',500);
+  // remark
+  rr(40,1196,W-80,122,24,'#FEF3C7');txt('Teacher’s remark',80,1236,24,'#92400E',800);
+  const rm=String(c.remark||'Keep working steadily — every test is a step up. 👍');g.font=F(26,500);const LN=[];let line='';
+  for(const w of rm.split(/\s+/)){const t=line?line+' '+w:w;if(g.measureText(t).width>W-170&&line){LN.push(line);line=w}else line=t}if(line)LN.push(line);
+  if(LN.length>2){LN.length=2;LN[1]=fit(LN[1]+' …',W-170,26,500)}LN.forEach((l,i)=>txt(l,80,1274+i*32,26,'#78350F',500));
+  txt('Generated by the PACE app',W/2,1338,18,'#94a3b8',500,'center');
+  return cv};
+PF.cardBlob=c=>new Promise(r=>PF.cardCanvas(c).toBlob(b=>r(b),'image/png'));
+PF.share=async function(c){const b=await PF.cardBlob(c),name=('PACE report '+(c.name||'')+' '+(c.to||'')).replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')+'.png';
+  const f=new File([b],name,{type:'image/png'}),text=`${c.name} · PACE weekly report (${dmy(c.from)} – ${dmy(c.to)})`;
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'PACE report card',text});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);say('Card downloaded ✓ Attach it in WhatsApp.')};
+PF.preview=function(c){const ov=document.createElement('div');ov.className='pf-ov';const u=PF.cardCanvas(c).toDataURL('image/png');
+  ov.innerHTML=`<div class="pf-ovb"><img src="${u}" alt="Report card"><div class="pf-btns"><button class="btn primary" data-s>📤 Share (WhatsApp)</button><button class="btn ghost" data-x>Close</button></div></div>`;
+  ov.onclick=e=>{if(e.target===ov||e.target.closest('[data-x]'))ov.remove();if(e.target.closest('[data-s]'))PF.share(c)};document.body.appendChild(ov)};
+PF.myCard=async function(){try{const c=await rpc('pace_my_report',{});if(!c||!c.ok)return say('No report card yet — it appears after the first checked test.',1);PF.preview(c)}catch(e){say(e.message,1)}};
+
+/* ---------- Admin / teacher: weekly report cards ---------- */
+PF.reports=async function(el,ctx){const B=(ctx.batches||[]).filter(b=>b&&b.id);const bl=b=>[b.label,b.center].filter(Boolean).join(' · ');
+  let bid=window.__pfRepB||(B[0]&&B[0].id)||'',end=dayIST(),cards=[];
+  const shell=()=>{el.innerHTML=`<div class="card"><h2 style="margin:0 0 4px">📊 Weekly report cards</h2><p class="muted" style="margin:0 0 10px;font-size:13px">One picture card per student: attendance, this week’s marks, rank, trend and your remark. Share each on WhatsApp, or download them all.</p>
+    <div class="pm-grid2"><div class="field"><label>Batch</label><select id="pfB">${B.map(b=>`<option value="${H(b.id)}"${String(b.id)===String(bid)?' selected':''}>${H(bl(b))}</option>`).join('')}</select></div>
+    <div class="field"><label>Week ending</label><input type="date" id="pfE" value="${end}"></div></div>
+    <div id="pfL"><p class="muted">Loading…</p></div></div>`;
+    el.querySelector('#pfB').onchange=e=>{bid=window.__pfRepB=e.target.value;load()};el.querySelector('#pfE').onchange=e=>{end=e.target.value||dayIST();load()}};
+  const list=()=>{const L=el.querySelector('#pfL');if(!cards.length){L.innerHTML='<p class="muted">No students in this batch.</p>';return}
+    L.innerHTML=`<div class="pf-btns" style="margin:0 0 6px"><button class="btn ghost" data-all>⬇️ Download all (${cards.length})</button></div>`+cards.map((c,i)=>{const T=c.tests||[],av=T.length?Math.round(T.reduce((a,t)=>a+(+t.pct||0),0)/T.length)+'%':'—';
+      return `<div class="pf-rr" data-i="${i}"><b>${H(c.name)}<br><small class="muted" style="font-weight:400">${T.length} test${T.length===1?'':'s'} · avg ${av}${c.attendance&&c.attendance.held?' · att '+c.attendance.present+'/'+c.attendance.held:''}${c.has_account?'':' · no login yet'}</small></b>
+      <button class="btn ghost" data-v>🖼️ Card</button><button class="btn primary" data-sh>📤 Share</button>
+      <textarea rows="2" maxlength="300" placeholder="Teacher’s remark for this week (optional)…">${H(c.remark||'')}</textarea></div>`}).join('')};
+  const load=async()=>{const L=el.querySelector('#pfL');L.innerHTML='<p class="muted">Loading…</p>';
+    try{cards=(await rpc('pace_report_batch',{p_bid:String(bid),p_end:end}))||[];cards=cards.filter(c=>c&&c.ok);list()}catch(e){L.innerHTML=`<p style="color:var(--coral)">${H(e.message)}</p>`}};
+  const saveRemark=async(i,ta)=>{const c=cards[i],v=ta.value.trim();if(v===(c.remark||''))return;c.remark=v;
+    const r=await cloud().from('pace_report_remarks').upsert({directory_id:c.dir,week:c.week,remark:v,by_name:ctx.name||'Teacher',updated_at:new Date().toISOString()},{onConflict:'directory_id,week'});
+    if(r.error)say(r.error.message,1);else say('Remark saved ✓')};
+  shell();if(!B.length){el.querySelector('#pfL').innerHTML='<p class="muted">No batches.</p>';return}await load();
+  el.addEventListener('focusout',e=>{const ta=e.target.closest('textarea'),r=ta&&ta.closest('[data-i]');if(r)saveRemark(+r.dataset.i,ta)});
+  el.onclick=async e=>{const r=e.target.closest('[data-i]');
+    if(e.target.closest('[data-all]')){for(const c of cards){const b=await PF.cardBlob(c),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=('PACE_'+c.name+'_'+c.to).replace(/[^\w\-]+/g,'_')+'.png';document.body.appendChild(a);a.click();a.remove();await new Promise(z=>setTimeout(z,350))}return say('Downloaded '+cards.length+' cards ✓')}
+    if(!r)return;const c=cards[+r.dataset.i],ta=r.querySelector('textarea');if(ta)c.remark=ta.value.trim()||c.remark;
+    if(e.target.closest('[data-v]')){await saveRemark(+r.dataset.i,ta);PF.preview(c)}if(e.target.closest('[data-sh]')){await saveRemark(+r.dataset.i,ta);PF.share(c)}}};
+
+/* ---------- Admin / teacher: weak-topic heat map ---------- */
+PF.heat=async function(el,ctx){const B=ctx.batches||[],bn=id=>{const b=B.find(x=>String(x.id)===String(id));return b?[b.label,b.center].filter(Boolean).join(' · '):id};
+  let days=+(window.__pfHeatD||90),subj=ctx.subject||'',D=null;
+  const col=v=>v>=70?'#F87171':v>=50?'#FB923C':v>=30?'#FCD34D':'#86EFAC';
+  const draw=()=>{if(!D){el.innerHTML='<div class="card"><p class="muted">Loading heat map…</p></div>';return}
+    const S=[...new Set(D.cells.map(c=>c.subject).filter(Boolean))].sort(),C=D.cells.filter(c=>!subj||c.subject===subj);
+    const bids=[...new Set(C.map(c=>c.bid))].sort((a,b)=>bn(a).localeCompare(bn(b))),topics=[...new Set(C.map(c=>c.topic))];
+    const avg=t=>{const L=C.filter(c=>c.topic===t);return L.reduce((a,c)=>a+c.lost*c.n,0)/Math.max(1,L.reduce((a,c)=>a+c.n,0))};
+    topics.sort((a,b)=>avg(b)-avg(a));const cell=(t,b)=>C.find(c=>c.topic===t&&c.bid===b);
+    const conf=(D.doubts||[]).filter(d=>!subj||d.subject===subj).reduce((m,d)=>{m[d.topic]=(m[d.topic]||0)+d.n;return m},{});
+    el.innerHTML=`<div class="card"><h2 style="margin:0 0 4px">🔍 Weak-topic heat map</h2><p class="muted" style="margin:0 0 8px;font-size:13px">% of marks lost per topic, for each batch (wrong + not attempted). Red = most marks lost. Hardest topics first.</p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="pe-chip${subj?'':' act'}" data-s="">All</button>${S.map(s=>`<button class="pe-chip${subj===s?' act':''}" data-s="${H(s)}">${H(s)}</button>`).join('')}
+        <select id="pfD" style="margin-left:auto">${[30,60,90,180,365].map(d=>`<option value="${d}"${d===days?' selected':''}>Last ${d} days</option>`).join('')}</select></div>
+      ${Object.keys(conf).length?`<div class="pf-lbl">❓ Topics students ask most about (doubts)</div><div class="pf-conf">${Object.entries(conf).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([t,n])=>`<span>${H(t)} · ${n}</span>`).join('')}</div>`:''}
+      ${topics.length?`<div class="pf-lbl">🚨 Top weak spots</div><div class="pf-conf">${C.slice().sort((a,b)=>b.lost-a.lost).slice(0,6).map(c=>`<span>${H(c.topic)} — ${H(bn(c.bid))}: ${Math.round(c.lost)}%</span>`).join('')}</div>
+      <div class="pf-heat"><table><thead><tr><th>Topic</th>${bids.map(b=>`<th>${H(bn(b))}</th>`).join('')}</tr></thead><tbody>
+      ${topics.map(t=>`<tr><td>${H(t)}</td>${bids.map(b=>{const c=cell(t,b);return `<td>${c?`<span class="pf-cell" style="background:${col(c.lost)}" title="${c.n} answers · ${c.wrong} wrong · ${c.blank} blank · ${c.subs} students">${Math.round(c.lost)}%</span>`:'<span class="muted">·</span>'}</td>`}).join('')}</tr>`).join('')}
+      </tbody></table></div><p class="muted" style="font-size:11.5px;margin:8px 0 0">Hover or long-press a cell for wrong / blank counts. Topics come from the test title (or the chapter of JEE practice papers); mixed module tests are split by subject.</p>`
+      :'<p class="muted">No checked tests in this period.</p>'}</div>`;
+    el.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{subj=b.dataset.s;draw()});el.querySelector('#pfD').onchange=e=>{days=window.__pfHeatD=+e.target.value;D=null;draw();get()}};
+  const get=async()=>{try{D=await rpc('pace_topic_heat',{p_days:days});draw()}catch(e){el.innerHTML=`<div class="card"><p style="color:var(--coral)">${H(e.message)}</p></div>`}};
+  draw();await get()};
+
+/* ---------- Doubt snap (AI hint, then full solution) ---------- */
+PF.aiHelp=async function(id){const r=await cloud().functions.invoke('doubt-snap',{body:{id}});
+  if(r.error){let m=r.error.message;try{const j=await r.error.context.json();m=j.error||m}catch(_){}throw new Error(m)}if(r.data&&r.data.error)throw new Error(r.data.error);return r.data};
+PF.doubtAI=function(x){if(!x.ai_hint)return`<div data-ai="${H(x.id)}"><button class="btn ghost" data-aih style="margin-top:8px">💡 Get an AI hint</button></div>`;
+  return `<div data-ai="${H(x.id)}"><div class="pf-ai"><b>💡 Hint${x.topic?' · '+H(x.topic):''}:</b> ${H(x.ai_hint)}</div>${x.ai_solution?`<div data-solw><button class="btn ghost" data-ais style="margin-top:8px">🧾 Still stuck? Show full solution</button><div class="pf-sol" data-sol hidden><b>Full solution (AI):</b>\n${H(x.ai_solution)}</div></div>`:''}</div>`};
+PF.bindDoubts=function(el,rows){el.__pfRows=rows;if(el.__pfB)return;el.__pfB=1;el.addEventListener('click',async e=>{rows=el.__pfRows;const w=e.target.closest('[data-ai]');if(!w)return;
+  if(e.target.closest('[data-ais]')){const s=w.querySelector('[data-sol]');if(s){s.hidden=false;e.target.closest('[data-ais]').remove()}return}
+  const b=e.target.closest('[data-aih]');if(!b)return;b.disabled=true;b.textContent='🤔 Thinking… (10–20 s)';
+  try{const d=await PF.aiHelp(w.dataset.ai),x=(rows||[]).find(z=>z.id===w.dataset.ai)||{id:w.dataset.ai};x.ai_hint=d.hint;x.ai_solution=d.solution;x.topic=d.topic;w.outerHTML=PF.doubtAI(x)}
+  catch(er){b.disabled=false;b.textContent='💡 Get an AI hint';say(er.message,1)}})};
 })();
 </script>
 </body></html>
