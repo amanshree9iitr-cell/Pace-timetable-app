@@ -7167,9 +7167,9 @@ async function member(user,role){
       ['study','📚','Study',[['mat','📚','Materials','Papers and notes'],window.peNCERT&&['ncert','📖','NCERT books','Class 11 and 12 PDFs'],isStu&&['fx','🧮','Formulas','Daily set and quiz'],isStu&&['dbt','❓','Doubts','Ask a teacher'],window.peFocus&&['focus','🎧',isStu?'Focus mode':'Self-study',isStu?'Silence phone and study':'Hours this week']]],
       ['fun','🎮','Games and fun',[isStu&&window.peMeteor&&(P.batches||[]).some(b=>/^\s*XII?(\s|$)/i.test(b.label||''))&&['meteor','🏃','PACE Rush','Class 11 & 12 · Vasai vs Virar'],isStu&&window.peGame&&['game','🏗️','Stack Tower','15 min a day · weekly leaderboard']]]];
     const op=window.__peFold||'';
-    return '<div id="pgFun"></div>'+F.map(([k,ic,name,list])=>{const xs=list.filter(Boolean);if(!xs.length)return'';
+    return F.map(([k,ic,name,list])=>{const xs=list.filter(Boolean);if(!xs.length)return'';
       return `<div class="ah-fold${op===k?' on':''}"><button class="ah-fh" data-pfold="${k}"><i>${ic}</i><span><b>${name}</b><small>${xs.map(x=>x[2]).join(' · ')}</small></span><em>${op===k?'▴':'▾'}</em></button>
-        ${op===k?`<div class="hm-grid" style="padding:0 12px 12px">${xs.map(x=>it(...x)).join('')}</div>`:''}</div>`}).join('');
+        ${op===k?`<div class="hm-grid" style="padding:0 12px 12px">${xs.map(x=>it(...x)).join('')}</div>`:''}</div>`}).join('')+'<div id="pgFun" style="margin-top:12px"></div>';
   }
   function meView(){
     const bl=(P.batches||[]).map(b=>`<div class="hm-sb" style="margin:6px 0"><span>${esc(b.label||'Batch')}</span><b style="font-weight:500">${esc(b.center||'')}</b></div>`).join('');
