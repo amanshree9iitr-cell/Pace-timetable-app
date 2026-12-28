@@ -2839,7 +2839,7 @@ function login(step){
 const VIEWS={weekly,materials,profile},prev=render;
 render=function(){prev.apply(this,arguments);try{const f=VIEWS[UI.tab];if(f){const v=$('#view');v.onclick=null;f(v)}}catch(e){console.error('screens',e)}};
 let saved=null;try{saved=JSON.parse(localStorage.getItem('pace-role')||'null')}catch(_){}
-if(saved&&saved.role){UI.accessRole=saved.role==='admin'?'admin':'teacher';UI.accessTeacher=saved.tid||'';UI.tab=saved.role==='admin'?'schedule':saved.role==='teacher'?'faculty':'students'}
+if(saved&&saved.role&&saved.role!=='admin'){UI.accessRole=saved.role==='admin'?'admin':'teacher';UI.accessTeacher=saved.tid||'';UI.tab=saved.role==='admin'?'schedule':saved.role==='teacher'?'faculty':'students'}
 render();
 })();
 </script>
@@ -4242,7 +4242,8 @@ window.peMeteor=(function(){
     const sc=z=>F/(Math.max(-6.3,z)+F);
     const Y=(z,h)=>{const s=sc(z);return HOR()+(GY()-HOR())*s-(h||0)*s*H*0.16};
     let landT=0,airPrev=false,camX=0,world=0,worldAt=900,wx=null,wxT=40,ev=null,evT=18,boss=null,combo=1,comboT=0,trickT=0,stats={},flashW=0,heli=null,rings=[];const X=(l,z)=>W/2+(l-camX)*W*0.30*sc(z),CXz=z=>W/2-camX*W*0.30*sc(z);
-    function reset(){lane=0;lx=0;camX=0;world=0;worldAt=900;wx=null;wxT=35+R()*20;ev=null;evT=16+R()*10;boss=null;combo=1;comboT=0;trickT=0;flashW=0;heli=null;rings=[];stats={coins:0,dist:0,stunts:0,rockets:0,boxes:0,boss:0,roofs:0,rings:0,combo:1};jy=0;jv=0;slideT=0;obs=[];coins=[];pows=[];sparks=[];texts=[];dist=0;coinN=0;spd=11;state='ready';nextRow=18;pw={};mult=1;
+    const newRun=g=>{const go=()=>rpc('pace_game_start',{p_game:g});return go().catch(()=>new Promise(r=>setTimeout(r,2500)).then(go)).catch(()=>null)};let runId=Promise.resolve(null);
+    function reset(){runId=newRun('run');lane=0;lx=0;camX=0;world=0;worldAt=900;wx=null;wxT=35+R()*20;ev=null;evT=16+R()*10;boss=null;combo=1;comboT=0;trickT=0;flashW=0;heli=null;rings=[];stats={coins:0,dist:0,stunts:0,rockets:0,boxes:0,boss:0,roofs:0,rings:0,combo:1};jy=0;jv=0;slideT=0;obs=[];coins=[];pows=[];sparks=[];texts=[];dist=0;coinN=0;spd=11;state='ready';nextRow=18;pw={};mult=1;
       deco=[];for(let z=0;z<FAR;z+=5){deco.push({z,side:-1,h:2+R()*3,c:R()},{z:z+2.5,side:1,h:2+R()*3,c:R()})}
       for(let z=34;z<FAR;z+=0){z+=spawnRow(z)}
       scEl.textContent='0';coEl.textContent='0';pwEl.textContent='';hint.style.display=''}
@@ -4652,13 +4653,13 @@ window.peMeteor=(function(){
     async function gameOver(){
       if(state==='done')return;state='done';flush();
       const sc0=finalScore();const doneM=applyRun({coins:coinN,dist:Math.floor(dist),stunts:stats.stunts,rockets:stats.rockets,boxes:stats.boxes,boss:stats.boss,roofs:stats.roofs,rings:stats.rings,combo:stats.combo});
-      saving=rpc('pace_game_score',{p_score:sc0,p_game:'run'}).then(r=>{if(r&&r.ok)S=r}).catch(()=>{});
+      let saveErr='';saving=runId.then(id=>rpc('pace_game_score',{p_score:sc0,p_game:'run',p_run:id})).then(r=>{if(r&&r.ok)S=r;else saveErr=(r&&r.error)||'Score not saved.'}).catch(()=>{saveErr='No internet: this score was not saved.'});
       const best=Math.max(S.week_best||0,0),isBest=sc0>0&&sc0>best;
       await saving;if(closed)return;
       if(isBest&&window.paceConfetti)paceConfetti(`🏆 New best this week: ${sc0}!`);
       const lft=(S&&S.left!=null)?Math.min(left,S.left):left;left=lft;
       const o=document.createElement('div');o.className='over';
-      o.innerHTML=`<div><img class="rn-face" src="/face-${CH==='girl'?'girl':'boy'}-${isBest?'laugh':dist>2000?'smile':sc0<40?'sad':'shock'}.webp" alt=""><h3>${isBest?'New record! 🎉':dist>2000?'What a run! 🏃':'Crashed! 💥'}</h3><div class="big">${sc0}</div><p class="muted" style="margin:2px 0 0">${Math.floor(dist)} m · 🪙 ${coinN} coins</p><p class="muted" style="margin:2px 0 0">Best this week ${esc(S.week_best!=null?S.week_best:sc0)}${S.my_rank?' · #'+esc(S.my_rank)+' in '+esc(S.cls||'your class'):''}</p>
+      o.innerHTML=`<div><img class="rn-face" src="/face-${CH==='girl'?'girl':'boy'}-${isBest?'laugh':dist>2000?'smile':sc0<40?'sad':'shock'}.webp" alt=""><h3>${isBest?'New record! 🎉':dist>2000?'What a run! 🏃':'Crashed! 💥'}</h3><div class="big">${sc0}</div>${saveErr?`<p style="margin:6px 0 0;color:#DC2626;font-weight:700;font-size:13px">${esc(saveErr)}</p>`:''}<p class="muted" style="margin:2px 0 0">${Math.floor(dist)} m · 🪙 ${coinN} coins</p><p class="muted" style="margin:2px 0 0">Best this week ${esc(S.week_best!=null?S.week_best:sc0)}${S.my_rank?' · #'+esc(S.my_rank)+' in '+esc(S.cls||'your class'):''}</p>
         ${doneM.length?`<div class="rn-done">${doneM.map(m=>`🎯 ${esc(m.t)} · +${m.r} 🪙`).join('<br>')}</div>`:''}<p class="muted" style="margin:4px 0 0;font-size:12.5px">👛 +${coinN} coins · wallet ${meta().wallet}${stats.stunts?` · 🤸 ${stats.stunts} stunts`:''}</p>
         <p class="muted" style="margin:6px 0 0;font-size:13px">Points for team ${esc(S.team||'')} · ⏱ ${mmss(lft)} of play left today</p>
         ${lft>0?'<button type="button" class="btn primary" data-again>▶ Run again</button>':'<p style="margin:12px 0 0;font-weight:700">⏳ That’s today’s 15 minutes. See you tomorrow!</p>'}<button type="button" class="btn ghost" data-close>Leaderboard</button></div>`;
@@ -4768,7 +4769,8 @@ window.peGame=(function(){
     const ground=()=>H*0.86;
     const sx=(x)=>x, sy=(y)=>ground()-(y-camY);           // world y grows upward from the ground
     const HUES=[205,340,28,150,265,10,185,45];
-    const reset=()=>{dims();tower=[{x:W/2,y:0,h:HUES[0],w:BW*1.15}];fall=null;debris=[];score=0;floors=0;lives=3;combo=0;camY=0;camT=0;state='play';T=0;sway=0;ang0=R()*6;
+    const newRun=g=>{const go=()=>rpc('pace_game_start',{p_game:g});return go().catch(()=>new Promise(r=>setTimeout(r,2500)).then(go)).catch(()=>null)};let runId=Promise.resolve(null);
+    const reset=()=>{runId=newRun('stack');dims();tower=[{x:W/2,y:0,h:HUES[0],w:BW*1.15}];fall=null;debris=[];score=0;floors=0;lives=3;combo=0;camY=0;camT=0;state='play';T=0;sway=0;ang0=R()*6;
       clouds=Array.from({length:7},()=>({x:R()*W,y:H*(R()*.9),s:.5+R(),v:6+R()*14}));stars=Array.from({length:70},()=>({x:R()*W,y:R()*H,r:.5+R()*1.4,p:R()*6}));
       scEl.textContent='0';lvEl.textContent='❤️❤️❤️';newHang()};
     const top=()=>tower[tower.length-1];
@@ -4837,14 +4839,14 @@ window.peGame=(function(){
     async function gameOver(){
       if(state==='over')return;state='over';flush();hang=null;
       const sc=score;
-      saving=rpc('pace_game_score',{p_score:sc,p_game:'stack'}).then(r=>{if(r&&r.ok)S=r}).catch(()=>{});
+      let saveErr='';saving=runId.then(id=>rpc('pace_game_score',{p_score:sc,p_game:'stack',p_run:id})).then(r=>{if(r&&r.ok)S=r;else saveErr=(r&&r.error)||'Score not saved.'}).catch(()=>{saveErr='No internet: this score was not saved.'});
       const best=Math.max(S.week_best||0,0),isBest=sc>0&&sc>best;
       await new Promise(r=>setTimeout(r,900));if(closed)return;
       await saving;
       if(isBest&&window.paceConfetti)paceConfetti(`🏆 New best this week: ${sc}!`);
       const lft=(S&&S.left!=null)?Math.min(left,S.left):left;left=lft;
       const o=document.createElement('div');o.className='over';
-      o.innerHTML=`<div><h3>${isBest?'New record! 🎉':floors>=10?'Great tower! 🏙️':'Tower done! 🧱'}</h3><div class="big">${sc}</div><p class="muted" style="margin:2px 0 0">${floors} floor${floors===1?'':'s'} · best this week ${esc(S.week_best!=null?S.week_best:sc)}${S.my_rank?' · rank #'+esc(S.my_rank)+' in your batch':''}</p>
+      o.innerHTML=`<div><h3>${isBest?'New record! 🎉':floors>=10?'Great tower! 🏙️':'Tower done! 🧱'}</h3><div class="big">${sc}</div>${saveErr?`<p style="margin:6px 0 0;color:#DC2626;font-weight:700;font-size:13px">${esc(saveErr)}</p>`:''}<p class="muted" style="margin:2px 0 0">${floors} floor${floors===1?'':'s'} · best this week ${esc(S.week_best!=null?S.week_best:sc)}${S.my_rank?' · rank #'+esc(S.my_rank)+' in your batch':''}</p>
         <p class="muted" style="margin:6px 0 0;font-size:13px">⏱ ${mmss(lft)} of play left today</p>
         ${lft>0?'<button type="button" class="btn primary" data-again>▶ Play again</button>':'<p style="margin:12px 0 0;font-weight:700">⏳ That’s today’s 15 minutes. See you tomorrow!</p>'}<button type="button" class="btn ghost" data-close>Leaderboard</button></div>`;
       ov.appendChild(o);
@@ -6823,7 +6825,8 @@ const normPhone=v=>{let d=String(v).replace(/[^\d+]/g,'');if(d[0]==='+')return/^
 const addD=(s,n)=>{const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const store=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}},read=k=>{try{return localStorage.getItem(k)||''}catch(_){return''}};
 store('pace-role',null);
-let F={role:'',mode:'email',step:1,phone:'',mail:read('pace-last-email')},cur=null;
+let F={role:'',mode:'email',step:1,phone:'',mail:read('pace-last-email')},cur=null,adminOK=false;
+try{Object.defineProperty(window,'paceAdminOK',{get:()=>adminOK})}catch(_){}
 const head='<div class="lg">P</div><h1>PACE IIT &amp; Medical</h1>';
 L.innerHTML=head+'<p>Loading…</p>';L.classList.add('open');
 
@@ -6916,11 +6919,11 @@ async function boot(){
 }
 async function open(user,role){
   store('pace-gate-role',role);A.classList.remove('open');
-  if(role==='admin'){L.classList.remove('open');UI.accessRole='admin';UI.tab='home';render();return}
+  if(role==='admin'){if((user.email||'').toLowerCase()!==ADMIN)return roles();adminOK=true;L.classList.remove('open');UI.accessRole='admin';UI.tab='home';render();return}
   if(role==='teacher'){location.replace(home+'?teacher=1');return}
   L.classList.remove('open');await member(user,role);
 }
-async function signOut(){window.__pgTab=null;await paceCloud.auth.signOut();store('pace-gate-role',null);roles()}
+async function signOut(){adminOK=false;window.__pgTab=null;await paceCloud.auth.signOut();store('pace-gate-role',null);roles()}
 window.peSignOut=signOut;
 
 /* ---------- student / parent view ---------- */
@@ -9655,4 +9658,12 @@ PF.bindDoubts=function(el,rows){el.__pfRows=rows;if(el.__pfB)return;el.__pfB=1;e
   catch(er){b.disabled=false;b.textContent='💡 Get an AI hint';say(er.message,1)}})};
 })();
 </script>
+<script>
+/* admin screens are drawn only after a real admin sign-in (the database also refuses everyone else) */
+(function(){if(!window.__peGate)return;const prev=render;let locked=false;
+render=function(){if(UI.accessRole==='admin'&&!window.paceAdminOK){locked=true;document.body.classList.add('pace-locked');document.body.classList.remove('ah-on','ah-home');const v=document.getElementById('view');if(v)v.innerHTML='';const b=document.getElementById('ahBar');if(b)b.remove();return}
+  if(locked){locked=false;document.body.classList.remove('pace-locked')}return prev.apply(this,arguments)};
+try{render()}catch(_){}})();
+</script>
+<style>body.pace-locked>#shell,body.pace-locked>#ahBar,body.pace-locked>#pePal,body.pace-locked>#peUndo,body.pace-locked>#mobileNavScrim{display:none!important}</style>
 </body></html>
