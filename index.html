@@ -6235,7 +6235,7 @@ PM.omrBulkCard=async function(el,ctx){
 
 PM.omrBulk=async function(tests,files,bname,onDone){
   if(!Array.isArray(tests))tests=[tests];const test=tests[0],ids=tests.map(t=>t.id),bids=tests.map(t=>String(t.batch_id));
-  const testFor=d=>tests.find(t=>String(t.batch_id)===String(d.batch_id))||test;
+  const testFor=d=>tests.find(t=>String(t.batch_id)===String(d.batch_id))||tests.find(t=>d&&typeof STATE!=='undefined'&&(STATE.batches||[]).some(b=>String(b.id)===String(t.batch_id)&&(STATE.batches||[]).some(c=>String(c.id)===String(d.batch_id)&&String(c.center||'').toLowerCase()===String(b.center||'').toLowerCase())))||test;
   const p=OMRP(test),L=OMR.layout(p);
   const ov=document.createElement('div');ov.className='pm-ov';
   ov.innerHTML=`<div class="pm-box" style="max-width:900px"><div class="pm-h"><b>🧾 ${E(test.title)} · ${E(bname||'')}</b><button class="btn ghost" data-x>✕</button></div><div class="pm-body"><p class="muted">Getting ready…</p></div></div>`;
@@ -6243,9 +6243,12 @@ PM.omrBulk=async function(tests,files,bname,onDone){
   ov.querySelector('[data-x]').onclick=()=>{if(busy&&!confirm('Stop and close? Sheets already saved stay saved.'))return;closed=true;ov.remove();if(onDone)onDone()};
   const say=h=>{body.innerHTML=h};
   /* students, earlier scans and the answer key */
-  const [dir,acc,sub,k]=await Promise.all([paceCloud.from('pace_member_directory').select('*').in('batch_id',bids),paceCloud.from('pace_member_accounts').select('user_id,directory_id'),
+  const AB=(typeof STATE!=='undefined'&&STATE.batches)||[],cenOf=id=>String(((AB.find(b=>String(b.id)===String(id))||{}).center)||'').toLowerCase().trim();
+  const CEN=new Set(bids.map(cenOf).filter(Boolean)),xbids=AB.filter(b=>!bids.includes(String(b.id))&&CEN.has(cenOf(b.id))).map(b=>String(b.id));
+  const [dir,acc,sub,k]=await Promise.all([paceCloud.from('pace_member_directory').select('*').in('batch_id',bids.concat(xbids)),paceCloud.from('pace_member_accounts').select('user_id,directory_id'),
     paceCloud.from('pace_test_submissions').select('id,test_id,user_id,directory_id,score,max_marks,status').in('test_id',ids),fn({view_key:test.id})]);
-  const R=((dir&&dir.data)||[]).filter(d=>(d.role||'student')==='student').sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+  const R=((dir&&dir.data)||[]).filter(d=>(d.role||'student')==='student').map(d=>Object.assign(d,{_x:!bids.includes(String(d.batch_id))})).sort((a,b)=>(a._x-b._x)||String(a.name||'').localeCompare(String(b.name||'')));
+  const Rp=R.filter(d=>!d._x),Rx=R.filter(d=>d._x),matchName=nm=>omrMatchName(nm,Rp)||omrMatchName(nm,Rx);
   const uidByDir={};((acc&&acc.data)||[]).forEach(a=>{if(a.directory_id)uidByDir[a.directory_id]=a.user_id});
   const S=(sub&&sub.data)||[],subOf=d=>S.find(u=>String(u.test_id)===String(testFor(d).id)&&((u.directory_id&&String(u.directory_id)===String(d.id))||(uidByDir[d.id]&&u.user_id===uidByDir[d.id])));
   const PERS=!!(test.omr&&test.omr.personal),PK={};
@@ -6268,7 +6271,8 @@ PM.omrBulk=async function(tests,files,bname,onDone){
     if(closed)return;KEY=got;busy=true}
   if(PERS&&!Object.keys(PK).length){busy=false;return say('<p style="color:var(--coral)">No personal papers found for this test. Make them again from 🔁 Mistakes papers.</p>')}
   if(!KEY.length){busy=false;return say('<p style="color:var(--coral)">🔑 This test has no answer key yet. Open <b>Tests (AI check)</b> → 🔑 Answer key → Prepare the answer key, then upload the sheets again.</p>')}
-  if(!R.length){busy=false;return say('<p class="muted">This batch has no students in Students &amp; Parents Access.</p>')}
+  if(!Rp.length){busy=false;return say('<p class="muted">This batch has no students in Students &amp; Parents Access.</p>')}
+  const KM={};let KMn=0;if(!PERS)KEY.forEach(kk=>{const n=String(kk.q).replace(/^\D+/,'').replace(/\D.*$/,''),a=String(kk.answer||'').toUpperCase().replace(/[^A-D]/g,'').slice(0,1);if(n&&a){KM[String(+n)]=a;KMn++}});
 
   /* 1) every page of every file → a canvas */
   const pages=[];
@@ -6298,13 +6302,17 @@ PM.omrBulk=async function(tests,files,bname,onDone){
       const R2=OMR.scanImage(g.getImageData(0,0,sw,sh),p);if(R2.ok){Rr=R2;P.c=rc;x=g}}
     /* the printed PACE MEDICAL 180-question sheet (not the app's own sheet) */
     const okN=r=>r&&r.ok?Object.keys(r.answers).filter(q=>r.answers[q]&&r.answers[q]!=='*'&&!(r.flags||{})[q]).length:-1,R0=Rr,c0=P.c,x0=x;
-    if(Rr.ok&&p.type!=='jee'&&okN(Rr)<L.qs.length*0.6)Rr={ok:false};
-    if(!Rr.ok&&p.type!=='jee'){try{for(const deg of [0,90]){const rc=document.createElement('canvas'),sw=deg?P.c.height:P.c.width,sh=deg?P.c.width:P.c.height;rc.width=sw;rc.height=sh;
+    const hitN=r=>r&&r.ok?Object.keys(r.answers).filter(q=>KM[q]&&r.answers[q]===KM[q]).length:-1,good=r=>KMn?hitN(r):okN(r);
+    if(Rr.ok&&p.type!=='jee'&&!KMn&&okN(Rr)<L.qs.length*0.6)Rr={ok:false};
+    if(p.type!=='jee'&&(!Rr.ok||KMn)){const Rs=Rr;Rr={ok:false};P.c=c0;x=x0;try{for(const deg of [0,90]){const rc=document.createElement('canvas'),sw=deg?P.c.height:P.c.width,sh=deg?P.c.width:P.c.height;rc.width=sw;rc.height=sh;
       const g=rc.getContext('2d',{willReadFrequently:true});g.translate(sw/2,sh/2);g.rotate(deg*Math.PI/180);g.drawImage(P.c,-P.c.width/2,-P.c.height/2);
       if(deg&&sh<sw)continue;if(!deg&&sh<sw)continue;const R2=OMR.scanPace(g.getImageData(0,0,sw,sh),p);if(R2.ok){Rr=R2;P.c=rc;x=g;break}}
       if(!Rr.ok&&P.c.width>P.c.height){const rc=document.createElement('canvas');rc.width=P.c.height;rc.height=P.c.width;const g=rc.getContext('2d',{willReadFrequently:true});g.translate(rc.width/2,rc.height/2);g.rotate(-Math.PI/2);g.drawImage(P.c,-P.c.width/2,-P.c.height/2);
-        const R2=OMR.scanPace(g.getImageData(0,0,rc.width,rc.height),p);if(R2.ok){Rr=R2;P.c=rc;x=g}}}catch(e){console.warn('pace sheet',e)}}
-    if(R0.ok&&(!Rr.ok||okN(Rr)<okN(R0))){Rr=R0;P.c=c0;x=x0}
+        const R2=OMR.scanPace(g.getImageData(0,0,rc.width,rc.height),p);if(R2.ok){Rr=R2;P.c=rc;x=g}}}catch(e){console.warn('pace sheet',e)}
+      if(Rs.ok&&(!Rr.ok||good(Rr)<good(Rs))){Rr=Rs;P.c=c0;x=x0}}
+    if(R0.ok&&(!Rr.ok||good(Rr)<good(R0))){Rr=R0;P.c=c0;x=x0}
+    /* a reading that hardly agrees with the key is not trusted: the AI reads that sheet instead */
+    if(Rr.ok&&KMn&&p.type!=='jee'){const a=okN(Rr),h=hitN(Rr);if(a>=30&&h<a*0.28)Rr={ok:false,error:'The bubbles could not be read reliably.'}}
     if(!Rr.ok){items.push({i,from:P.from,err:Rr.error,c:P.c,needAI:true});continue}
     /* the "Name:" line, straightened, for reading the name */
     const nc=document.createElement('canvas');nc.width=760;nc.height=96;const nx=nc.getContext('2d'),src=x.getImageData(0,0,P.c.width,P.c.height),out=nx.createImageData(nc.width,nc.height);
@@ -6327,7 +6335,7 @@ PM.omrBulk=async function(tests,files,bname,onDone){
       const nc=document.createElement('canvas');nc.width=760;nc.height=150;nc.getContext('2d').drawImage(c,0,0,c.width,c.height*0.22,0,0,760,150);
       x.R={ok:true,ai:true,roll,rollOk:!!roll,answers:ans,flags,marks:[]};x.name=nc;x.read=String(d.name||'').trim();x.err=null;
       const nr=v=>String(v||'').replace(/\D/g,'').replace(/^0+/,''),rc=roll?R.filter(z=>nr(z.roll_no)&&nr(z.roll_no)===nr(roll)):[];x.rc=rc;
-      if(rc.length===1){x.who=String(rc[0].id);x.how='roll'}else{const m=omrMatchName(x.read,rc.length>1?rc:R);x.who=m?String(m.id):'';x.how=m?(rc.length>1?'roll':'name'):''}
+      if(rc.length===1){x.who=String(rc[0].id);x.how='roll'}else{const m=rc.length>1?omrMatchName(x.read,rc):matchName(x.read);x.who=m?String(m.id):'';x.how=m?(rc.length>1?'roll':'name'):''}
     }catch(e){x.err='The app could not read this sheet, and the AI could not either ('+(e.message||e)+'). Scan it again, straight and well lit.'}}
   if(closed)return;
 
@@ -6337,7 +6345,7 @@ PM.omrBulk=async function(tests,files,bname,onDone){
     for(let a=0;a<okT.length&&!closed;a+=20){const part=okT.slice(a,a+20);
       try{const r=await fn({omr_names:{images:part.map(x=>x.name.toDataURL('image/jpeg',0.8).split(',')[1]),roster:R.map(d=>d.name||'')}});
         if(r.error)throw new Error(await em(r.error));(r.data.names||[]).forEach((nm,j)=>{const x=part[j];if(!x)return;x.read=nm;
-          if(!x.who){const two=x.rc&&x.rc.length>1,m=omrMatchName(nm,two?x.rc:R);if(m){x.who=String(m.id);x.how=two?'roll':'name'}}else{const m=omrMatchName(nm,R);if(m&&String(m.id)!==x.who)x.clash=m.name}})}
+          if(!x.who){const two=x.rc&&x.rc.length>1,m=two?omrMatchName(nm,x.rc):matchName(nm);if(m){x.who=String(m.id);x.how=two?'roll':'name'}}else{const m=omrMatchName(nm,R);if(m&&String(m.id)!==x.who)x.clash=m.name}})}
       catch(e){aiNote=`Names could not be read by AI (${E(e.message||e)}). Sheets with a matching roll number are ready; choose the student by hand for the others.`;break}}}
   if(closed)return;busy=false;
 
@@ -6360,7 +6368,7 @@ PM.omrBulk=async function(tests,files,bname,onDone){
   const draw=()=>{
     const cnt={};ok.forEach(x=>{if(x.who)cnt[x.who]=(cnt[x.who]||0)+1});
     const ready=ok.filter(x=>x.who&&cnt[x.who]===1&&!x.saved),bad=items.filter(x=>!x.R),dup=ok.filter(x=>x.who&&cnt[x.who]>1),none=ok.filter(x=>!x.who);
-    const missing=R.filter(d=>!ok.some(x=>x.who===String(d.id)));
+    const missing=Rp.filter(d=>!ok.some(x=>x.who===String(d.id)));
     say(`<div class="pm-stats"><div class="pm-st"><b>${items.length}</b><small>sheets</small></div><div class="pm-st"><b>${ok.filter(x=>x.who&&cnt[x.who]===1).length}</b><small>matched</small></div><div class="pm-st"><b style="color:${none.length+dup.length?'#E11D48':'inherit'}">${none.length+dup.length}</b><small>need you</small></div><div class="pm-st"><b>${ok.filter(x=>x.saved).length}</b><small>saved</small></div></div>
       ${aiNote?`<p style="font-size:12.5px;color:#B45309">${aiNote}</p>`:''}
       ${dup.length?`<p style="font-size:13px;color:#E11D48">⚠ The same student is chosen for two sheets. Fix the ones marked in red.</p>`:''}
@@ -6372,7 +6380,7 @@ PM.omrBulk=async function(tests,files,bname,onDone){
           <img src="${x.name.toDataURL('image/jpeg',0.7)}" alt="Name on the sheet" style="width:100%;max-width:520px;border:1px solid var(--line);border-radius:8px;margin-top:6px;background:#fff">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:13px">
             ${x.R.ai?'<span style="color:#B45309">🤖 read by AI: check a few answers on the sheet</span>':''}<span>Roll <b style="letter-spacing:1.5px">${E(x.R.roll||'not read')}</b></span>${x.read?`<span class="muted">· name read: <b>${E(x.read)}</b></span>`:''}
-            <select data-who="${x.i}" style="flex:1;min-width:190px" ${x.saved?'disabled':''}><option value="">⚠ Choose the student…</option>${R.map(z=>`<option value="${E(z.id)}"${String(z.id)===x.who?' selected':''}>${E(z.name||'Student')}${z.roll_no?' · '+E(z.roll_no):''}${tests.length>1&&bnOf(z)?' · '+E(bnOf(z)):''}</option>`).join('')}</select></div>
+            <select data-who="${x.i}" style="flex:1;min-width:190px" ${x.saved?'disabled':''}><option value="">⚠ Choose the student…</option>${R.map(z=>`<option value="${E(z.id)}"${String(z.id)===x.who?' selected':''}>${E(z.name||'Student')}${z.roll_no?' · '+E(z.roll_no):''}${(tests.length>1||z._x)&&bnOf(z)?' · '+E(bnOf(z)):''}</option>`).join('')}</select></div>
           <div style="font-size:12.5px;margin-top:6px">${x.who?`<span style="color:#16A34A">✓ ${E(how[x.how]||'')}</span>`:''}${x.clash?` <span style="color:#B45309">· name looks like ${E(x.clash)}, check</span>`:''}${isDup?' <b style="color:#E11D48">· chosen twice</b>':''}${old&&old.status==='done'&&!x.saved?` <span style="color:#B45309">· already has ${E(old.score)}/${E(old.max_marks)}, will be replaced</span>`:''}
             · ${att} of ${L.qs.length} answered · <b>${pvOf(x)} / ${E(maxOf(x))}</b>${PERS&&x.who&&!pkOf(x.who).length?' <span style="color:#E11D48">· no personal paper for this student</span>':''}${fl?` · <span style="color:#B45309">${fl} bubble${fl>1?'s':''} to check</span>`:''} · <a href="#" data-view="${x.i}">View sheet</a></div>
           <div data-big="${x.i}"></div></div>`}).join('')}
