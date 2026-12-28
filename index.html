@@ -6188,7 +6188,7 @@ PM.omrCamera=function(C){
       if(good){s+=num?+p.num_pos:+p.pos;c++}else{s-=num?+p.num_neg:+p.neg;w++}});return{s,c,w}};
   const review=R=>{shot.hidden=false;v.hidden=true;ov.classList.remove('om-ok');
     const x=shot.getContext('2d');x.lineWidth=3;R.marks.forEach(m=>{x.strokeStyle=m.s==='ok'?'#16A34A':m.s==='multi'?'#E11D48':'#F59E0B';x.beginPath();x.arc(m.b.px,m.b.py,Math.max(5,m.b.rp*1.3),0,7);x.stroke()});
-    const match=R.rollOk?C.roster.find(d=>String(d.roll_no||'')===R.roll):null,att=L.qs.filter(q=>R.answers[q.q]&&R.answers[q.q]!=='*').length,fl=Object.entries(R.flags),pv=preview(R);
+    const nrr=v=>String(v||'').replace(/\D/g,'').replace(/^0+/,''),match=R.rollOk&&nrr(R.roll)?C.roster.find(d=>nrr(d.roll_no)===nrr(R.roll)):null,att=L.qs.filter(q=>R.answers[q.q]&&R.answers[q.q]!=='*').length,fl=Object.entries(R.flags),pv=preview(R);
     const desc={multi:'two or more bubbles filled, not counted',faint:'light mark, please check',gap:'empty column between digits'};
     rev.hidden=false;rev.innerHTML=`<div class="om-rv">
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:13px">Roll no. <b style="font-size:18px;letter-spacing:2px">${E(R.roll)}</b></span>
