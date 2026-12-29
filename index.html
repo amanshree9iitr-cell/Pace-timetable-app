@@ -4286,21 +4286,37 @@ window.peMeteor=(function(){
     const newRun=g=>{const go=()=>rpc('pace_game_start',{p_game:g});return go().catch(()=>new Promise(r=>setTimeout(r,2500)).then(go)).catch(()=>null)};let runId=Promise.resolve(null);
     function reset(){runId=newRun('run');tun=null;tunAt=170+R()*60;inT=0;slowT=0;lane=0;lx=0;camX=0;world=0;worldAt=900;wx=null;wxT=35+R()*20;ev=null;evT=16+R()*10;boss=null;combo=1;comboT=0;trickT=0;flashW=0;heli=null;rings=[];stats={coins:0,dist:0,stunts:0,rockets:0,boxes:0,boss:0,roofs:0,rings:0,combo:1};jy=0;jv=0;slideT=0;obs=[];coins=[];pows=[];sparks=[];texts=[];dist=0;coinN=0;spd=11;state='ready';nextRow=18;pw={};mult=1;
       deco=[];for(let z=0;z<FAR;z+=5){deco.push({z,side:-1,h:2+R()*3,c:R()},{z:z+2.5,side:1,h:2+R()*3,c:R()})}
-      for(let z=34;z<FAR;z+=0){z+=spawnRow(z)}
-      put(scEl,'0');coEl.textContent='0';put(pwEl,'');jbuf=0;hint.style.display=''}
+      path=[];for(let z=34;z<FAR;z+=0){const g=spawnRow(z);z+=g;nextRow=Math.max(1,z-FAR)}
+      setT(scEl,'0');coEl.textContent='0';setT(pwEl,'');jbuf=0;hint.style.display=''}
     function pop(m){pf.textContent=m;pf.classList.add('on');pfT=.8}
     function coinLine(l,z,n,arc){for(let i=0;i<n;i++)coins.push({l,z:z+i*1.6,h:arc?Math.sin(i/(n-1)*Math.PI)*1.6:0.35})}
-    /* one row of obstacles; there is always at least one lane you can get through */
+    /* Fair track: path = one lane per row that is always open. The open lane moves by at most one lane from row to row, and that
+       lane is clear of trains all the way, so there is always a way through without having to jump or duck.
+       Every obstacle keeps r0..r1 = the stretch of track it blocks (for an oncoming train: from where you meet it to where it started). */
+    let path=[];
+    const solid=o=>o.t==='bus'||o.t==='rick',meet=(z,v)=>z*spd/(spd+v);
+    const laneClear=(l,a,b)=>!(ev&&ev.k==='train'&&ev.l===l)&&!obs.some(o=>!o.dead&&o.l===l&&o.t!=='drone'&&o.r1>a&&o.r0<b);
+    /* room in the same lane to land, look and act again */
+    const room=()=>Math.max(9,spd*.9);
+    const canPut=(l,a,b)=>laneClear(l,a-room(),b+room()*.6);
+    function put(o){if(o.v>0){o.r0=meet(o.z,o.v)-3;o.r1=o.z+o.len+1}else{o.r0=o.z-(o.ramp?3.4:0);o.r1=o.z+o.len}obs.push(o);return o}
+    function nextFree(z){const p=path[path.length-1]||{z:z-16,l:0},opt=[p.l-1,p.l,p.l+1].filter(l=>l>=-1&&l<=1&&laneClear(l,p.z-1,z+2)&&!(ev&&ev.k==='train'&&ev.l===l));
+      const l=opt.length?opt[Math.floor(R()*opt.length)]:p.l;path.push({z,l});return l}
+    const rowGap=()=>{const lv=Math.min(1,dist/2500);return Math.max(8.5,spd*(.62-lv*.14))+R()*3.5};
     function spawnRow(z){
-      if(ev&&ev.k==='bridge'){const fr=Math.floor(R()*3)-1;for(const l of [-1,0,1])if(l!==fr||R()<.45)obs.push({l,z,t:'gap',len:1.5,v:0,c:R()});coinLine(fr,z-4,3,false);return 8+R()*3}
-      const lv=Math.min(1,dist/2500),r=R(),free=Math.floor(R()*3)-1,L=[-1,0,1].filter(l=>l!==free);
-      const pick=()=>{const q=R();return q<.3?'block':q<.55?'bar':q<.8+lv*.1?'bus':'rick'};
-      const n=R()<.35+lv*.45?2:1;
-      for(let i=0;i<n;i++){const l=L.splice(Math.floor(R()*L.length),1)[0],t=pick(),o={l,z,t,len:t==='bus'?(R()<.4?16:9):t==='rick'?7:0.6,v:t==='rick'?4+lv*4:0,c:R(),ramp:t==='bus'&&R()<.55};if(o.ramp&&R()<.35){o.v=-5;o.surf=1}obs.push(o);
-        if(o.ramp){for(let k=0;k<Math.floor(o.len/1.6);k++)coins.push({l,z:z+.6+k*1.6,h:ROOF+.35,v:o.v})}}
-      if(R()<.75)coinLine(free,z-3,5,R()<.3);else if(R()<.5){const l=obs[obs.length-1];if(l.t==='block')coinLine(l.l,z-2.4,5,true)}
+      if(ev&&ev.k==='bridge'){const fr=nextFree(z);for(const l of [-1,0,1])if(l!==fr&&R()<.8&&laneClear(l,z-2,z+3))put({l,z,t:'gap',len:1.5,v:0,c:R()});coinLine(fr,z-4,3,false);return rowGap()}
+      const lv=Math.min(1,dist/2500),free=nextFree(z),L=[-1,0,1].filter(l=>l!==free);
+      const pick=()=>{const q=R();return q<.27?'block':q<.5?'bar':q<.7?'bus':'rick'};
+      const n=R()<.6+lv*.35?2:1;let low=null,done=0;
+      while(L.length&&done<n){const l=L.splice(Math.floor(R()*L.length),1)[0];let t=pick();
+        if(t==='rick'){const v=4+lv*4,m=meet(z,v)-4;/* an oncoming train only where nobody needs that lane and nothing stands in its way */
+          if(laneClear(l,m-room()*.55,z+9)&&!path.some(q=>q.l===l&&q.z>m-3)){put({l,z,t,len:7,v,c:R()});done++;continue}t='bus'}
+        const len=t==='bus'?(R()<.4?16:9):.6;if(!canPut(l,z,z+len))continue;done++;
+        const o=put({l,z,t,len,v:0,c:R(),ramp:t==='bus'&&R()<.55});if(t==='block')low=o;
+        if(o.ramp){for(let k=0;k<Math.floor(o.len/1.6);k++)coins.push({l,z:z+.6+k*1.6,h:ROOF+.35,v:0})}}
+      if(R()<.75)coinLine(free,z-3,5,R()<.3);else if(low&&R()<.5)coinLine(low.l,z-2.4,5,true);
       if(R()<.11){const q=R();pows.push({l:free,z:z+2,k:q<.22?'board':q<.4?'magnet':q<.56?'double':q<.7?'rocket':'box'})}
-      return (Math.max(9,17-lv*7)+R()*5)*(boss?.72:1);
+      return rowGap()*(boss?.88:1);
     }
     const PWI={magnet:'🧲',double:'✖️2',board:'🛹',rocket:'🚀',safe:'✨',box:'🎁',super:'🦘'};
     function crash(o){
@@ -4322,7 +4338,9 @@ window.peMeteor=(function(){
       const opts=['heli','train','bridge','tunnel','neon','boss','boss'];let k=force||opts[Math.floor(R()*opts.length)];
       if(k==='neon'&&world===3)k='heli';
       if(k==='heli'){ev={k,t:5};heli={x:-.25};for(let r=0;r<4;r++)for(const l of [-1,0,1])coins.push({l,z:18+r*3,h:6,drop:1});banner('🚁 Helicopter drop!','Grab the falling coins')}
-      else if(k==='train'){const l=[-1,0,1][Math.floor(R()*3)];ev={k,t:1.6,l};banner('⚠️ Train coming!',`On the ${['left','middle','right'][l+1]} track`)}
+      else if(k==='train'){/* only on a track that nobody needs: the open lane must be elsewhere */
+        const from=meet(FAR*.85,14)-6+1.6*spd,ls=[-1,0,1].filter(l=>!path.some(q=>q.l===l&&q.z>from)&&!obs.some(o=>o.l===l&&o.r1>from));if(!ls.length){evT=.6;return}
+        const l=ls[Math.floor(R()*ls.length)];ev={k,t:1.6,l};banner('⚠️ Train coming!',`On the ${['left','middle','right'][l+1]} track`)}
       else if(k==='bridge'){ev={k,t:10};banner('🌉 The bridge is collapsing!','Jump over the gaps')}
       else if(k==='tunnel'){ev=null;evT=20+R()*12;spawnTun({secret:1,z:46,len:80});banner('🤫 Secret tunnel!','Coins everywhere')}
       else if(k==='neon'){setWorld(3,'The track transforms!');worldAt=dist+900}
@@ -4343,7 +4361,7 @@ window.peMeteor=(function(){
       else if(boss){boss.t-=dt;if(boss.t<=0){coinN+=100;coEl.textContent=String(coinN);stats.boss++;pop('🏃 Escaped! +100 coins');boss=null;evT=18+R()*14}}
       else if(ev){ev.t-=dt;
         if(ev.k==='heli'&&heli)heli.x+=dt*.3;
-        if(ev.k==='train'&&ev.t<=0&&!ev.sent){ev.sent=1;obs.push({l:ev.l,z:FAR*.85,t:'rick',len:7,v:14,c:R()});ev.t=.01}
+        if(ev.k==='train'&&ev.t<=0&&!ev.sent){ev.sent=1;put({l:ev.l,z:FAR*.85,t:'rick',len:7,v:14,c:R()});ev.t=.01}
         if(ev.t<=0){ev=null;heli=null;evT=18+R()*16}}
       else{evT-=dt;if(evT<=0&&!tun)startEvent()}
       coins.forEach(c=>{if(c.drop&&c.h>.35)c.h=Math.max(.35,c.h-dt*4)});
@@ -4823,26 +4841,26 @@ window.peMeteor=(function(){
     }
     function flush(){if(unsent<1)return;const s=Math.round(unsent);unsent-=s;rpc('pace_game_tick',{p_secs:s}).then(l=>{if(typeof l==='number')left=Math.min(left,l)}).catch(()=>{unsent+=s})}
     /* score: 1 point per 4 m (x2 with the double power-up) + 5 per coin */
-    const put=(e,t)=>{if(e.__t!==t){e.__t=t;e.textContent=t}};let jbuf=0;
+    const setT=(e,t)=>{if(e.__t!==t){e.__t=t;e.textContent=t}};let jbuf=0;
     let pts=0;const finalScore=()=>Math.floor(pts)+coinN*5;
     function step(dt){
       gt+=dt;sparks.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;p.l-=dt});sparks=sparks.filter(p=>p.l>0);if(sparks.length>260)sparks.splice(0,sparks.length-260);
       texts.forEach(f=>{f.y-=50*dt;f.l-=dt*1.3});texts=texts.filter(f=>f.l>0);
       if(pfT>0){pfT-=dt;if(pfT<=0)pf.classList.remove('on')}
       if(state!=='play')return;
-      left-=dt;unsent+=dt;tickT+=dt;if(tickT>=10){tickT=0;flush()}put(tmEl,'⏱ '+mmss(left));
-      for(const k in pw)if(pw[k]>0)pw[k]=Math.max(0,pw[k]-dt);put(pwEl,Object.keys(pw).filter(k=>pw[k]>0&&PWI[k]&&k!=='safe').map(k=>PWI[k]+' '+Math.ceil(pw[k])).join('  '));
+      left-=dt;unsent+=dt;tickT+=dt;if(tickT>=10){tickT=0;flush()}setT(tmEl,'⏱ '+mmss(left));
+      for(const k in pw)if(pw[k]>0)pw[k]=Math.max(0,pw[k]-dt);setT(pwEl,Object.keys(pw).filter(k=>pw[k]>0&&PWI[k]&&k!=='safe').map(k=>PWI[k]+' '+Math.ceil(pw[k])).join('  '));
       if(jbuf>0){jbuf-=dt;if(jy<=sup+.05&&!(pw.rocket>0)&&jv<=0){jbuf=0;act('U')}}
       if(slowT>0)slowT-=dt;spd=Math.min(34,11+dist/150)*(slowT>0?.55:1);const d=spd*dt*(pw.rocket>0?2.2:1);dist+=d;pts+=d/4*(pw.double>0?2:1)*Math.floor(combo);runT+=dt*(spd/13);stepWorld(dt,d);
       lx+=(lane-lx)*Math.min(1,dt*(wx&&wx.k!=='fog'?6:14));camX+=(lx*.6-camX)*Math.min(1,dt*7);
       sup=0;for(const o of obs){if(o.t!=='bus'||o.dead||Math.round(lx)!==o.l||Math.abs(lx-o.l)>.6)continue;
-        if(o.ramp&&o.z>0&&o.z<=3.2)sup=Math.max(sup,ROOF*(1-o.z/3.2));if(o.z<=0&&o.z+o.len>0&&jy>=ROOF-.45){sup=Math.max(sup,ROOF);if(!o.rode){o.rode=1;stats.roofs++;if(o.surf)pop('🏄 Train surfing!')}}}
+        if(o.ramp&&o.z>0&&o.z<=3.2)sup=Math.max(sup,ROOF*(1-o.z/3.2));if(o.z<=0&&o.z+o.len>0&&jy>=ROOF-.45){sup=Math.max(sup,ROOF);if(!o.rode){o.rode=1;stats.roofs++;if(!(stats.roofs%3))pop('🏄 Train surfing!')}}}
       if(pw.rocket>0){jy+=(3.3-jy)*Math.min(1,dt*3);jv=0}
       else if(jv>0||jy>sup+.01){jv-=(jv>0?26:30)*dt;jy+=jv*dt;if(jy<=sup){jy=sup;jv=0}}else{jy=sup;jv=0}
       {const airNow=jy>sup+.05;if(airPrev&&!airNow&&!(pw.rocket>0))landT=LAND;if(airNow){if(!airPrev)airT=0;airT+=dt}airPrev=airNow;if(landT>0)landT=Math.max(0,landT-dt)}
       if(rkWas&&!(pw.rocket>0)){pw.safe=Math.max(pw.safe||0,1.6);pop('🚀 Landing…')}rkWas=pw.rocket>0;
       if(slideT>0)slideT-=dt;
-      obs.forEach(o=>{o.z-=d+o.v*dt});coins.forEach(c=>c.z-=d+(c.v||0)*dt);rings.forEach(r=>r.z-=d);pows.forEach(p=>p.z-=d);deco.forEach(o=>{o.z-=d;if(o.z<-3.5){o.z+=FAR+3.5;o.h=2+R()*3;o.c=R()}});
+      obs.forEach(o=>{o.z-=d+o.v*dt;o.r0-=d;o.r1-=d});path.forEach(q=>q.z-=d);if(path.length>1&&path[1].z<-3)path.shift();coins.forEach(c=>c.z-=d+(c.v||0)*dt);rings.forEach(r=>r.z-=d);pows.forEach(p=>p.z-=d);deco.forEach(o=>{o.z-=d;if(o.z<-3.5){o.z+=FAR+3.5;o.h=2+R()*3;o.c=R()}});
       nextRow-=d;if(nextRow<=0){nextRow=spawnRow(FAR)}
       const ln=Math.round(lx),onLane=Math.abs(lx-ln)<.35;
       for(const o of obs){if(o.dead||state!=='play')continue;
@@ -4856,7 +4874,7 @@ window.peMeteor=(function(){
       pows.forEach(p=>{if(!p.got&&p.z<.6&&p.z>-.6&&Math.abs(p.l-lx)<.5&&Math.abs(p.h0||0)<9){p.got=1;if(p.k==='box'){boxReward();return}pw[p.k]=p.k==='board'?15:p.k==='rocket'?6:10;if(p.k==='board'&&jy<=sup+.05&&!(pw.rocket>0)){jv=6.5;slideT=0}pop({magnet:'🧲 Coin magnet!',double:'✖️2 Double score!',board:'🛹 Skateboard! 15 s of safety',rocket:'🚀 Rocket boost!'}[p.k]);
         if(p.k==='rocket')rocketStart()}});
       obs=obs.filter(o=>o.z+o.len>-6.5);coins=coins.filter(c=>!c.got&&c.z>-2);pows=pows.filter(p=>!p.got&&p.z>-2);
-      put(scEl,String(finalScore()));
+      setT(scEl,String(finalScore()));
       if(left<=0){left=0;state='over';gameOver()}
     }
     let errN=0;
@@ -4891,7 +4909,8 @@ window.peMeteor=(function(){
         cd=setInterval(()=>{if(closed||state!=='pause'){clearInterval(cd);return}n--;if(n>0){p.firstChild.textContent=n;return}clearInterval(cd);p.remove();pz=null;lastT=0;pw.safe=Math.max(pw.safe||0,.8);state='play'},650)};
       pz.querySelector('[data-end]').onclick=e=>{e.stopPropagation();pz.remove();pz=null;state='over';gameOver()}}
     ov.querySelector('.x').onclick=e=>{e.stopPropagation();if(state==='play'&&finalScore()>0)pause();else if(state!=='over'&&state!=='pause')close()};
-    ov._d={ev:k=>{if(k==='weather'){wxT=0}else if(k&&k.startsWith('world')){setWorld(+k.slice(5))}else{ev=null;boss=null;startEvent(k)}},s:()=>({jy,sup,pw:Object.assign({},pw),state,coinN,lane,world,combo,stats,ev:ev&&ev.k,boss:boss&&boss.k,m:boss&&{ph:boss.ph,z:boss.z,gap:boss.gap,y:boss.y,duck:boss.duck,t:boss.t,tr:boss.trail&&boss.trail.length},wx:wx&&wx.k,flashW,dist,tun:tun&&{z:tun.z,len:tun.len,swap:tun.swap},inT}),add:o=>{obs.push(o)},pow:p=>{pows.push(p)},mon:o=>Object.assign(boss,o),tun:o=>{spawnTun(o||{});return 1},safe:v=>{pw.safe=v},clear:()=>{obs.length=0;pows.length=0;nextRow=40}};
+    if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))ov._d={ev:k=>{if(k==='weather'){wxT=0}else if(k&&k.startsWith('world')){setWorld(+k.slice(5))}else{ev=null;boss=null;startEvent(k)}},s:()=>({jy,sup,pw:Object.assign({},pw),state,coinN,lane,world,combo,stats,ev:ev&&ev.k,boss:boss&&boss.k,m:boss&&{ph:boss.ph,z:boss.z,gap:boss.gap,y:boss.y,duck:boss.duck,t:boss.t,tr:boss.trail&&boss.trail.length},wx:wx&&wx.k,flashW,dist,tun:tun&&{z:tun.z,len:tun.len,swap:tun.swap},inT}),add:o=>{put(o)},at:v=>{dist=v;worldAt=v+900},/* test robot: only follows the open lane, never jumps or ducks */
+      sim:n=>{let hit=0;const k0=crash,log=[];left=1e9;for(let i=0;i<n;i++){const q=path.find(q=>q.z>-.9);if(q)lane=q.l;if(pw.rocket>0)pw.rocket=.01;pw.safe=0;pw.board=0;if(boss)boss.gap=1;step(1/60);if(state!=='play'){hit++;const o=obs.filter(o=>o.z<2&&o.z+o.len>-2).map(o=>[o.t,o.l,+o.z.toFixed(1),o.v]);log.push([Math.floor(dist),+spd.toFixed(1),lane,+lx.toFixed(2),ev&&ev.k,JSON.stringify(o)]);state='play';obs.forEach(o=>{if(o.z<4)o.dead=1})}}sparks=[];return{hit,log:log.slice(0,6),dist:Math.floor(dist)}},pow:p=>{pows.push(p)},mon:o=>Object.assign(boss,o),tun:o=>{spawnTun(o||{});return 1},safe:v=>{pw.safe=v},clear:()=>{obs.length=0;pows.length=0;nextRow=40}};
     reset();warmBuildings(false,99);for(let i=0;i<8;i++)coinSpr(i);raf=requestAnimationFrame(loop);
   }
   return open;
