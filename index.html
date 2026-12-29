@@ -7347,7 +7347,11 @@ async function mSave(){
       if(!st||!String(st.email||'').trim()){if(r.saved)MR.gone.push(r.id);continue}
       r.batch_id=st.batch_id;r.name=st.name;
     }
-    if(!e){if(r.saved)MR.gone.push(r.id);continue}
+    if(!e){
+      /* a student without a Gmail stays (marks only, no login); only their old login is cut. Removing is done with the ✕ */
+      if(r.role==='student'&&r.batch_id&&(r.saved||String(r.name||'').trim())){if(r.saved&&r.orig)rv.push(r.id);
+        out.push({id:r.id,role:'student',name:String(r.name||'').trim(),email:null,phone:null,batch_id:r.batch_id,child_id:null,updated_at:new Date().toISOString()});continue}
+      if(r.saved)MR.gone.push(r.id);continue}
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return toast('Invalid email: '+e);
     if(!r.batch_id)return toast('Choose a batch for '+(r.name||e));
     if(r.saved&&r.orig!==e)rv.push(r.id);
