@@ -4208,7 +4208,7 @@ window.peMeteor=(function(){
   const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
   const rpc=async(fn,args)=>{const r=await paceCloud.rpc(fn,args||{});if(r.error)throw new Error(r.error.message);return r.data};
   let S=null,HOST=null;
-  const RIMG={boy:new Image(),girl:new Image()};RIMG.boy.src='/runner-boy.webp';RIMG.girl.src='/runner-girl.webp';RIMG.bg=new Image();RIMG.bg.src='/rush-bg2.webp';for(const k of ['boy','girl']){RIMG['sk'+k]=new Image();RIMG['sk'+k].src='/skate-'+k+'.webp'}RIMG.mon=new Image();RIMG.mon.src='/rush-monster.webp';RIMG.runboy=new Image();RIMG.runboy.src='/runner-boy-back.webp';RIMG.rungirl=new Image();RIMG.rungirl.src='/runner-girl-back.webp';
+  const RIMG={boy:new Image(),girl:new Image()};RIMG.boy.src='/runner-boy.webp';RIMG.girl.src='/runner-girl.webp';RIMG.bg=new Image();RIMG.bg.src='/rush-bg2.webp';for(const k of ['boy','girl']){RIMG['sk'+k]=new Image();RIMG['sk'+k].src='/skate2-'+k+'.webp'}RIMG.mon=new Image();RIMG.mon.src='/rush-monster.webp';RIMG.runboy=new Image();RIMG.runboy.src='/run-boy.webp';RIMG.rungirl=new Image();RIMG.rungirl.src='/run-girl.webp';
   let CH='boy';try{CH=localStorage.getItem('pace-rush-char')||'boy'}catch(_){}
   /* daily missions, coin wallet and skateboard shop (kept on this phone) */
   const MISS=[['coins100','Collect 100 coins in one run',100,'coins','max',60],['coins300','Collect 300 coins today',300,'coins','sum',90],['dist1500','Run 1500 m in one run',1500,'dist','max',80],
@@ -4282,7 +4282,7 @@ window.peMeteor=(function(){
     const HOR=()=>H*0.33,GY=()=>H*0.87,ROOF=2.5;let sup=0,rkWas=false;
     const sc=z=>F/(Math.max(-6.3,z)+F);
     const Y=(z,h)=>{const s=sc(z);return HOR()+(GY()-HOR())*s-(h||0)*s*H*0.16};
-    let tun=null,tunAt=180,inT=0,skL=0,slowT=0,landT=0,airPrev=false,camX=0,world=0,worldAt=900,wx=null,wxT=40,ev=null,evT=18,boss=null,combo=1,comboT=0,trickT=0,stats={},flashW=0,heli=null,rings=[];const X=(l,z)=>W/2+(l-camX)*W*0.30*sc(z),CXz=z=>W/2-camX*W*0.30*sc(z);
+    const LAND=.2,AN={f:0,sl:0};let airT=9,tun=null,tunAt=180,inT=0,skL=0,slowT=0,landT=0,airPrev=false,camX=0,world=0,worldAt=900,wx=null,wxT=40,ev=null,evT=18,boss=null,combo=1,comboT=0,trickT=0,stats={},flashW=0,heli=null,rings=[];const X=(l,z)=>W/2+(l-camX)*W*0.30*sc(z),CXz=z=>W/2-camX*W*0.30*sc(z);
     const newRun=g=>{const go=()=>rpc('pace_game_start',{p_game:g});return go().catch(()=>new Promise(r=>setTimeout(r,2500)).then(go)).catch(()=>null)};let runId=Promise.resolve(null);
     function reset(){runId=newRun('run');tun=null;tunAt=170+R()*60;inT=0;slowT=0;lane=0;lx=0;camX=0;world=0;worldAt=900;wx=null;wxT=35+R()*20;ev=null;evT=16+R()*10;boss=null;combo=1;comboT=0;trickT=0;flashW=0;heli=null;rings=[];stats={coins:0,dist:0,stunts:0,rockets:0,boxes:0,boss:0,roofs:0,rings:0,combo:1};jy=0;jv=0;slideT=0;obs=[];coins=[];pows=[];sparks=[];texts=[];dist=0;coinN=0;spd=11;state='ready';nextRow=18;pw={};mult=1;
       deco=[];for(let z=0;z<FAR;z+=5){deco.push({z,side:-1,h:2+R()*3,c:R()},{z:z+2.5,side:1,h:2+R()*3,c:R()})}
@@ -4403,6 +4403,8 @@ window.peMeteor=(function(){
       const SP=(z,h)=>[X(l,z)+sd*hw(z),Y(z,h)];
       const quadS=(za,zb,ha,hb,fill)=>{zb=Math.min(zb,z1);if(zb<=za)return;const a=SP(za,ha),b=SP(zb,ha),c=SP(zb,hb),d=SP(za,hb);cx.fillStyle=fill;cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.lineTo(c[0],c[1]);cx.lineTo(d[0],d[1]);cx.closePath();cx.fill()};
       const body1=moving?'#fff7ed':'#f8fafc',body2=moving?'#fed7aa':'#cbd5e1',liv=moving?'#ea580c':'#1d4ed8';
+      /* soft shadow the train throws on the ground beside it */
+      if(o.z<30){const sh=(z,f)=>[X(l,z)+f*W*sc(z),Y(z)],e=Math.min(z1,FAR),a=sh(z0,-.185),b=sh(z0,.185),c=sh(e,.185),d=sh(e,-.185);cx.fillStyle='rgba(0,0,0,.28)';cx.beginPath();cx.moveTo(a[0],a[1]+3);cx.lineTo(b[0],b[1]+3);cx.lineTo(c[0],c[1]);cx.lineTo(d[0],d[1]);cx.closePath();cx.fill()}
       /* side of the train (the side facing the camera) */
       if(sd){
         quadS(z0,z1,0,.34,'#1f2937');
@@ -4416,6 +4418,9 @@ window.peMeteor=(function(){
             for(let wz=zc+2.2;wz+.9<=zc+5.8;wz+=1.25){const za=Math.max(wz,z0),zb=wz+.9;if(zb<=z0)continue;quadS(za,zb,1.22,2.05,'#0f172a');quadS(za,zb,1.75,2.0,'rgba(147,197,253,.45)');quadS(za,Math.min(zb,za+.18),1.3,1.95,'rgba(255,255,255,.18)')}
             for(const bz of [1.4,6.2]){const zb=zc+bz;if(zb<z0-.5||zb>z1)continue;for(const dw of [-.45,.45]){const wz=zb+dw;if(wz<z0)continue;const p=SP(wz,.17),r=Math.max(1.5,.17*U*sc(wz));cx.fillStyle='#111827';cx.beginPath();cx.ellipse(p[0],p[1],r*.55,r,0,0,6.3);cx.fill();cx.fillStyle='#6b7280';cx.beginPath();cx.ellipse(p[0],p[1],r*.22,r*.4,0,0,6.3);cx.fill()}}}
           if(zc+7.6<z1&&zc+8>z0)quadS(Math.max(zc+7.6,z0),Math.min(zc+8,z1),.3,HT*.96,'#334155')}
+        /* polished metal: a bright line along the shoulder, and reflections of the city that slide along the coaches */
+        quadS(z0,z1,2.16,2.24,'rgba(255,255,255,.75)');quadS(z0,z1,.36,.5,'rgba(15,23,42,.18)');
+        if(o.z<26){const P=5.2,of=((dist*.55)%P+P)%P;for(let z=o.z-of;z<Math.min(z1,z0+22);z+=P){const p=[SP(Math.max(z,z0),.5),SP(Math.min(z+.8,z1),.5),SP(Math.min(z+1.7,z1),2.28),SP(Math.max(z+.9,z0),2.28)];if(z+.8<z0||z>z1)continue;cx.fillStyle=inT>.5?'rgba(255,214,130,.2)':'rgba(255,255,255,.26)';cx.beginPath();p.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.closePath();cx.fill()}}
         cx.strokeStyle='rgba(15,23,42,.55)';cx.lineWidth=Math.max(1,1.6*sc(z0));cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.lineTo(c[0],c[1]);cx.lineTo(d[0],d[1]);cx.closePath();cx.stroke()}
       /* roof with rounded edges, AC units and a pantograph on the locomotive */
       {const RP=(z,f)=>[X(l,z)+f*hw(z),Y(z,HT)];const p1=RP(z0,-1),p2=RP(z0,1),p3=RP(z1,1),p4=RP(z1,-1);const g=cx.createLinearGradient(p1[0],0,p2[0],0);g.addColorStop(0,'#cbd5e1');g.addColorStop(.5,'#f1f5f9');g.addColorStop(1,'#94a3b8');
@@ -4433,7 +4438,9 @@ window.peMeteor=(function(){
       const fg=cx.createLinearGradient(x-w,0,x+w,0);fg.addColorStop(0,body2);fg.addColorStop(.25,body1);fg.addColorStop(.55,'#ffffff');fg.addColorStop(1,body2);cx.fillStyle=fg;cx.fill();ol(lw);
       cx.beginPath();cx.moveTo(x-w*.8,y-h*.5);cx.lineTo(x-w*.86,y-h*.8);cx.quadraticCurveTo(x-w*.84,y-h*.94,x-w*.55,y-h*.94);cx.lineTo(x+w*.55,y-h*.94);cx.quadraticCurveTo(x+w*.84,y-h*.94,x+w*.86,y-h*.8);cx.lineTo(x+w*.8,y-h*.5);cx.quadraticCurveTo(x,y-h*.45,x-w*.8,y-h*.5);cx.closePath();
       const wg=cx.createLinearGradient(0,y-h*.94,0,y-h*.5);wg.addColorStop(0,'#1e3a8a');wg.addColorStop(.6,'#0f172a');wg.addColorStop(1,'#1e293b');cx.fillStyle=wg;cx.fill();ol(lw);
-      cx.save();cx.clip();cx.fillStyle='rgba(255,255,255,.16)';cx.beginPath();cx.moveTo(x-w*.7,y-h*.95);cx.lineTo(x-w*.35,y-h*.95);cx.lineTo(x-w*.75,y-h*.45);cx.lineTo(x-w*1.1,y-h*.45);cx.closePath();cx.fill();cx.fillStyle='rgba(255,255,255,.08)';cx.beginPath();cx.moveTo(x-w*.2,y-h*.95);cx.lineTo(x-w*.05,y-h*.95);cx.lineTo(x-w*.45,y-h*.45);cx.lineTo(x-w*.6,y-h*.45);cx.closePath();cx.fill();cx.restore();
+      cx.save();cx.clip();/* sky and skyline mirrored in the windscreen */
+      if(sc(z0)>.16){const sky=cx.createLinearGradient(0,y-h*.94,0,y-h*.62);sky.addColorStop(0,inT>.5?'rgba(255,214,130,.28)':'rgba(125,211,252,.5)');sky.addColorStop(1,'rgba(125,211,252,0)');cx.fillStyle=sky;cx.fillRect(x-w,y-h,w*2,h*.4);cx.fillStyle='rgba(2,6,23,.35)';const m=(dist*.12)%1;for(let i=-1;i<7;i++){const bh=h*(.05+((i*5+Math.floor(dist*.12)*5)%4+4)%4*.025);cx.fillRect(x-w+(i+1-m)*w*.32,y-h*.62-bh,w*.24,bh+h*.02)}}
+      cx.fillStyle='rgba(255,255,255,.16)';cx.beginPath();cx.moveTo(x-w*.7,y-h*.95);cx.lineTo(x-w*.35,y-h*.95);cx.lineTo(x-w*.75,y-h*.45);cx.lineTo(x-w*1.1,y-h*.45);cx.closePath();cx.fill();cx.fillStyle='rgba(255,255,255,.08)';cx.beginPath();cx.moveTo(x-w*.2,y-h*.95);cx.lineTo(x-w*.05,y-h*.95);cx.lineTo(x-w*.45,y-h*.45);cx.lineTo(x-w*.6,y-h*.45);cx.closePath();cx.fill();cx.restore();
       rr(x-w*.42,y-h*.9,w*.84,h*.1,w*.03);cx.fillStyle='#030712';cx.fill();cx.fillStyle=moving?'#fb923c':'#fbbf24';cx.font=`800 ${Math.max(5,Math.min(h*.065,w*.13))}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(moving?'⚠ ONCOMING':'MUMBAI',x,y-h*.85);
       cx.strokeStyle='#111827';cx.lineWidth=Math.max(1,1.6*sc(z0));cx.beginPath();cx.moveTo(x-w*.35,y-h*.5);cx.lineTo(x-w*.6,y-h*.62);cx.moveTo(x+w*.25,y-h*.5);cx.lineTo(x,y-h*.62);cx.stroke();
       cx.fillStyle=liv;cx.beginPath();cx.moveTo(x-w,y-h*.44);cx.quadraticCurveTo(x,y-h*.3,x+w,y-h*.44);cx.lineTo(x+w,y-h*.34);cx.quadraticCurveTo(x,y-h*.2,x-w,y-h*.34);cx.closePath();cx.fill();
@@ -4456,21 +4463,19 @@ window.peMeteor=(function(){
     /* ---------- character animation states ---------- */
     function animState(){if(state==='ready')return'IDLE';if(pw.rocket>0)return'FLY';const air=jy>sup+.05;
       if(pw.board>0)return air?'SKATE_AIR':'SKATE';if(slideT>0&&!air)return'SLIDE';if(air)return jv>0?'JUMP':'FALL';if(landT>0)return'LAND';return'RUN'}
-    /* deck seen from behind, pointing up the track: tail near us, nose far; u = size of one artwork pixel */
-    function drawSkateboard(u,nose,flip){const bc=boardCol(),low=pw.board<3&&Math.floor(gt*8)%2,tx=-66,ty=20,nx=72,ny=-58;
-      /* coloured glow and speed trail */
-      if(!low){cx.globalAlpha=.5;const gl=sprite('glow'+bc[0],160,80,1,()=>{cx.save();cx.scale(1,.5);const g=cx.createRadialGradient(80,80,0,80,80,80);g.addColorStop(0,bc[0]);g.addColorStop(1,bc[0]+'00');cx.fillStyle=g;cx.fillRect(0,0,160,160);cx.restore()});cx.drawImage(gl,-190*u,-90*u,380*u,190*u);cx.globalAlpha=1;
-        if(jy<=sup+.05){for(const [o,w,l] of [[-34,9,150],[0,5,210],[34,9,130]]){const g=cx.createLinearGradient(0,ty*u,0,(ty+l)*u);g.addColorStop(0,bc[0]);g.addColorStop(1,bc[0]+'00');cx.globalAlpha=.55;cx.fillStyle=g;cx.beginPath();cx.moveTo((tx+o-w)*u,(ty+16)*u);cx.lineTo((tx+o+w)*u,(ty+16)*u);cx.lineTo((tx*1.7+o*1.6)*u,(ty+l+(Math.sin(gt*30+o)*14))*u);cx.closePath();cx.fill()}cx.globalAlpha=1}}
-      cx.save();cx.rotate(nose||0);const c=Math.cos(flip||0),und=c<0,f=flip?Math.max(.12,Math.abs(c)):1;
-      const deck=(dy,gw)=>{const a=(48+gw)*f,b=(35+gw)*f;cx.beginPath();cx.moveTo((tx-a)*u,(ty-6+dy)*u);cx.quadraticCurveTo((tx-a*.95)*u,(ty+20+dy)*u,tx*u,(ty+22+dy)*u);cx.quadraticCurveTo((tx+a*.95)*u,(ty+20+dy)*u,(tx+a)*u,(ty-8+dy)*u);cx.lineTo((nx+b)*u,(ny+4+dy)*u);cx.quadraticCurveTo((nx+b*.9)*u,(ny-18+dy)*u,nx*u,(ny-20+dy)*u);cx.quadraticCurveTo((nx-b*.9)*u,(ny-18+dy)*u,(nx-b)*u,(ny+4+dy)*u);cx.closePath()};
-      /* trucks and spinning wheels */
-      for(const [k,r] of [[.82,9],[.14,14]]){const x=tx+(nx-tx)*k,y=ty+(ny-ty)*k+16,w=(48-13*k)*f*.92;cx.strokeStyle='#94a3b8';cx.lineWidth=6*u;cx.beginPath();cx.moveTo((x-w)*u,y*u);cx.lineTo((x+w)*u,y*u);cx.stroke();
-        for(const sd of [-1,1]){cx.fillStyle='#0f172a';cx.beginPath();cx.ellipse((x+sd*w)*u,(y+4)*u,r*.8*u,r*u,0,0,6.3);cx.fill();cx.fillStyle='#fef3c7';cx.beginPath();cx.ellipse((x+sd*w)*u,(y+4)*u,r*.36*u,r*.46*u,0,0,6.3);cx.fill();cx.strokeStyle='#64748b';cx.lineWidth=2*u;const sp=gt*26;cx.beginPath();cx.moveTo((x+sd*w-Math.cos(sp)*r*.6)*u,(y+4-Math.sin(sp)*r*.8)*u);cx.lineTo((x+sd*w+Math.cos(sp)*r*.6)*u,(y+4+Math.sin(sp)*r*.8)*u);cx.stroke()}}
+    /* deck seen from behind, always pointing up the track (vp = slope towards the vanishing point); it only tilts a little when drifting */
+    function drawSkateboard(u,yaw,flip,vp,pitch,roll){const bc=boardCol(),low=pw.board<3&&Math.floor(gt*8)%2,L=104+(pitch||0)*26,ty=30,ny=ty-L,nx=(vp||0)*L,rl=Math.max(-1,Math.min(1,roll||0))*5;
+      if(!low){cx.globalAlpha=.5;const gl=sprite('glow'+bc[0],160,80,1,()=>{cx.save();cx.scale(1,.5);const g=cx.createRadialGradient(80,80,0,80,80,80);g.addColorStop(0,bc[0]);g.addColorStop(1,bc[0]+'00');cx.fillStyle=g;cx.fillRect(0,0,160,160);cx.restore()});cx.drawImage(gl,-170*u,-75*u,340*u,180*u);cx.globalAlpha=1;
+        if(jy<=sup+.05){cx.globalAlpha=.5;for(const [o,w,l] of [[-36,8,130],[0,5,190],[36,8,130]]){const g=cx.createLinearGradient(0,ty*u,0,(ty+l)*u);g.addColorStop(0,bc[0]);g.addColorStop(1,bc[0]+'00');cx.fillStyle=g;cx.beginPath();cx.moveTo((o-w)*u,(ty+16)*u);cx.lineTo((o+w)*u,(ty+16)*u);cx.lineTo((o*1.5-(vp||0)*l)*u,(ty+l+Math.sin(gt*30+o)*14)*u);cx.closePath();cx.fill()}cx.globalAlpha=1}}
+      cx.save();cx.rotate(yaw||0);const c=Math.cos(flip||0),und=c<0,f=flip?Math.max(.12,Math.abs(c)):1;
+      const deck=(dy,gw)=>{const a=(58+gw)*f,b=(43+gw)*f;cx.beginPath();cx.moveTo(-a*u,(ty-10+dy-rl)*u);cx.quadraticCurveTo(-a*.92*u,(ty+17+dy-rl)*u,0,(ty+20+dy)*u);cx.quadraticCurveTo(a*.92*u,(ty+17+dy+rl)*u,a*u,(ty-10+dy+rl)*u);cx.lineTo((nx+b)*u,(ny+10+dy+rl*.7)*u);cx.quadraticCurveTo((nx+b*.88)*u,(ny-9+dy)*u,nx*u,(ny-11+dy)*u);cx.quadraticCurveTo((nx-b*.88)*u,(ny-9+dy)*u,(nx-b)*u,(ny+10+dy-rl*.7)*u);cx.closePath()};
+      for(const [k,r] of [[.8,9],[.1,14]]){const x=nx*k,y=ty+(ny-ty)*k+16,w=(58-15*k)*f*.9;cx.strokeStyle='#94a3b8';cx.lineWidth=6*u;cx.beginPath();cx.moveTo((x-w)*u,(y-rl)*u);cx.lineTo((x+w)*u,(y+rl)*u);cx.stroke();
+        for(const sd of [-1,1]){const wx1=(x+sd*w)*u,wy1=(y+7+sd*rl)*u;cx.fillStyle='#0f172a';cx.beginPath();cx.ellipse(wx1,wy1,r*.75*u,r*u,0,0,6.3);cx.fill();cx.fillStyle='#fef3c7';cx.beginPath();cx.ellipse(wx1,wy1,r*.34*u,r*.46*u,0,0,6.3);cx.fill();const q=(gt*9)%1;cx.fillStyle='rgba(255,255,255,.35)';cx.fillRect(wx1-r*.6*u,wy1+(q*1.6-.8)*r*u,r*1.2*u,2*u)}}
       deck(9,1);cx.fillStyle='#7c4a1e';cx.fill();cx.strokeStyle=OL;cx.lineWidth=5*u;cx.lineJoin='round';cx.stroke();
-      deck(0,0);const g=cx.createLinearGradient(tx*u,ty*u,nx*u,ny*u);g.addColorStop(0,und?'#fef3c7':bc[0]);g.addColorStop(1,und?'#f59e0b':bc[1]);cx.fillStyle=low?'#fff':g;cx.fill();cx.strokeStyle=OL;cx.lineWidth=5*u;cx.stroke();
-      if(f>.4){cx.save();deck(0,0);cx.clip();cx.strokeStyle='rgba(255,255,255,.75)';cx.lineWidth=9*u*f;cx.beginPath();cx.moveTo((tx-26*f)*u,(ty+24)*u);cx.lineTo((nx-19*f)*u,(ny-22)*u);cx.stroke();cx.lineWidth=4*u*f;cx.beginPath();cx.moveTo((tx-10*f)*u,(ty+24)*u);cx.lineTo((nx-8*f)*u,(ny-22)*u);cx.stroke();cx.restore()}
+      deck(0,0);const g=cx.createLinearGradient(0,ty*u,0,ny*u);g.addColorStop(0,und?'#fef3c7':bc[0]);g.addColorStop(1,und?'#f59e0b':bc[1]);cx.fillStyle=low?'#fff':g;cx.fill();cx.strokeStyle=OL;cx.lineWidth=5*u;cx.stroke();
+      if(f>.4){cx.save();deck(0,0);cx.clip();cx.strokeStyle='rgba(255,255,255,.75)';for(const [o,w] of [[-40,8],[40,8],[-26,3],[26,3]]){cx.lineWidth=w*u*f;cx.beginPath();cx.moveTo(o*f*u,(ty+24)*u);cx.lineTo((nx+o*.74*f)*u,(ny-12)*u);cx.stroke()}cx.restore()}
       cx.restore()}
-    function drawRunnerSheet(img){const N=9,FW=img.naturalWidth/N,FH=img.naturalHeight,A=animState();
+    function drawRunnerSheet(img){const N=27,FW=img.naturalWidth/N,FH=img.naturalHeight,A=animState();
       const s=H*0.2,th=s*1.42,tw=th*FW/FH;let x=X(lx,0);const gy=Y(0,pw.rocket>0?0:sup),y=Y(0,jy);
       if(pw.safe>0&&Math.floor(gt*12)%2)return;
       const skate=A==='SKATE'||A==='SKATE_AIR',dph=gt*2.1;let lean=(lane-lx)*(skate?.1:.22);
@@ -4480,24 +4485,25 @@ window.peMeteor=(function(){
       if(trickT>0){cx.translate(0,-th*.5);cx.rotate((1-trickT/.55)*Math.PI*2);cx.translate(0,th*.5)}
       if(A==='FLY'){for(const sx of [-.18,.18]){const fl=th*(.25+Math.random()*.12);const g=cx.createLinearGradient(0,-th*.42,0,-th*.42+fl);g.addColorStop(0,'#fde047');g.addColorStop(.5,'#f97316');g.addColorStop(1,'rgba(239,68,68,0)');cx.fillStyle=g;cx.beginPath();cx.moveTo(tw*sx-tw*.08,-th*.45);cx.lineTo(tw*sx+tw*.08,-th*.45);cx.lineTo(tw*sx,-th*.45+fl);cx.closePath();cx.fill()}
         rr(-tw*.28,-th*.8,tw*.56,th*.36,tw*.1);cx.fillStyle='#94a3b8';cx.fill();ol(2);cx.fillStyle='#ef4444';rr(-tw*.22,-th*.5,tw*.16,th*.08,3);cx.fill();rr(tw*.06,-th*.5,tw*.16,th*.08,3);cx.fill();
-        cx.drawImage(img,2*FW,0,FW,FH,-tw*.5,-th,tw,th)}
+        cx.drawImage(img,6*FW,0,FW,FH,-tw*.5,-th,tw,th)}
       else if(skate){/* SKATEBOARDING: bent knees, arms out for balance, front foot ahead; the board carves under the feet */
         const im=RIMG['sk'+(CH==='girl'?'girl':'boy')],air=A==='SKATE_AIR',duck=slideT>0&&!air,ok=im&&im.complete&&im.naturalWidth,u=th*1.02/590,go=lane-lx;skL+=(Math.max(-1,Math.min(1,go*1.6))-skL)*.25;
         const fl=trickT>0?(1-trickT/.55)*Math.PI*2:0,fr=air?3:duck?4:skL<-.22?1:skL>.22?2:0,sway=Math.sin(dph)*.035;
         if(trickT>0){cx.translate(0,-th*.5);cx.rotate(-fl);cx.translate(0,th*.5)}   /* body stays upright: only the board flips */
-        cx.rotate(skL*.1+sway);if(air)cx.translate(0,-th*.03);
-        drawSkateboard(u,air?-.1-jv*.012:0,fl);
+        const vp=(W/2-x)/Math.max(1,y-HOR()),land=!air&&landT>0?Math.sin(landT/LAND*Math.PI):0;
+        drawSkateboard(u,(air?0:sway*.8)+skL*.05,fl,vp,air?Math.max(-1,Math.min(1,jv/10)):0,sway*6+skL*.8);
+        cx.rotate(skL*.1+sway);if(air)cx.translate(0,-th*.03);if(land){cx.scale(1+.05*land,1-.08*land)}
         if(ok){const fw=im.naturalWidth/5,fh=im.naturalHeight,q=u*640/fh,bob=air?0:Math.abs(Math.sin(gt*9))*u*4,up=trickT>0?Math.sin(fl/2)*th*.16:0;cx.drawImage(im,fr*fw,0,fw,fh,-280*u,-600*u+bob-up,fw*q,fh*q)}
         else cx.drawImage(img,0,0,FW,FH,-tw*.5,-th,tw,th)}
-      else{let sx=1,sy=1,f0=0,f1=0,mix=0;
-        if(A==='RUN'){const f=runT*13;f0=Math.floor(f)%N;f1=(f0+1)%N;mix=f-Math.floor(f);const bob=Math.abs(Math.sin(f/N*Math.PI*2))*th*.012;cx.translate(0,-bob);cx.rotate(Math.sin(f/N*Math.PI*2)*.018)}
-        else if(A==='JUMP'){f0=2;sy=1+Math.min(.07,jv*.007);sx=1/sy}
-        else if(A==='FALL'){f0=6;sy=.99;sx=1.01}
-        else if(A==='LAND'){f0=0;const k=landT/.16;sy=1-.1*k;sx=1+.07*k}
-        else if(A==='SLIDE'){f0=0;sx=1.08;sy=.6}
-        else {f0=0;sy=1+Math.sin(gt*2.2)*.008}
-        cx.scale(sx,sy);cx.drawImage(img,f0*FW,0,FW,FH,-tw*.5,-th,tw,th);
-        if(mix>.05){cx.globalAlpha=mix;cx.drawImage(img,f1*FW,0,FW,FH,-tw*.5,-th,tw,th);cx.globalAlpha=1}}
+      else{/* one pose per state, reached through the in-between frames so nothing snaps */
+        const ez=(k,v,r)=>{AN[k]+=(v-AN[k])*r},ph=runT*13/9*Math.PI*2;let f0=0,sx=1,sy=1,rot=0,dy=0;
+        if(A==='RUN'||A==='LAND'){f0=Math.floor(runT*39)%N;dy=-Math.abs(Math.sin(ph))*th*.012;rot=Math.sin(ph)*.016;AN.f=f0;if(A==='LAND'){const k=Math.sin(Math.min(1,landT/LAND)*Math.PI);sy=1-.12*k;sx=1+.08*k}}
+        else if(A==='JUMP'||A==='FALL'){/* knees load, push off, tuck at the top, open for the landing */
+          const p=Math.max(0,Math.min(1,(10.5-jv)/21));let to=Math.round(4+p*16),d=((to-AN.f)%N+N)%N;if(d>N/2)d-=N;AN.f=((AN.f+d*.28)%N+N)%N;f0=Math.round(AN.f)%N;
+          const load=airT<.09?Math.sin(airT/.09*Math.PI):0;sy=1-.13*load+(airT>=.09?.06*Math.max(0,jv/10.5):0);sx=1/Math.sqrt(sy)}
+        else if(A==='SLIDE'){f0=4;AN.f=4}else{f0=0;sy=1+Math.sin(gt*2.2)*.008}
+        ez('sl',A==='SLIDE'?1:0,.35);if(AN.sl>.02){sx*=1+.08*AN.sl;sy*=1-.4*AN.sl}
+        cx.translate(0,dy);cx.rotate(rot);cx.scale(sx,sy);cx.drawImage(img,f0*FW,0,FW,FH,-tw*.5,-th,tw,th)}
       if(pw.magnet>0){cx.font=`${s*.2}px system-ui`;cx.textAlign='center';cx.fillText('🧲',tw*.45,-th*.9);cx.textAlign='start'}
       cx.restore()}
     function drawRunner(){const rs=RIMG['run'+CH];if(rs&&rs.complete&&rs.naturalWidth)return drawRunnerSheet(rs);const img=RIMG[CH]||RIMG.boy;if(!img.complete||!img.naturalWidth)return drawRunnerVec();
@@ -4833,7 +4839,7 @@ window.peMeteor=(function(){
         if(o.ramp&&o.z>0&&o.z<=3.2)sup=Math.max(sup,ROOF*(1-o.z/3.2));if(o.z<=0&&o.z+o.len>0&&jy>=ROOF-.45){sup=Math.max(sup,ROOF);if(!o.rode){o.rode=1;stats.roofs++;if(o.surf)pop('🏄 Train surfing!')}}}
       if(pw.rocket>0){jy+=(3.3-jy)*Math.min(1,dt*3);jv=0}
       else if(jv>0||jy>sup+.01){jv-=(jv>0?26:30)*dt;jy+=jv*dt;if(jy<=sup){jy=sup;jv=0}}else{jy=sup;jv=0}
-      {const airNow=jy>sup+.05;if(airPrev&&!airNow&&!(pw.rocket>0))landT=.16;airPrev=airNow;if(landT>0)landT=Math.max(0,landT-dt)}
+      {const airNow=jy>sup+.05;if(airPrev&&!airNow&&!(pw.rocket>0))landT=LAND;if(airNow){if(!airPrev)airT=0;airT+=dt}airPrev=airNow;if(landT>0)landT=Math.max(0,landT-dt)}
       if(rkWas&&!(pw.rocket>0)){pw.safe=Math.max(pw.safe||0,1.6);pop('🚀 Landing…')}rkWas=pw.rocket>0;
       if(slideT>0)slideT-=dt;
       obs.forEach(o=>{o.z-=d+o.v*dt});coins.forEach(c=>c.z-=d+(c.v||0)*dt);rings.forEach(r=>r.z-=d);pows.forEach(p=>p.z-=d);deco.forEach(o=>{o.z-=d;if(o.z<-3.5){o.z+=FAR+3.5;o.h=2+R()*3;o.c=R()}});
