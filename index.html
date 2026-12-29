@@ -1292,8 +1292,12 @@ if (deleteAllBtn) {
   syncBatchOptions();
   if(editing && !editing.batchId) batchSel.value='custom';
   customWrap.style.display = batchSel.value==='custom' ? 'block' : 'none';
-  centerSel.onchange = syncBatchOptions;
-  batchSel.onchange = ()=>{ customWrap.style.display = batchSel.value==='custom' ? 'block' : 'none'; };
+  centerSel.onchange = ()=>{ syncBatchOptions(); usualTime(); };
+  /* a batch with its own fixed timing (Treehouse) fills it in; other batches get the normal time back */
+  let usualOn=false;
+  const usualTime=()=>{if(editing)return;const b=batchById(batchSel.value),fs=document.getElementById('f_start'),fe=document.getElementById('f_end');if(!fs||!fe)return;
+    if(b&&b.defStart&&b.defEnd){fs.value=b.defStart;fe.value=b.defEnd;usualOn=true}else if(usualOn){fs.value='09:30';fe.value='11:00';usualOn=false}};
+  batchSel.onchange = ()=>{ customWrap.style.display = batchSel.value==='custom' ? 'block' : 'none'; usualTime(); };
 
   const teacherSel = document.getElementById('f_teacher');
   const subjectSel = document.getElementById('f_subject');
@@ -1747,6 +1751,7 @@ function normalizeAiBatch(v){
  if(/^(XI|11)\s*-?\s*NEET$/.test(x)) return 'XI NEET';
  if(/^(9|IX)\s*(?:TH)?\s*-?\s*FB$/.test(x)) return '9th FB';
  if(/^(10|X)\s*(?:TH)?\s*-?\s*FB$/.test(x)) return '10TH FB';
+ {const m=x.match(/^(7|8|9|VII|VIII|IX)\s*(?:TH)?\s*-?\s*(?:TREE\s*-?\s*HOUSE|TREE|T\.?\s?H\.?)$/)||x.match(/^TREE\s*-?\s*HOUSE\s*-?\s*(7|8|9|VII|VIII|IX)\s*(?:TH)?$/);if(m&&!/^9\s*TH$/.test(x))return({VII:'7',VIII:'8',IX:'9'}[m[1]]||m[1])+'th Treehouse'}
  return String(v||'').trim();
 }
 
