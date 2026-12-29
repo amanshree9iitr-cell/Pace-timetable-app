@@ -1755,9 +1755,9 @@ function normalizeAiBatch(v){
  if(!x) return '';
  if(/^(XII|12)\s*(?:TH)?(\s*-?\s*J(?:EE)?\s*-?\s*1|\s*-?\s*1)$/.test(x)) return 'XII JEE 1';
  if(/^(XII|12)\s*(?:TH)?(\s*-?\s*J(?:EE)?\s*-?\s*2|\s*-?\s*2)$/.test(x)) return 'XII JEE 2';
- if(/^(XII|12)\s*-?\s*NEET$/.test(x)) return 'XII NEET';
+ if(/^(XII|12)\s*(?:TH)?\s*-?\s*N(?:EET)?$/.test(x)) return 'XII NEET';
  if(/^(XI|11)\s*-?\s*J(?:EE)?$/.test(x)) return 'XI JEE';
- if(/^(XI|11)\s*-?\s*NEET$/.test(x)) return 'XI NEET';
+ if(/^(XI|11)\s*(?:TH)?\s*-?\s*N(?:EET)?$/.test(x)) return 'XI NEET';
  if(/^(9|IX)\s*(?:TH)?\s*-?\s*FB$/.test(x)) return '9th FB';
  if(/^(10|X)\s*(?:TH)?\s*-?\s*FB$/.test(x)) return '10TH FB';
  {const m=x.match(/^(7|8|9|VII|VIII|IX)\s*(?:TH)?\s*-?\s*(?:TREE\s*-?\s*HOUSE|TREE|T\.?\s?H\.?)$/)||x.match(/^TREE\s*-?\s*HOUSE\s*-?\s*(7|8|9|VII|VIII|IX)\s*(?:TH)?$/);if(m&&!/^9\s*TH$/.test(x))return({VII:'7',VIII:'8',IX:'9'}[m[1]]||m[1])+'th Treehouse'}
@@ -3147,7 +3147,11 @@ function process(rows){
       if(!code&&sub&&PACE_SLOT_TEACHER[sub])r.teacherCode=PACE_SLOT_TEACHER[sub];
       r.subject=PACE_CODE_SUBJ[normalizeAiTeacherCode(r.teacherCode)]||sub||r.subject||''}
     return r};
-  for(const r0 of rows){
+  /* a plain "7th"/"8th"/"9th" next to each other is the Treehouse box, not 9th FB */
+  const plain=r=>(String(r.batch||'').trim().match(/^([789])\s*(?:th)?$/i)||[])[1],
+    treeDays=new Set(rows.filter(r=>/^[78]\s*(th)?\b/i.test(String(r.batch||'').trim())).map(r=>r.date||''));
+  for(const r1 of rows){
+    const pn=plain(r1),r0=pn&&(pn!=='9'||treeDays.has(r1.date||''))?Object.assign({},r1,{batch:pn+'th Treehouse'}):r1;
     const r=fixSlots(r0);
     const date=r.date||$('aiDate').value,start=normAiTime(r.start),end=normAiTime(r.end),
       center=normalizeAiCenter(r.center||$('aiCenter').value),bNotes=(String(r.batch||'').match(/\(([^()]*)\)/g)||[]).map(x=>x.slice(1,-1).trim()),bl=normalizeAiBatch(String(r.batch||'').replace(/\([^()]*\)/g,' ').replace(/\s+/g,' ').trim()),code=normalizeAiTeacherCode(r.teacherCode),cl=center.toLowerCase();
