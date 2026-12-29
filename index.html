@@ -1187,6 +1187,7 @@ function renderSchedule(view){
               <input type="time" id="f_end" value="${editing?editing.end:'11:00'}">
             </div>
           </div>
+          <div id="f_slots" style="display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 10px"></div>
           <div class="checkfield">
             <input type="checkbox" id="f_doubt" ${editing&&editing.isDoubt?'checked':''}>
             <label for="f_doubt">This is a Doubt Session</label>
@@ -1293,12 +1294,18 @@ if (deleteAllBtn) {
   if(editing && !editing.batchId) batchSel.value='custom';
   customWrap.style.display = batchSel.value==='custom' ? 'block' : 'none';
   centerSel.onchange = ()=>{ syncBatchOptions(); usualTime(); };
-  /* a batch with its own fixed timing (Treehouse) fills it in; other batches get the normal time back */
+  /* a batch with its own fixed slots (Treehouse): the next free slot of the day fills in; other batches get the normal time back */
   let usualOn=false;
-  const usualTime=()=>{if(editing)return;const b=batchById(batchSel.value),fs=document.getElementById('f_start'),fe=document.getElementById('f_end');if(!fs||!fe)return;
-    if(b&&b.defStart&&b.defEnd){fs.value=b.defStart;fe.value=b.defEnd;usualOn=true}else if(usualOn){fs.value='09:30';fe.value='11:00';usualOn=false}};
+  const usualTime=()=>{const b=batchById(batchSel.value),fs=document.getElementById('f_start'),fe=document.getElementById('f_end'),bx=document.getElementById('f_slots');if(!fs||!fe)return;
+    const S=(b&&b.slots)||[],set=x=>{fs.value=x[0];fe.value=x[1]};
+    if(bx){bx.innerHTML=S.map((x,i)=>`<button type="button" class="btn ghost" data-sl="${i}" style="padding:5px 10px;font-size:12.5px">${fmt12(x[0])} – ${fmt12(x[1])}</button>`).join('');bx.querySelectorAll('[data-sl]').forEach(q=>q.onclick=()=>set(S[+q.dataset.sl]))}
+    if(editing)return;
+    if(S.length){set(S.find(x=>!STATE.classes.some(c=>c.date===date&&c.batchId===b.id&&c.start===x[0]))||S[0]);usualOn=true;usualSubject()}else if(usualOn){fs.value='09:30';fe.value='11:00';usualOn=false}};
+  const usualSubject=()=>{const b=batchById(batchSel.value),t=teacherById(document.getElementById('f_teacher').value),q=document.getElementById('f_subject'),v=b&&b.slots&&t&&PACE_CODE_SUBJ[t.code];
+    if(v&&!editing&&[...q.options].some(o=>o.value===v))q.value=v};
   batchSel.onchange = ()=>{ customWrap.style.display = batchSel.value==='custom' ? 'block' : 'none'; usualTime(); };
 
+  document.getElementById('f_teacher').addEventListener('change',usualSubject);usualTime();
   const teacherSel = document.getElementById('f_teacher');
   const subjectSel = document.getElementById('f_subject');
   const chapterInput = document.getElementById('f_chapter');
@@ -1715,6 +1722,8 @@ function renderWeekPreview(sub){
   };
 }
 
+const PACE_CODE_SUBJ={NC:'Chemistry',DC:'Chemistry',GM:'Maths',SM:'Maths',AP:'Physics',VP:'Physics',PB:'Physics',RB:'Biology',MB:'Biology'};
+const PACE_SLOT_TEACHER={Chemistry:'NC',Maths:'GM',Physics:'AP',Biology:'RB'};   /* who teaches what in the Treehouse batches */
 function normalizeAiCenter(v){
  const x=String(v||'').trim().toUpperCase();
  if(x.includes('VIRAR')) return 'Virar';
@@ -3080,7 +3089,7 @@ async function tiles(f,n){
 }
 
 /* ---------- WhatsApp text parser (tests, practice, sloppy am/pm) ---------- */
-const BAT=/^\s*(\d{1,2})\s*(?:st|nd|rd|th)\s*[-–]?\s*(JEE|NEET|FB|\d)?/i;
+const BAT=/^\s*(\d{1,2})\s*(?:st|nd|rd|th)\s*[-–]?\s*(JEE|NEET|FB|TREE\s*-?\s*HOUSE|\d)?/i;
 const TR=/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:to|-|–)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i;
 const mm=(h,m,ap)=>{h=+h;m=+(m||0);if(ap){ap=ap.toLowerCase();if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0}return h*60+m};
 function span(m){
@@ -3096,10 +3105,10 @@ function parseText(txt){
   for(const ln of txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean)){
     if(/^(vasai|virar)\b[\s:.\-–]*$/i.test(ln)){center=ln.match(/vasai|virar/i)[0];continue}
     const m=ln.match(BAT);if(!m)continue;
-    const n=+m[1],tag=(m[2]||'').toUpperCase();let rest=ln.slice(m[0].length).replace(/^[\s\-–:]+/,'');
+    const n=+m[1],tag=(m[2]||'').toUpperCase().replace(/TREE\s*-?\s*HOUSE/,'TREEHOUSE'),th=tag==='TREEHOUSE';let rest=ln.slice(m[0].length).replace(/^[\s\-–:]+/,'');
     const isAll=!tag&&/^all\b/i.test(rest);if(isAll)rest=rest.replace(/^all\b(?:\s*batch(?:es)?)?[\s\-–:]*/i,'');
     const batch=isAll?`${n}th all`:n<=10?`${n}TH ${tag}`.trim():(/^\d$/.test(tag)?`${ROM[n]||n}-${tag}`:`${ROM[n]||n} ${tag}`.trim());
-    rest.split(/\s+and\s+/i).forEach((item,i)=>{
+    rest.split(th?/\s+and\s+|\s*[,;]\s*/i:/\s+and\s+/i).filter(x=>!th||x.trim()).forEach((item,i)=>{
       const isTimeBr=x=>/\d\s*(?::|\.\d|am|pm|a\.m|p\.m)|\bto\b/i.test(x);
       const note=(item.match(/\(([^()]*)\)/g)||[]).filter(x=>!isTimeBr(x)).map(x=>x.slice(1,-1).trim()).filter(Boolean).join('; ');item=item.replace(/\([^()]*\)/g,m=>isTimeBr(m)?m:' ');
       const tm=item.match(TR),[s,e]=tm?span(tm):(i===0?[570,765]:[795,990]),pre=item.split(/\d/)[0];
@@ -3111,7 +3120,7 @@ function parseText(txt){
       else if(/\b(topic\s*[-\s]?wise\s*test|twt)\b/i.test(pre))row.chapter='TWT '+pre.replace(/\b(topic\s*[-\s]?wise\s*test|twt|test)\b/ig,'').replace(/[(\[{].*$/,'').replace(/[:\-–]+/g,' ').trim();
       else if(/\b(test|exam)\b/i.test(pre))row.chapter='Module Test';
       else if(/pract(?:ice|ise)/i.test(pre))row.subject=((subjIn(pre)[0])||'')+' Practise';
-      else{const c=(pre.match(/[A-Za-z]{2,3}/g)||[]).find(w=>STATE.teachers.some(t=>t.code.toLowerCase()===w.toLowerCase()));row.teacherCode=c||''}
+      else{const c=(pre.match(/[A-Za-z]{2,3}/g)||[]).find(w=>STATE.teachers.some(t=>t.code.toLowerCase()===w.toLowerCase()));row.teacherCode=c||'';if(th&&!c)row.subject=subjIn(pre)[0]||''}
       rows.push(row);
     });
   }
@@ -3123,7 +3132,23 @@ function process(rows){
   const msg=$('aiMsg');
   const ns=structuredClone(STATE),have=new Set(STATE.classes.map(c=>[c.date,c.batchId||('c:'+(c.customBatchLabel||'').toLowerCase()),c.teacherId||'',c.start,c.end].join('|')));
   let added=0,dup=0;const review=[],skipped=[];
-  for(const r of rows){
+  /* batches with fixed slots (Treehouse 5:00, 6:00, 7:00 pm): evening times, missing timings, teacher <-> subject */
+  const slotUsed={};
+  const fixSlots=r=>{const bn=normalizeAiBatch(String(r.batch||'').replace(/\([^()]*\)/g,' ').replace(/\s+/g,' ').trim()),b=STATE.batches.find(x=>x.slots&&x.label.toLowerCase()===bn.toLowerCase());if(!b)return r;
+    r=Object.assign({},r,{center:b.center});const d=r.date||$('aiDate').value,k=d+'|'+b.id,U=slotUsed[k]=slotUsed[k]||new Set();
+    const pm=v=>{const t=normAiTime(v),m=/^(\d{2}):(\d{2})$/.exec(t);if(!m)return'';const h=+m[1];return(h<9&&h>0?String(h+12):m[1])+':'+m[2]};
+    let st=pm(r.start),en=pm(r.end),how='';
+    const hit=b.slots.find(x=>x[0]===st);
+    if(hit&&!r._assumed){if(!en||en<=st)en=hit[1]}
+    else if(r._assumed||!st||['09:30','13:15','16:30','18:15'].includes(st)){const x=b.slots.find(y=>!U.has(y[0]))||b.slots[b.slots.length-1];st=x[0];en=x[1];how='timing not written — '+fmt12(st)+' slot used'}
+    U.add(st);r.start=st;r.end=en;r._assumed=false;r._how=how;
+    const code=normalizeAiTeacherCode(r.teacherCode),blob=[r.chapter,r.subject].join(' ');
+    if(!/\b(test|exam|twt|mt|college|practi[cs]e)\b/i.test(blob)){const sub=subjIn(r.subject)[0]||'';
+      if(!code&&sub&&PACE_SLOT_TEACHER[sub])r.teacherCode=PACE_SLOT_TEACHER[sub];
+      r.subject=PACE_CODE_SUBJ[normalizeAiTeacherCode(r.teacherCode)]||sub||r.subject||''}
+    return r};
+  for(const r0 of rows){
+    const r=fixSlots(r0);
     const date=r.date||$('aiDate').value,start=normAiTime(r.start),end=normAiTime(r.end),
       center=normalizeAiCenter(r.center||$('aiCenter').value),bNotes=(String(r.batch||'').match(/\(([^()]*)\)/g)||[]).map(x=>x.slice(1,-1).trim()),bl=normalizeAiBatch(String(r.batch||'').replace(/\([^()]*\)/g,' ').replace(/\s+/g,' ').trim()),code=normalizeAiTeacherCode(r.teacherCode),cl=center.toLowerCase();
     const label=`${r.batch||'?'} · ${r.teacherCode||r.chapter||r.subject||'?'} · ${r.start||'?'}–${r.end||'?'}`;
@@ -3140,7 +3165,8 @@ function process(rows){
     if(!b&&!bl){skipped.push([label,'batch not readable']);continue}
     const key=[date,b?b.id:'c:'+bl.toLowerCase(),t?t.id:'',start,end].join('|');
     if(have.has(key)){dup++;continue}have.add(key);
-    const why=[!b&&!all12?'batch “'+bl+'” not in Batches (added as custom)':'',(!t&&!noTeacher)?'teacher “'+(code||'?')+'” not found':'',r._assumed?'time not in message — standard slot assumed':''].filter(Boolean).join('; ');
+    const why=[!b&&!all12?'batch “'+bl+'” not in Batches (added as custom)':'',(!t&&!noTeacher)?'teacher “'+(code||'?')+'” not found':'',r._assumed?'time not in message — standard slot assumed':'',r._how||'',
+      b&&b.slots&&t&&ns.classes.some(c=>c.date===date&&c.teacherId===t.id&&c.batchId!==b.id&&!c.isDoubt&&c.start<end&&start<c.end)?t.code+' already has another class at this time':''].filter(Boolean).join('; ');
     if(why)review.push([label,why]);
     const subs=subjIn(txt);
     const e={id:uid('ai'),date,batchId:b?b.id:'',customBatchLabel:b?null:bl,customCenter:b?null:(center||null),teacherId:noTeacher?null:(t?t.id:''),
