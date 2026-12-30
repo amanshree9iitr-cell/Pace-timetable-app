@@ -3511,7 +3511,7 @@ window.paceClassTitle=c=>{
   if(k==='major')return'Major Test';
   if(k==='board')return'Board Test'+(c.testNo?'-'+c.testNo:'')+(tp.length?' – '+(c.testTopics||[]).map(x=>(x.subject?x.subject+': ':'')+x.topic).join(', '):'');
   if(k==='topic')return'Topic wise test'+(tp.length?' – '+tp.join(', '):'');
-  return'Module Test'+(tp.length?' – '+(c.testTopics||[]).map(x=>(x.subject?x.subject+': ':'')+x.topic).join(', '):'');
+  return(k==='test'?'Test':'Module Test')+(tp.length?' – '+(c.testTopics||[]).map(x=>(x.subject?x.subject+': ':'')+x.topic).join(', '):'');
 };
 const PCH=window.PCH={rows:[],loaded:false,
   async load(){
@@ -5562,7 +5562,7 @@ PM.calendar=async function(el,ctx){
   const B=ctx.batches||[],bn=id=>{const b=B.find(x=>String(x.id)===String(id));return b?paceBN(b):'Batch'};
   const t=await paceCloud.from('pace_tests').select('*').order('created_at',{ascending:false}),from=istDay(-1),to=istDay(60),ev=[];
   (t.data||[]).forEach(x=>{const d=x.due_at?new Date(Date.parse(x.due_at)+5.5*3600e3).toISOString().slice(0,10):null;if(d&&d>=from&&d<=to)ev.push({d,b:x.batch_id,t:'📝 '+x.title+' (submit by '+new Date(x.due_at).toLocaleTimeString('en-IN',{timeStyle:'short'})+')'})});
-  (ctx.classes||[]).forEach(c=>{if(c&&(c.isTest||c.testKind)&&c.date>=from&&c.date<=to)[c.batchId,c.secondBatchId].filter(Boolean).forEach(b=>ev.push({d:c.date,b,t:'✍️ '+(c.testKind==='major'?'Major Test':c.testKind==='board'?'Board Test'+(c.testNo?'-'+c.testNo:''):c.testKind==='topic'?'Topic-wise Test'+(c.twtName?' – '+c.twtName:''):'Module Test'+(c.subject?' – '+c.subject:''))+' · '+String(c.start||'').slice(0,5)}))});
+  (ctx.classes||[]).forEach(c=>{if(c&&(c.isTest||c.testKind)&&c.date>=from&&c.date<=to)[c.batchId,c.secondBatchId].filter(Boolean).forEach(b=>ev.push({d:c.date,b,t:'✍️ '+(c.testKind==='major'?'Major Test':c.testKind==='board'?'Board Test'+(c.testNo?'-'+c.testNo:''):c.testKind==='topic'?'Topic-wise Test'+(c.twtName?' – '+c.twtName:''):(c.testKind==='test'?'Test':'Module Test')+(c.subject?' – '+c.subject:''))+' · '+String(c.start||'').slice(0,5)}))});
   const by={};ev.forEach(e=>(by[e.d]=by[e.d]||[]).push(e));
   const days=Object.keys(by).sort();
   el.innerHTML=`<div class="card"><h2 style="margin:0 0 4px">🗓️ Test calendar</h2><p class="muted" style="margin:0 0 6px;font-size:13px">All tests for the next 60 days: timetable tests and AI-checked tests with a deadline. <span style="color:#BE123C;font-weight:700">Red</span> = a batch has two tests on the same day.</p>
