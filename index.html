@@ -4228,7 +4228,7 @@ window.peMeteor=(function(){
       if(!m.done[id]&&m.prog[id]>=goal){m.done[id]=1;m.wallet+=rw;done.push({t,r:rw})}}
     saveMeta(m);return done}
   function boardCol(){const m=meta(),k=SKINS.find(s=>s[0]===m.skin)||SKINS[0];return k[3]}
-  let LB='week';
+  let LB='week',LG='T';/* LG: which leaderboard a teacher is looking at */
   async function open(el){
     HOST=el;el.innerHTML='<div class="gm-card"><p class="muted">Loading…</p></div>';
     try{S=await rpc('pace_xi_state')}catch(e){el.innerHTML=`<div class="gm-card"><p class="muted">${esc(e.message)}</p></div>`;return}
@@ -4237,27 +4237,29 @@ window.peMeteor=(function(){
   function paint(){
     const el=HOST;if(!el)return;
     if(!S||!S.ok){el.innerHTML=`<div class="gm-card"><p class="muted">${esc((S&&S.error)||'PACE Rush is for Class 11 and 12 students.')}</p></div>`;return}
-    const left=S.left||0,ends=S.week_ends?new Date(S.week_ends):null,T=S.teams||[],L=(LB==='today'?S.today:S.board)||[];
+    const left=S.left||0,ends=S.week_ends?new Date(S.week_ends):null,TC=!!S.teacher,D=TC&&LG!=='T'?(S.classes||{})[LG]||{}:S,T=D.teams||[],L=(LB==='today'?D.today:D.board)||[],LN=TC?(LG==='T'?'Teachers':LG==='XI'?'Class 11':'Class 12'):S.cls||'Class';
     const tv=T.find(t=>t.team==='Vasai')||{pts:0,players:0},tr=T.find(t=>t.team==='Virar')||{pts:0,players:0},tot=(tv.pts||0)+(tr.pts||0),pv=tot?Math.round(tv.pts*100/tot):50;
     const lead=tv.pts===tr.pts?'It’s a tie!':(tv.pts>tr.pts?'Vasai':'Virar')+' is leading';
     el.innerHTML=`<div class="gm-card"><div class="gm-hero"><div class="gm-ico">🏃</div><div><h2>PACE Rush</h2><p>Swipe ← → to switch tracks, ↑ to jump, ↓ to duck — tap in the air for 🤸 stunts and combos. Surf train roofs, save up to 5 🛹 skateboards and double tap to ride one, grab 🚀 rockets and 🎁 mystery boxes, and escape monster chases. Travel through jungle, beach, neon city and tunnel worlds, with rain, fog and surprise events!</p></div></div>
-      <div class="gm-stats"><div><b>${S.week_best!=null?esc(S.week_best):'–'}</b><span>Your best this week</span></div><div><b>${S.my_rank?'#'+esc(S.my_rank):'–'}</b><span>Rank in ${esc(S.cls||'your class')}</span></div><div><b>${mmss(left)}</b><span>Play time left today</span></div></div>
+      <div class="gm-stats"><div><b>${S.week_best!=null?esc(S.week_best):'–'}</b><span>Your best this week</span></div><div><b>${S.my_rank?'#'+esc(S.my_rank):'–'}</b><span>${TC?'Rank among teachers':'Rank in '+esc(S.cls||'your class')}</span></div><div><b>${mmss(left)}</b><span>Play time left today</span></div></div>
       <div class="rn-pick">${['boy','girl'].map(k=>`<button type="button" class="${CH===k?'on':''}" data-ch="${k}"><img src="/face-${k}-smile.webp" alt=""><span>${k==='boy'?'Boy':'Girl'}</span></button>`).join('')}</div>
       ${left>0?'<button type="button" class="btn primary gm-play" data-play>▶ Play</button>':`<div class="gm-lock">⏳ You’ve used today’s 15 minutes of games.<br>Come back tomorrow — your time resets at midnight.</div>`}
-      <p class="muted" style="font-size:11.5px;margin:10px 0 0;text-align:center">You play for team <b>${esc(S.team)}</b> · all-time best ${S.best!=null?esc(S.best):'–'}</p></div>
+      <p class="muted" style="font-size:11.5px;margin:10px 0 0;text-align:center">${TC?'Teachers have their own leaderboard':`You play for team <b>${esc(S.team)}</b>`} · all-time best ${S.best!=null?esc(S.best):'–'}</p></div>
       ${(()=>{const M=meta();return `<div class="gm-card"><h3 style="margin:0 0 8px;font-size:16px">🎯 Today’s missions</h3>${todayMissions().map(([id,t,goal,key,kind,rw])=>{const v=Math.min(goal,M.prog[id]||0),ok=M.done[id];return `<div class="rn-mis${ok?' ok':''}"><span>${ok?'✅':'⬜'} ${esc(t)}</span><em>${ok?'Done':esc(v)+' / '+esc(goal)} · +${rw} 🪙</em><i style="width:${Math.round(v*100/goal)}%"></i></div>`}).join('')}
         <p class="muted" style="font-size:11.5px;margin:8px 0 0">New missions every day at midnight.</p></div>
       <div class="gm-card"><h3 style="margin:0 0 4px;font-size:16px">👛 Wallet: ${esc(M.wallet)} coins</h3><p class="muted" style="font-size:12px;margin:0 0 8px">Coins from every run and mission go here. Unlock skateboard colours. 🛹 Saved to ride: <b>${esc(M.boards)}</b> of ${BMAX}</p>
         <div class="rn-shop">${SKINS.map(([id,nm,cost,c])=>{const own=M.skins.includes(id),on=M.skin===id;return `<button type="button" data-skin="${id}" class="${on?'on':''}"><i style="background:linear-gradient(90deg,${c[0]},${c[1]})"></i><b>${esc(nm)}</b><small>${on?'Using':own?'Use':'🪙 '+cost}</small></button>`}).join('')}</div></div>`})()}
-      <div class="gm-card"><h3 style="margin:0 0 8px;font-size:16px">⚔️ ${esc(S.cls||'')} · Vasai vs Virar — this week</h3>
+      ${TC?`<div class="pe-filter" style="margin:0 0 10px;display:flex;gap:6px;flex-wrap:wrap">${[['T','👩‍🏫 Teachers'],['XI','Class 11'],['XII','Class 12']].map(([k,t])=>`<button type="button" class="pe-chip${LG===k?' act':''}" data-lg="${k}" style="font-size:14px;padding:8px 14px">${t}</button>`).join('')}</div>`:''}
+      ${TC&&LG==='T'?'':`<div class="gm-card"><h3 style="margin:0 0 8px;font-size:16px">⚔️ ${esc(LN)} · Vasai vs Virar — this week</h3>
         <div class="mt-vs"><div class="${S.team==='Vasai'?'me':''}"><small>Vasai</small><b>${esc(tv.pts)}</b><em>${esc(tv.players)} player${tv.players===1?'':'s'}</em></div><span>VS</span><div class="${S.team==='Virar'?'me':''}"><small>Virar</small><b>${esc(tr.pts)}</b><em>${esc(tr.players)} player${tr.players===1?'':'s'}</em></div></div>
         <div class="mt-bar"><i style="width:${pv}%"></i></div>
-        <p class="muted" style="font-size:12px;margin:8px 0 0;text-align:center">${tot?esc(lead)+' · ':''}Team points = the top 5 players’ best scores this week</p></div>
-      <div class="gm-card"><h3 style="margin:0 0 6px;font-size:16px">🏆 ${esc(S.cls||'Class')} leaderboard</h3><div class="pe-filter" style="margin-bottom:6px"><button type="button" class="pe-chip${LB==='week'?' act':''}" data-lb="week">This week</button><button type="button" class="pe-chip${LB==='today'?' act':''}" data-lb="today">Today</button></div>
-      ${L.length?L.map((x,i)=>`<div class="gm-row${x.me?' me':''}"><span class="r">${['🥇','🥈','🥉'][i]||i+1}</span><span class="n">${esc(x.n)}${x.me?' (you)':''}<small>${esc([x.b,x.tm].filter(Boolean).join(' · '))}</small></span><span class="s">${esc(x.s)}</span></div>`).join(''):`<p class="muted" style="font-size:13px">No scores yet ${LB==='today'?'today':'this week'} — be the first!</p>`}
+        <p class="muted" style="font-size:12px;margin:8px 0 0;text-align:center">${tot?esc(lead)+' · ':''}Team points = the top 5 players’ best scores this week</p></div>`}
+      <div class="gm-card"><h3 style="margin:0 0 6px;font-size:16px">🏆 ${esc(LN)} leaderboard</h3><div class="pe-filter" style="margin-bottom:6px"><button type="button" class="pe-chip${LB==='week'?' act':''}" data-lb="week">This week</button><button type="button" class="pe-chip${LB==='today'?' act':''}" data-lb="today">Today</button></div>
+      ${L.length?L.map((x,i)=>`<div class="gm-row${x.me?' me':''}"><span class="r">${['🥇','🥈','🥉'][i]||i+1}</span><span class="n">${esc(x.n)}${x.me?' (you)':''}<small>${esc([x.b,x.tm].filter(Boolean).join(' · '))}</small></span><span class="s">${esc(x.s)}</span></div>`).join(''):`<p class="muted" style="font-size:13px">No scores yet ${LB==='today'?'today':'this week'}${TC&&LG!=='T'?'.':' — be the first!'}</p>`}
       ${ends?`<p class="muted" style="font-size:11.5px;margin:10px 0 0">New week starts ${esc(ends.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'short'}))}.</p>`:''}</div>`;
     el.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>{CH=b.dataset.ch;try{localStorage.setItem('pace-rush-char',CH)}catch(_){}paint()});
     el.querySelectorAll('[data-lb]').forEach(b=>b.onclick=()=>{LB=b.dataset.lb;paint()});
+    el.querySelectorAll('[data-lg]').forEach(b=>b.onclick=()=>{LG=b.dataset.lg;const y=scrollY;paint();scrollTo(0,y)});
     el.querySelectorAll('[data-skin]').forEach(b=>b.onclick=()=>{const m=meta(),k=SKINS.find(x=>x[0]===b.dataset.skin);if(!k)return;
       if(m.skins.includes(k[0])){m.skin=k[0];saveMeta(m);paint();return}
       if(m.wallet<k[2]){alert(`You need ${k[2]} coins for ${k[1]}. You have ${m.wallet}.`);return}
@@ -4871,7 +4873,7 @@ window.peMeteor=(function(){
       if(isBest&&window.paceConfetti)paceConfetti(`🏆 New best this week: ${sc0}!`);
       const lft=(S&&S.left!=null)?Math.min(left,S.left):left;left=lft;
       const o=document.createElement('div');o.className='over';
-      o.innerHTML=`<div><img class="rn-face" src="/face-${CH==='girl'?'girl':'boy'}-${isBest?'laugh':dist>2000?'smile':sc0<40?'sad':'shock'}.webp" alt=""><h3>${isBest?'New record! 🎉':dist>2000?'What a run! 🏃':'Crashed! 💥'}</h3><div class="big">${sc0}</div>${saveErr?`<p style="margin:6px 0 0;color:#DC2626;font-weight:700;font-size:13px">${esc(saveErr)}</p>`:''}<p class="muted" style="margin:2px 0 0">${Math.floor(dist)} m · 🪙 ${coinN} coins</p><p class="muted" style="margin:2px 0 0">Best this week ${esc(S.week_best!=null?S.week_best:sc0)}${S.my_rank?' · #'+esc(S.my_rank)+' in '+esc(S.cls||'your class'):''}</p>
+      o.innerHTML=`<div><img class="rn-face" src="/face-${CH==='girl'?'girl':'boy'}-${isBest?'laugh':dist>2000?'smile':sc0<40?'sad':'shock'}.webp" alt=""><h3>${isBest?'New record! 🎉':dist>2000?'What a run! 🏃':'Crashed! 💥'}</h3><div class="big">${sc0}</div>${saveErr?`<p style="margin:6px 0 0;color:#DC2626;font-weight:700;font-size:13px">${esc(saveErr)}</p>`:''}<p class="muted" style="margin:2px 0 0">${Math.floor(dist)} m · 🪙 ${coinN} coins</p><p class="muted" style="margin:2px 0 0">Best this week ${esc(S.week_best!=null?S.week_best:sc0)}${S.my_rank?' · #'+esc(S.my_rank)+(S.teacher?' among teachers':' in '+esc(S.cls||'your class')):''}</p>
         ${doneM.length?`<div class="rn-done">${doneM.map(m=>`🎯 ${esc(m.t)} · +${m.r} 🪙`).join('<br>')}</div>`:''}<p class="muted" style="margin:4px 0 0;font-size:12.5px">👛 +${coinN} coins · wallet ${meta().wallet}${stats.stunts?` · 🤸 ${stats.stunts} stunts`:''}</p>
         <p class="muted" style="margin:6px 0 0;font-size:13px">Points for team ${esc(S.team||'')} · ⏱ ${mmss(lft)} of play left today</p>
         ${lft>0?'<button type="button" class="btn primary" data-again>▶ Run again</button>':'<p style="margin:12px 0 0;font-weight:700">⏳ That’s today’s 15 minutes. See you tomorrow!</p>'}<button type="button" class="btn ghost" data-close>Leaderboard</button></div>`;
@@ -9314,8 +9316,8 @@ if(!/[?&]teacher=1/.test(location.search))return;
 const $=id=>document.getElementById(id),E=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PAGES=[
  ['tt','teacherScheduleCard','📅','Timetable'],['att','peAtt','📷','Attendance'],['tst','peTT','✍️','Tests'],['dbt','peDbt','❓','Doubts'],
- ['hw','peHw','📝','Homework'],['ch','peChap','📖','Chapters'],['ann','peAnn','📢','Announcements'],['lv','peLeave','🏖️','Holidays'],['me','thMe','👤','My account']];
-let tab='home',sig='',thFold='';
+ ['hw','peHw','📝','Homework'],['ch','peChap','📖','Chapters'],['ann','peAnn','📢','Announcements'],['lv','peLeave','🏖️','Holidays'],['rush','thRush','🏃','PACE Rush'],['me','thMe','👤','My account']];
+let tab='home',sig='',thFold='',rushOn='';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 /* ===== the livelier teacher Home: up next with countdown, today's line-up, this month, syllabus progress ===== */
 const hmOf=x=>{const m=String(x||'').match(/(\d{1,2}):(\d{2})/);return m?+m[1]*60+ +m[2]:0};
@@ -9357,12 +9359,13 @@ const info=()=>{const P=window.__tPayload||{},T=P.teacher||{},cl=(P.classes||[])
   return {name:String(T.name||(($('teacherName')||{}).textContent||'').split(' — ')[0]||'Teacher').trim(),sal:T.salutation||'Sir',n,
     dbt:+((dt.match(/(\d+)\s+waiting/i)||[])[1]||0),tst:+((tt.match(/(\d+)\s+(?:papers?\s+|sheets?\s+)?(?:to check|waiting|to review|pending)/i)||[])[1]||0)}};
 const SUB=I=>({tt:I.n?I.n+' class'+(I.n>1?'es':'')+' today':'No classes today',att:'Show QR in class',tst:I.tst?I.tst+' to check':'Create and check',dbt:I.dbt?I.dbt+' waiting':'Student questions',
-  hw:'Assign and track',ch:'Lecture numbers',ann:'Message your batches',lv:'Ask for leave',me:'Sign out'});
+  hw:'Assign and track',ch:'Lecture numbers',ann:'Message your batches',lv:'Ask for leave',rush:'Play · see student scores',me:'Sign out'});
 function meSec(){let m=$('thMe');if(m)return;const main=document.querySelector('#shell main');if(!main)return;m=document.createElement('section');m.id='thMe';m.className='card';
   m.innerHTML=`<h2 id="thMeN" style="margin-top:0"></h2><p class="muted" style="margin-top:0">Teacher · PACE IIT &amp; Medical</p>
   <button class="btn ghost" data-thm="theme" style="width:100%;margin:6px 0;min-height:46px">🌓 Light / dark mode</button>
   <button class="btn ghost" data-thm="out" style="width:100%;min-height:46px;color:var(--coral)">Sign out</button>`;
   main.insertBefore(m,main.querySelector('footer'));
+  if(window.peMeteor){const g=document.createElement('section');g.id='thRush';main.insertBefore(g,m)}
   m.onclick=e=>{const b=e.target.closest('[data-thm]');if(!b)return;if(b.dataset.thm==='out'){const so=$('teacherSignOut');go('home',false);if(so)so.click();return}
     const t=$('peTheme');if(t)t.click();else{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark'}}}
 function go(t,push){const pv=tab;tab=t;if(push!==false&&window.paceNav&&pv!==t)paceNav.push({thTab:t},{thTab:pv});sig='';apply();window.scrollTo({top:0})}
@@ -9380,6 +9383,8 @@ function apply(){
     if(tab==='home')show=el.id==='thHub'||el.id==='peNotif'||el.classList.contains('pg-inst');
     else show=!!pg&&el.id===pg[1];
     el.classList.toggle('th-show',show)});
+  /* load the game page each time it is opened */
+  if(tab!==rushOn){if(tab==='rush'&&$('thRush')&&window.peMeteor)peMeteor($('thRush'));rushOn=tab}
   if(key===sig)return;sig=key;
   let top=$('thTop');if(!top){top=document.createElement('div');top.id='thTop';main.prepend(top)}
   const h=new Date().getHours(),first=I.name.split(/\s+/)[0];
@@ -9389,7 +9394,7 @@ function apply(){
   /* three sections, like the admin Home: tap a heading to open its buttons */
   const tile=p=>`<button class="ah-t" data-tht="${p[0]}"><i>${p[2]}</i><b>${p[3]}${p[0]==='dbt'&&I.dbt?`<em>${I.dbt}</em>`:p[0]==='tst'&&I.tst?`<em>${I.tst}</em>`:''}</b><small>${E(S[p[0]])}</small></button>`;
   const byK=Object.fromEntries(PAGES.filter(p=>$(p[1])).map(p=>[p[0],p]));
-  const FOLD=[['cls','📅','My classes',['tt','att','ch','hw']],['tsd','📝','Tests and doubts',['tst','dbt']],['ntc','📢','Notices and leave',['ann','lv']]];
+  const FOLD=[['cls','📅','My classes',['tt','att','ch','hw']],['tsd','📝','Tests and doubts',['tst','dbt']],['ntc','📢','Notices and leave',['ann','lv']],['fun','🎮','Games and fun',['rush']]];
   hub.innerHTML=thExtra()+FOLD.map(([k,ic,name,ids])=>{const xs=ids.map(i=>byK[i]).filter(Boolean);if(!xs.length)return'';const badge=ids.reduce((a,i)=>a+(i==='dbt'?I.dbt:i==='tst'?I.tst:0),0);
     return `<div class="ah-fold${thFold===k?' on':''}"><button class="ah-fh" data-thf="${k}"><i>${ic}</i><span><b>${name}${badge?` <em style="font-style:normal;background:#E24B4A;color:#fff;border-radius:99px;padding:0 7px;font-size:12px">${badge}</em>`:''}</b><small>${xs.map(p=>p[3]).join(' · ')}</small></span><em>${thFold===k?'▴':'▾'}</em></button>
       ${thFold===k?`<div class="ah-grid ah-top">${xs.map(tile).join('')}</div>`:''}</div>`}).join('');
