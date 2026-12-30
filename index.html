@@ -3356,6 +3356,7 @@ facultyMessage=function(teacherId,date){
 .pg-inst>div{flex:1;min-width:0}.pg-inst b{display:block;font-size:14.5px}.pg-inst small{display:block;font-size:12.5px;color:var(--text-muted);line-height:1.35}
 .pg-inst-ic{flex:0 0 42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:22px;background:color-mix(in srgb,#2F6BEB 13%,var(--card))}
 .pg-inst .btn{flex:0 0 auto;min-height:38px;padding:6px 14px}
+.pg-inst.pg-inst1{display:block;border:0;background:none;padding:0}.pg-inst1 .btn{width:100%;min-height:48px;font-size:15px}#thMe .btn{box-sizing:border-box;justify-content:center;text-align:center}
 .pg-inst-x{position:absolute;top:6px;right:6px;width:28px;height:28px;border:0;background:none;color:var(--text-muted);font-size:14px;cursor:pointer;border-radius:50%}
 .pg-sheet{position:fixed;inset:0;z-index:30000;background:rgba(10,14,40,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px}
 .pg-sheet .card{width:min(460px,100%);border-radius:20px;padding:18px}
@@ -3394,7 +3395,8 @@ window.paceInstallSheet=function(title){
   const body=k==='ios'?stp(['Tap the <b>Share</b> button <span class="pg-key">⬆︎</span> at the bottom of Safari','Scroll down and tap <b>Add to Home Screen</b> <span class="pg-key">＋</span>','Tap <b>Add</b> — the PACE icon appears on your home screen'])
     :k==='ios-other'?stp(['Open this page in <b>Safari</b> (iPhone apps can only be added from Safari)','Tap <b>Share</b> <span class="pg-key">⬆︎</span> → <b>Add to Home Screen</b>','Tap <b>Add</b>'])
     :k==='inapp'?stp(['Tap the <b>⋮</b> or <b>…</b> menu at the top right','Choose <b>Open in Chrome</b> (or Open in browser)','Then tap <b>Install</b> on the PACE card again'])
-    :stp(['Tap the <b>⋮</b> menu at the top right of Chrome','Tap <b>Add to Home screen</b> or <b>Install app</b>','Tap <b>Install</b> — the PACE icon appears on your home screen']);
+    :stp(['Tap the <b>⋮</b> menu at the top right of Chrome','Scroll down and tap <b>Install and create shortcut</b> (older phones: <b>Add to Home screen</b> or <b>Install app</b>)','Tap <b>Install</b>: the PACE icon appears on your home screen'])
+      +'<p style="margin:0 0 6px;font-weight:700;font-size:14px">Not in the menu?</p><ul class="pg-steps" style="margin-top:0"><li>Use a normal tab, not Incognito</li><li>Update <b>Chrome</b> in the Play Store, restart the phone and try again</li><li>If your phone has a <b>Lock home screen layout</b> setting, turn it off</li><li>Or open this page in <b>Samsung Internet</b> or <b>Edge</b> and install it from there</li></ul>';
   const o=document.createElement('div');o.className='pg-sheet';
   o.innerHTML=`<div class="card"><h2 style="margin:0 0 4px">📲 ${title||'Add PACE to your home screen'}</h2><p class="muted" style="margin:0 0 10px;font-size:13px">It takes 10 seconds and you only do it once.</p>${body}<button class="btn primary" style="width:100%" data-x>Got it</button></div>`;
   o.onclick=e=>{if(e.target===o||e.target.closest('[data-x]'))o.remove()};document.body.append(o);
@@ -7281,10 +7283,12 @@ async function member(user,role){
       <div class="pg-stats"><button data-tab="tt"><b>${nCls}</b>class${nCls===1?'':'es'} today</button><button data-tab="hw"><b>${up.length}</b>homework due</button>${isStu?`<button data-tab="fx"><b>🔥 ${st}</b>day streak</button>`:''}</div>
       <p class="pg-line">💡 ${esc(line)}</p></div>`;
   }
-  function installCard(){
+  /* always on Home until the app is installed */
+  function installBtn(){return window.paceIsInstalled()?'':`<div class="pg-inst pg-inst1"><button class="btn primary" data-inst="go">📲 Install the PACE app</button></div>`}
+  function installCard(always){
     if(window.paceIsInstalled())return'';
-    try{const h=+localStorage.getItem('pace-inst-hide')||0;if(Date.now()<h)return''}catch(_){}
-    return `<div class="pg-inst"><span class="pg-inst-ic">📲</span><div><b>Get the PACE app</b><small>Add it to your home screen — opens in one tap, like a real app.</small></div><button class="btn primary" data-inst="go"${window.__paceBIP?' data-ready="1"':''}>Install</button><button class="pg-inst-x" data-inst="later" aria-label="Not now">✕</button></div>`;
+    if(!always)try{const h=+localStorage.getItem('pace-inst-hide')||0;if(Date.now()<h)return''}catch(_){}
+    return `<div class="pg-inst"><span class="pg-inst-ic">📲</span><div><b>Get the PACE app</b><small>Add it to your home screen — opens in one tap, like a real app.</small></div><button class="btn primary" data-inst="go"${window.__paceBIP?' data-ready="1"':''}>Install</button>${always?'':'<button class="pg-inst-x" data-inst="later" aria-label="Not now">✕</button>'}</div>`;
   }
   function upNext(){
     const t=todayStr(),n=nowMin(),L=P.classes.filter(c=>c.date===t).sort((a,b)=>a.start.localeCompare(b.start));
@@ -7396,7 +7400,7 @@ async function member(user,role){
     const xcd=(xh.match(/<div class="xn-cdi"><b>([^<]*)<\/b><small>([^<]*)<\/small><span>([^<]*)<\/span>/)||[]);
     const xnCard=xt?`<button class="hm-xn" data-tab="xn"><span class="hm-ti">📢</span><div><b>Exam notices${xnw?` <i>${xnw} new</i>`:''}</b><small>${xcd[3]?esc(xcd[3].replace(/&amp;/g,'&'))+' · '+xcd[1]+' '+xcd[2]:xt+' notice'+(xt>1?'s':'')+' · tap to read'}</small></div><span class="hm-ar">›</span></button>`:'';
     return `${xnCard}<div class="hm-days">${days.map(chipD).join('')}</div><div id="pgNext">${upNext()}</div>${cls}<div class="hm-grid">${tiles}</div>
-      ${installCard()}<div id="pgNotif"></div>${isStu?'<div id="pgQB"></div><div id="pgDPP"></div>':'<div id="pgWR"></div>'}
+      <div id="pgNotif"></div>${isStu?'<div id="pgQB"></div><div id="pgDPP"></div>':'<div id="pgWR"></div>'}
       <h3 class="hm-h3">Your progress</h3><div id="hmProg">${progHTML()}</div>`;
   }
   function studyHub(){
@@ -7414,7 +7418,7 @@ async function member(user,role){
   function meView(){
     const bl=(P.batches||[]).map(b=>`<div class="hm-sb" style="margin:6px 0"><span>${esc(b.label||'Batch')}</span><b style="font-weight:500">${esc(b.center||'')}</b></div>`).join('');
     return `<div class="hm-card" style="text-align:center"><div class="hm-av">${esc(String((P&&P.name)||'P').trim().charAt(0).toUpperCase())}</div><div class="hm-nm" style="color:var(--text)">${esc((P&&P.name)||'')}</div><div class="muted" style="font-size:13px">${esc(LABEL[role]||'')}</div></div>
-      <div id="pgMeFun"></div>${bl?`<div class="hm-card"><div class="hm-ct">My batches</div>${bl}</div>`:''}${installCard()}
+      <div id="pgMeFun"></div>${bl?`<div class="hm-card"><div class="hm-ct">My batches</div>${bl}</div>`:''}${installCard(true)}
       <button class="btn ghost" data-me="theme" style="width:100%;box-sizing:border-box;margin:0 0 10px;min-height:46px;justify-content:center">🌓 Light / dark mode</button>
       <button class="btn ghost" data-me="out" style="width:100%;box-sizing:border-box;min-height:46px;justify-content:center;color:var(--coral)">Sign out</button>`;
   }
@@ -7438,7 +7442,7 @@ async function member(user,role){
     if(tab==='study'){const h=new Date().getHours(),nm=String((P&&P.name)||'').trim().split(/\s+/)[0];
       const bl=[...new Set((P.batches||[]).map(b=>[b.label,b.center].filter(Boolean).join(' · ')).filter(Boolean))].join(', '),rl=window.__peRoll||'';
       return `<div class="hm-ph"><h2>${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}${nm?', '+esc(nm):''} 👋</h2></div>
-        <div class="hm-idc">${bl?`<span><i>🎓</i>${esc(bl)}</span>`:''}<span data-roll ${rl?'':'hidden'}><i>🆔</i>Roll no. <b>${esc(rl)}</b></span></div>${dayCard()}`}
+        <div class="hm-idc">${bl?`<span><i>🎓</i>${esc(bl)}</span>`:''}<span data-roll ${rl?'':'hidden'}><i>🆔</i>Roll no. <b>${esc(rl)}</b></span></div>${dayCard()}${installBtn()}`}
     const back='study';
     return `<div class="hm-ph"><button class="hm-bk" data-tab="${back}" aria-label="Back">‹</button><h2>${esc(TITLES[tab]||'')}</h2></div>`;
   }
@@ -7691,16 +7695,13 @@ boot();
 <script>
 (function(){
 if(!/[?&]teacher=1/.test(location.search)||!window.paceInstall)return;
-const KEY='pace-inst-hide-t';
 function place(){
   document.querySelectorAll('.pg-inst').forEach(x=>x.remove());
   if(window.paceIsInstalled())return;
-  try{if(Date.now()<(+localStorage.getItem(KEY)||0))return}catch(_){}
   const head=document.querySelector('#shell main header');if(!head)return;
-  const c=document.createElement('div');c.className='pg-inst';c.style.marginTop='-4px';
-  c.innerHTML='<span class="pg-inst-ic">📲</span><div><b>Get the PACE Faculty app</b><small>Add it to your home screen — your timetable opens in one tap, and you stay signed in.</small></div><button class="btn primary" data-ti="go">Install</button><button class="pg-inst-x" data-ti="later" aria-label="Not now">✕</button>';
+  const c=document.createElement('div');c.className='pg-inst pg-inst1';
+  c.innerHTML='<button class="btn primary" data-ti="go">📲 Install the PACE Faculty app</button>';
   c.onclick=e=>{const b=e.target.closest('[data-ti]');if(!b)return;
-    if(b.dataset.ti==='later'){try{localStorage.setItem(KEY,String(Date.now()+7*864e5))}catch(_){}c.remove();return}
     window.paceInstall('Add PACE Faculty to your home screen',place)};
   head.after(c);
 }
@@ -9352,7 +9353,8 @@ function thExtra(){
     [...fut,...mine.slice().reverse()].forEach(c=>{[c.batchId,c.secondBatchId].filter(Boolean).forEach(b=>{if(seen.has(b)||c.isTest)return;const i=PCH.info(c,P.classes||[],codeOf,b);if(!i||i.none)return;seen.add(b);items.push([b,i])})});
     if(items.length)prog=`<div class="tx-sec">Where each batch is</div>`+items.slice(0,6).map(([b,i])=>{const pc=i.total?Math.min(100,Math.round(i.no/i.total*100)):0;
       return `<div class="tx-p"><div class="tx-pr"><span><b>${E(i.name)}</b> · ${E((B.get(b)||{}).label||'')}</span><em>Lecture ${i.no}${i.total?' / '+i.total:''}</em></div>${i.total?`<div class="tx-bar"><div style="width:${pc}%"></div></div>`:''}</div>`}).join('')}}catch(_){}
-  return up+line+stats+prog+'<div class="tx-sec">Everything else</div>';
+  const ins=window.paceInstall&&!window.paceIsInstalled()?'<div class="pg-inst pg-inst1"><button class="btn primary" data-tinst>📲 Install the PACE Faculty app</button></div>':'';
+  return up+ins+line+stats+prog+'<div class="tx-sec">Everything else</div>';
 }
 const info=()=>{const P=window.__tPayload||{},T=P.teacher||{},cl=(P.classes||[]).filter(c=>c.date===today()&&!c.isDoubt);
   const n=new Set(cl.map(c=>c.start+'-'+c.end)).size,dt=($('peDbt')||{}).textContent||'',tt=($('peTT')||{}).textContent||'';
@@ -9362,11 +9364,12 @@ const SUB=I=>({tt:I.n?I.n+' class'+(I.n>1?'es':'')+' today':'No classes today',a
   hw:'Assign and track',ch:'Lecture numbers',ann:'Message your batches',lv:'Ask for leave',rush:'Play · see student scores',me:'Sign out'});
 function meSec(){let m=$('thMe');if(m)return;const main=document.querySelector('#shell main');if(!main)return;m=document.createElement('section');m.id='thMe';m.className='card';
   m.innerHTML=`<h2 id="thMeN" style="margin-top:0"></h2><p class="muted" style="margin-top:0">Teacher · PACE IIT &amp; Medical</p>
+  ${window.paceInstall&&!window.paceIsInstalled()?'<button class="btn primary" data-thm="inst" style="width:100%;margin:6px 0;min-height:46px">📲 Install app</button>':''}
   <button class="btn ghost" data-thm="theme" style="width:100%;margin:6px 0;min-height:46px">🌓 Light / dark mode</button>
   <button class="btn ghost" data-thm="out" style="width:100%;min-height:46px;color:var(--coral)">Sign out</button>`;
   main.insertBefore(m,main.querySelector('footer'));
   if(window.peMeteor){const g=document.createElement('section');g.id='thRush';main.insertBefore(g,m)}
-  m.onclick=e=>{const b=e.target.closest('[data-thm]');if(!b)return;if(b.dataset.thm==='out'){const so=$('teacherSignOut');go('home',false);if(so)so.click();return}
+  m.onclick=e=>{const b=e.target.closest('[data-thm]');if(!b)return;if(b.dataset.thm==='inst'){window.paceInstall('Add PACE Faculty to your home screen');return}if(b.dataset.thm==='out'){const so=$('teacherSignOut');go('home',false);if(so)so.click();return}
     const t=$('peTheme');if(t)t.click();else{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark'}}}
 function go(t,push){const pv=tab;tab=t;if(push!==false&&window.paceNav&&pv!==t)paceNav.push({thTab:t},{thTab:pv});sig='';apply();window.scrollTo({top:0})}
 addEventListener('popstate',e=>{const st=e.state||{};if(st.thTab!==undefined){tab=st.thTab||'home';sig='';apply()}});
@@ -9380,7 +9383,7 @@ function apply(){
   const key=JSON.stringify([tab,I,PAGES.map(p=>!!$(p[1])),tab==='home'?Math.floor(Date.now()/60000):0,thFold,(window.PCH&&PCH.rows||[]).length]);
   /* which blocks are visible */
   [...main.children].forEach(el=>{if(el.id==='thTop')return;let show=false;
-    if(tab==='home')show=el.id==='thHub'||el.id==='peNotif'||el.classList.contains('pg-inst');
+    if(tab==='home')show=el.id==='thHub'||el.id==='peNotif';
     else show=!!pg&&el.id===pg[1];
     el.classList.toggle('th-show',show)});
   /* load the game page each time it is opened */
@@ -9404,7 +9407,8 @@ function apply(){
   const B=(k,ic,t,c)=>`<button data-tht="${k}" class="${tab===k?'on':''}"><span>${ic}</span>${c?`<i>${c}</i>`:''}${t}</button>`;
   nav.innerHTML=B('home','🏠','Home')+B('tt','📅','Timetable')+B('tst','✍️','Tests',I.tst)+B('dbt','❓','Doubts',I.dbt)+B('me','👤','Me');
 }
-document.addEventListener('click',e=>{const f=e.target.closest('[data-thf]');if(f&&document.body.classList.contains('th-on')){thFold=thFold===f.dataset.thf?'':f.dataset.thf;sig='';apply();return}
+document.addEventListener('click',e=>{if(e.target.closest('[data-tinst]')){window.paceInstall('Add PACE Faculty to your home screen');return}
+  const f=e.target.closest('[data-thf]');if(f&&document.body.classList.contains('th-on')){thFold=thFold===f.dataset.thf?'':f.dataset.thf;sig='';apply();return}
   const b=e.target.closest('[data-tht]');if(b&&document.body.classList.contains('th-on')){e.preventDefault();go(b.dataset.tht)}});
 setInterval(apply,700);setTimeout(apply,300);
 })();
