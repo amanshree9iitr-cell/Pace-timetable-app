@@ -1,6 +1,6 @@
 {
-  "name": "PACE Staff",
-  "short_name": "PACE Staff",
+  "name": "PACE Center Head",
+  "short_name": "PACE Head",
   "id": "./?app=staff",
   "start_url": "./?app=staff",
   "scope": "./",
