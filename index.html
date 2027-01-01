@@ -6768,11 +6768,11 @@ PM.omr=async function(el,ctx){
 /* ===== admin menu pages ===== */
 if(typeof NAV_ITEMS!=='undefined'&&typeof render==='function'&&!/[?&](teacher|student)=1/.test(location.search)){
   const add=(id,label,ic)=>{if(!NAV_ITEMS.some(x=>x.id===id))NAV_ITEMS.splice(Math.max(0,NAV_ITEMS.findIndex(x=>x.id==='leave')),0,{id,label,ic})};
-  add('results','Results','🏅');add('upload','Upload answer sheets','📤');add('announce','Announcements','📢');add('review','Review Queue','🧐');add('attend','Attendance','📷');add('tcal','Test Calendar','🗓️');add('doubts','Doubts','❓');add('omr','OMR tests','🧾');add('rcards','Report cards','📊');add('heat','Weak topics','🔍');add('aimeter','AI credit meter','💳');
+  add('results','Results','🏅');add('upload','Upload answer sheets','📤');add('announce','Announcements','📢');add('review','Review Queue','🧐');add('attend','Attendance','📷');add('tcal','Test Calendar','🗓️');add('doubts','Doubts','❓');add('omr','OMR tests','🧾');add('rcards','Report cards','📊');add('heat','Weak topics','🔍');add('aimeter','AI credit meter','💳');add('leads','Leads','📞');
   const prevR=render;
   render=function(){prevR.apply(this,arguments);
     if(!window.__mtChk&&UI.accessRole==='admin'&&ok()){window.__mtChk=1;setTimeout(()=>PM.creditCheck(),2500)}
-    const pages={omr:PM.omr,aimeter:PM.aimeter,upload:PM.upload,results:PM.results,announce:PM.announce,review:PM.review,attend:PM.attendance,tcal:PM.calendar,doubts:PM.staffDoubts,rcards:(el,c)=>window.PFUN?PFUN.reports(el,c):Promise.resolve(),heat:(el,c)=>window.PFUN?PFUN.heat(el,c):Promise.resolve()};const f=pages[UI.tab];if(!f)return;
+    const pages={omr:PM.omr,aimeter:PM.aimeter,upload:PM.upload,results:PM.results,announce:PM.announce,review:PM.review,attend:PM.attendance,tcal:PM.calendar,doubts:PM.staffDoubts,rcards:(el,c)=>window.PFUN?PFUN.reports(el,c):Promise.resolve(),heat:(el,c)=>window.PFUN?PFUN.heat(el,c):Promise.resolve(),leads:el=>window.PLEAD?PLEAD.page(el):Promise.resolve()};const f=pages[UI.tab];if(!f)return;
     const v=document.getElementById('view');if(!v)return;
     if(UI.accessRole!=='admin'){v.innerHTML='<div class="card"><p class="muted">Admin only.</p></div>';return}
     if(!ok()){v.innerHTML='<div class="card"><p class="muted">Connect to the internet first.</p></div>';return}
@@ -9248,14 +9248,15 @@ body.th-on #shell main{padding-top:0!important;padding-bottom:96px!important}
 if(typeof NAV_ITEMS==='undefined'||typeof render!=='function'||/[?&](teacher=1|app=student)/.test(location.search))return;
 /* the two main folders at the top of Home */
 const FOLDERS=[['sch','📅','Schedule',['aiimport','schedule','faculty','students']],['tst','📝','Tests',['tests','omr','upload','results','rcards','heat','tcal']],
- ['ppl','👥','Students and faculty',['members','setup','chapters','access','reports','leave']]];
+ ['ppl','👥','Students and faculty',['members','setup','chapters','access','reports','leave']],
+ ['adm','📣','Admissions',['leads']]];
 const GROUPS=[
  ['Tests and results',['review','aimeter']],
  ['Students and parents',['members','attend','doubts','announce','notices','materials']],
  ['Teachers',['setup','chapters','leave','reports','access']],
  ['Account',['profile']]];
 const SUB={schedule:'Add and edit classes',weekly:'Whole week at a glance',aiimport:'Photo or WhatsApp text',faculty:'Send to teachers',students:'Send to batches',predict:'Plan the next week',
- tests:'Create and AI-check',omr:'Bubble-sheet tests',upload:'Scan answer sheets',review:'Check before release',results:'All marks',rcards:'Weekly cards for parents',heat:'Chapters batches get wrong',tcal:'Upcoming tests',aimeter:'AI usage and credit',
+ tests:'Create and AI-check',omr:'Bubble-sheet tests',upload:'Scan answer sheets',review:'Check before release',results:'All marks',rcards:'Weekly cards for parents',heat:'Chapters batches get wrong',tcal:'Upcoming tests',aimeter:'AI usage and credit',leads:'Call parents, AI sorting',
  members:'Logins for students',attend:'QR attendance',doubts:'Student questions',announce:'Messages to batches',notices:'Exam dates',materials:'Notes and papers',
  setup:'Teachers and batches',chapters:'Chapters and lecture no.',leave:'Teacher leave',reports:'Hours and pay',access:'Teacher logins',profile:'Dark mode, sign out'};
 const esc_=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -9904,6 +9905,125 @@ PF.bindDoubts=function(el,rows){el.__pfRows=rows;if(el.__pfB)return;el.__pfB=1;e
   const b=e.target.closest('[data-aih]');if(!b)return;b.disabled=true;b.textContent='🤔 Thinking… (10–20 s)';
   try{const d=await PF.aiHelp(w.dataset.ai),x=(rows||[]).find(z=>z.id===w.dataset.ai)||{id:w.dataset.ai};x.ai_hint=d.hint;x.ai_solution=d.solution;x.topic=d.topic;w.outerHTML=PF.doubtAI(x)}
   catch(er){b.disabled=false;b.textContent='💡 Get an AI hint';say(er.message,1)}})};
+})();
+</script>
+<style>
+.ld-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;-webkit-overflow-scrolling:touch}.ld-chips .pe-chip{flex:none;white-space:nowrap}
+.ld-r{border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0;background:var(--card,transparent)}
+.ld-h{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}.ld-h b{font-size:16px;overflow-wrap:anywhere}
+.ld-p{flex:none;font-size:12px;font-weight:700;border-radius:99px;padding:3px 9px;background:#64748b33}.ld-p.hot{background:#ef444433}.ld-p.warm{background:#f59e0b33}.ld-p.cold{background:#38bdf833}
+.ld-s{font-size:13px;opacity:.8;margin-top:3px;overflow-wrap:anywhere}.ld-b{display:flex;gap:8px;margin-top:10px}.ld-b>*{flex:1;min-height:46px;display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box}
+.ld-ov{position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+.ld-sh{background:var(--surface,var(--bg,#fff));color:var(--ink,var(--text,inherit));width:100%;max-width:560px;max-height:92vh;overflow:hidden auto;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box}
+.ld-sh label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}.ld-sh input:not([type=checkbox]),.ld-sh textarea,.ld-sh select{width:100%;box-sizing:border-box;font-size:16px;min-height:44px}
+.ld-sh .btn,.ld-r .btn{box-sizing:border-box;justify-content:center;text-align:center;padding-left:10px;padding-right:10px}.ld-call{background:#15803d;color:#fff!important;border-radius:12px;font-weight:800;font-size:16px;flex:2!important}
+.ld-o{display:grid;grid-template-columns:1fr 1fr;gap:7px}.ld-o .pe-chip{min-height:44px;margin:0}
+</style>
+<script>
+/* ---------- Admissions leads: upload, call from the phone, notes, AI sorting (admin only) ---------- */
+(function(){
+const P=window.PLEAD={},H=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const say=m=>{if(typeof toast==='function')toast(m);else alert(m)},db=()=>paceCloud;
+const day=n=>{const d=new Date();d.setDate(d.getDate()+(n||0));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+const OUT={talked:'✅ Talked',nopick:'📵 Not picked',later:'⏰ Call later',wrong:'❌ Wrong number',notint:'👎 Not interested',dnc:'🚫 Do not call again'};
+const T={hot:'🔥 Hot',warm:'🙂 Warm',cold:'❄️ Cold'};
+let rows=[],flt='now',q='',lim=40,EL=null;
+/* any way of writing an Indian mobile number -> 10 digits */
+P.phone=v=>{const s=typeof v==='number'?String(Math.round(v)):String(v==null?'':v);for(const part of s.split(/[,;\/\n|&]|\bor\b/i)){let d=part.replace(/\D/g,'');if(d.length===13&&d.startsWith('091'))d=d.slice(3);else if(d.length===12&&d.startsWith('91'))d=d.slice(2);else if(d.length===11&&d[0]==='0')d=d.slice(1);if(/^[6-9]\d{9}$/.test(d))return d}return''};
+/* find which column is which, from the headings, or from the values when there are no headings */
+P.columns=function(A){const isP=v=>!!P.phone(v),first=(A[0]||[]).map(x=>String(x==null?'':x).trim()),head=first.some(x=>/[a-z]/i.test(x))&&!first.some(isP);
+  const pick=(re,not)=>head?first.findIndex((x,i)=>re.test(x)&&!(not||[]).includes(i)):-1,body=A.slice(head?1:0,40),W=Math.max(0,...A.slice(0,40).map(r=>r.length));
+  let best=-1,bn=0;for(let i=0;i<W;i++){const n=body.filter(r=>isP(r[i])).length;if(n>bn){bn=n;best=i}}
+  const hp=pick(/mobile|phone|contact|whats\s*app|number|\bno\b/i),phone=hp>=0&&body.some(r=>isP(r[hp]))?hp:best;
+  let name=pick(/student.*name|name.*student/i,[phone]);if(name<0)name=pick(/name/i,[phone]);let cls=pick(/class|std|standard|grade|course|batch/i,[phone,name]),area=pick(/area|city|address|location|place|centre|center/i,[phone,name,cls]);
+  if(name<0&&!head)for(let i=0;i<W;i++)if(i!==phone&&body.some(r=>/[a-z]{2}/i.test(String(r[i]||'')))){name=i;break}
+  if(!head){const C=/^\s*(\d{1,2}\s*(th|st|nd|rd|std)?|class\s*\d+|x{0,1}i{1,3}|xi?i?|ix|viii?)\b/i,t=i=>body.map(r=>String(r[i]==null?'':r[i]).trim()).filter(Boolean);
+    for(let i=0;i<W;i++)if(i!==phone&&i!==name&&t(i).length&&t(i).every(v=>C.test(v)&&v.length<25)){if(t(i).some(v=>/[a-z]/i.test(v))||t(i).every(v=>+v>=5&&+v<=12)){cls=i;break}}
+    for(let i=0;i<W;i++)if(![phone,name,cls].includes(i)&&t(i).length&&t(i).every(v=>/^[a-z][a-z .()-]+$/i.test(v)&&v.length<40)){area=i;break}}
+  return{head,phone,name,cls,area,first,W}};
+P.build=function(A,c,src){const have=new Set(rows.map(r=>r.phone)),seen=new Set(),out=[];let dup=0,bad=0;
+  A.slice(c.head?1:0).forEach(r=>{if(!r.some(x=>String(x==null?'':x).trim()))return;const g=i=>i>=0?String(r[i]==null?'':r[i]).trim():'',ph=c.phone>=0?P.phone(r[c.phone]):'';
+    if(!ph){bad++;return}if(have.has(ph)||seen.has(ph)){dup++;return}seen.add(ph);
+    const extra=r.map((v,i)=>[c.phone,c.name,c.cls,c.area].includes(i)||!String(v==null?'':v).trim()?'':(c.head&&c.first[i]?c.first[i]+': ':'')+String(v).trim()).filter(Boolean).join(' · ');
+    out.push({name:g(c.name).slice(0,120),phone:ph,class_name:g(c.cls).slice(0,60),area:g(c.area).slice(0,120),source:src.slice(0,80),extra:extra.slice(0,600)})});
+  return{out,dup,bad}};
+const live=r=>!r.dnc&&r.outcome!=='wrong'&&r.outcome!=='notint';
+const due=r=>live(r)&&r.follow_up&&r.follow_up<=day();
+const F={now:['📞 Call now',r=>live(r)&&(due(r)||!r.calls)],hot:['🔥 Hot',r=>r.temp==='hot'&&live(r)],warm:['🙂 Warm',r=>r.temp==='warm'&&live(r)],miss:['📵 Not reached',r=>live(r)&&r.outcome==='nopick'],cold:['❄️ Cold',r=>r.temp==='cold'||!live(r)],all:['All',()=>true]};
+const rank={hot:0,warm:1,'':2,cold:3};
+const order=(a,b)=>(due(b)-due(a))||rank[a.temp]-rank[b.temp]||(b.score||0)-(a.score||0)||String(a.follow_up||'9').localeCompare(String(b.follow_up||'9'))||String(a.created_at).localeCompare(String(b.created_at));
+async function load(){const all=[];for(let i=0;;i+=1000){const r=await db().from('pace_leads').select('*').order('created_at').order('id').range(i,i+999);if(r.error)throw new Error(r.error.message);all.push(...r.data);if(r.data.length<1000)break}rows=all}
+function sheet(html){const o=document.createElement('div');o.className='ld-ov';o.innerHTML='<div class="ld-sh" role="dialog" aria-modal="true">'+html+'</div>';document.body.append(o);o.addEventListener('click',e=>{if(e.target===o&&!o.dirty||e.target.closest('[data-x]'))o.remove()});return o}
+const top=(t,s)=>`<div class="ld-h"><div><b style="font-size:19px">${t}</b>${s?`<div class="ld-s">${s}</div>`:''}</div><button class="btn ghost" data-x aria-label="Close" style="min-width:44px;min-height:44px">✕</button></div>`;
+function draw(){const s=q.trim().toLowerCase(),L=rows.filter(r=>s?[r.name,r.phone,r.class_name,r.area,r.source,r.reason].join(' ').toLowerCase().includes(s):F[flt][1](r)).sort(order);
+  EL.innerHTML=`<div class="card"><div class="ld-h"><div><h2 style="margin:0">📞 Admission leads</h2><div class="ld-s">${rows.length} saved · ${rows.filter(due).length} to follow up today</div></div></div>
+   <div class="ld-b" style="margin:10px 0"><button class="btn primary" data-up>⬆️ Upload list</button><button class="btn ghost" data-one>＋ Add one</button></div>
+   <input id="ldQ" type="search" placeholder="Search name, number, class…" value="${H(q)}" style="width:100%;box-sizing:border-box;font-size:16px;min-height:44px;margin-bottom:8px">
+   <div class="ld-chips">${Object.entries(F).map(([k,f])=>`<button class="pe-chip${!s&&flt===k?' act':''}" data-f="${k}">${f[0]} ${rows.filter(f[1]).length}</button>`).join('')}</div>
+   ${L.slice(0,lim).map(r=>`<div class="ld-r" data-id="${r.id}"><div class="ld-h"><div><b>${H(r.name||r.phone)}</b><div class="ld-s">${H([r.class_name,r.area,r.phone].filter(Boolean).join(' · '))}</div></div><span class="ld-p ${r.temp}">${r.dnc?'🚫 Do not call':T[r.temp]||(r.calls?'Not sorted':'New')}</span></div>
+     ${r.reason?`<div class="ld-s">${r.temp_by==='ai'?'🤖 ':''}${H(r.reason)}</div>`:''}${r.follow_up||r.calls?`<div class="ld-s">${r.follow_up?`📅 ${r.follow_up<day()?'Overdue: ':''}${nice(r.follow_up)} · `:''}${r.calls} call${r.calls===1?'':'s'}${r.outcome?' · '+OUT[r.outcome]:''}</div>`:''}
+     <div class="ld-b">${r.dnc?'':`<a class="ld-call" href="tel:+91${r.phone}" data-call>📞 Call</a>`}<button class="btn ghost" data-open>📝 Notes</button></div></div>`).join('')||`<p class="muted" style="text-align:center;padding:20px 0">${rows.length?'Nothing here right now.':'No leads yet. Upload an Excel or CSV list to start.'}</p>`}
+   ${L.length>lim?`<button class="btn ghost" data-more style="width:100%;min-height:46px">Show more (${L.length-lim})</button>`:''}</div>`}
+/* ---- notes after a call ---- */
+async function open(r,afterCall){let out='',file=null,man='';
+  const o=sheet(top(H(r.name||r.phone),H([r.class_name,r.area,r.phone,r.source].filter(Boolean).join(' · ')))+`${r.extra?`<div class="ld-s">${H(r.extra)}</div>`:''}
+   <label>What happened on the call?</label><div class="ld-o">${Object.entries(OUT).map(([k,t])=>`<button class="pe-chip" data-o="${k}">${t}</button>`).join('')}</div>
+   <div data-tk hidden><label for="ldN">Notes (English, Hindi or Marathi)</label><textarea id="ldN" rows="4" maxlength="4000" placeholder="e.g. Son in 10th, wants XI JEE Virar, asked fees, will visit Sunday"></textarea>
+   <label for="ldA">Or attach the call recording (optional, up to 12 MB)</label><input id="ldA" type="file" accept="audio/*,.m4a,.mp3,.amr,.aac,.wav,.ogg,.3gp"><p class="ld-s">The AI listens once. The recording is not saved. Attach it only if the person was told the call is recorded.</p></div>
+   <div data-fu hidden><label for="ldD">Follow up on</label><div class="ld-chips">${[[1,'Tomorrow'],[3,'In 3 days'],[7,'In a week']].map(([n,t])=>`<button class="pe-chip" data-d="${day(n)}">${t}</button>`).join('')}</div><input id="ldD" type="date" min="${day()}"></div>
+   <button class="btn primary" data-save style="width:100%;min-height:50px;margin-top:14px">Save</button><p data-msg class="ld-s" role="status"></p>
+   <label>Your own sorting${r.temp_by==='you'?' (chosen by you)':''}</label><div class="ld-chips">${Object.entries(T).map(([k,t])=>`<button class="pe-chip${r.temp===k?' act':''}" data-t="${k}">${t}</button>`).join('')}${r.temp_by==='you'&&live(r)?'<button class="pe-chip" data-t="">Let AI decide</button>':''}</div>
+   <div data-hist><p class="ld-s">${r.calls?'Loading earlier calls…':'No calls yet.'}</p></div>
+   <div class="ld-b">${r.dnc?'<button class="btn ghost" data-undnc>Allow calls again</button>':''}<button class="btn ghost" data-del style="color:var(--coral,#dc2626)">Delete lead</button></div>`);
+  const $=s=>o.querySelector(s),msg=(t)=>{$('[data-msg]').textContent=t};
+  const hist=async()=>{const h=await db().from('pace_lead_calls').select('*').eq('lead_id',r.id).order('at',{ascending:false}).limit(30);if(!o.isConnected)return;
+    $('[data-hist]').innerHTML=h.error?`<p class="ld-s">${H(h.error.message)}</p>`:h.data.length?'<label>Earlier calls</label>'+h.data.map(c=>`<div class="ld-r"><b style="font-size:14px">${OUT[c.outcome]||H(c.outcome)}</b> <span class="ld-s">${new Date(c.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</span>${c.notes?`<div class="ld-s">${H(c.notes)}</div>`:''}${c.ai_temp?`<div class="ld-s">🤖 ${T[c.ai_temp]} · ${H(c.ai_reason||'')}${c.ai_summary?'<br>'+H(c.ai_summary):''}</div>`:c.notes?`<button class="btn ghost" data-re="${c.id}" style="min-height:44px;margin-top:6px">🤖 Sort with AI</button>`:''}</div>`).join(''):'<p class="ld-s">No calls yet.</p>'};
+  if(r.calls)hist();
+  const fresh=async()=>{const x=await db().from('pace_leads').select('*').eq('id',r.id).maybeSingle();if(x.data){Object.assign(r,x.data)}draw()};
+  const ai=async(id,f)=>{let body={call_id:id};if(f){body=new FormData();body.append('call_id',id);body.append('file',f,f.name)}const x=await db().functions.invoke('lead-sort',{body});
+    if(x.error){let m=x.error.message;try{m=(await x.error.context.json()).error||m}catch(_){}throw new Error(m)}if(x.data&&x.data.error)throw new Error(x.data.error);return x.data};
+  o.addEventListener('input',()=>{o.dirty=true});
+  $('#ldA').onchange=e=>{file=e.target.files[0]||null;if(file&&file.size>12*1048576){file=null;e.target.value='';msg('That recording is larger than 12 MB.')}};
+  o.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.o){out=b.dataset.o;o.dirty=true;o.querySelectorAll('[data-o]').forEach(x=>x.classList.toggle('act',x===b));$('[data-tk]').hidden=!['talked','later'].includes(out);$('[data-fu]').hidden=!['talked','later','nopick'].includes(out);$('#ldD').value=out==='nopick'?day(1):$('#ldD').value;$('[data-save]').textContent=out==='talked'||out==='later'?'Save and sort with AI':'Save';return}
+    if(b.dataset.d){$('#ldD').value=b.dataset.d;return}
+    if(b.dataset.t!=null){const k=b.dataset.t,x=await db().from('pace_leads').update({temp:k||r.temp,temp_by:k?'you':'ai'}).eq('id',r.id);if(x.error)return msg(x.error.message);await fresh();o.querySelectorAll('[data-t]').forEach(z=>z.classList.toggle('act',!!k&&z===b));say(k?'Marked '+T[k]:'AI will sort this lead after the next call');return}
+    if(b.hasAttribute('data-undnc')){if(!confirm('Allow calls to this person again? Do this only if they agreed.'))return;const x=await db().from('pace_leads').update({dnc:false,outcome:'later',temp:'',temp_by:'',reason:''}).eq('id',r.id);if(x.error)return msg(x.error.message);o.remove();return fresh()}
+    if(b.hasAttribute('data-del')){if(!confirm('Delete '+(r.name||r.phone)+' and all call notes? This cannot be undone.'))return;const x=await db().from('pace_leads').delete().eq('id',r.id);if(x.error)return msg(x.error.message);rows=rows.filter(z=>z!==r);o.remove();draw();return say('Lead deleted')}
+    if(b.dataset.re){b.disabled=true;b.textContent='🤖 Sorting…';try{await ai(b.dataset.re);await fresh();await hist()}catch(er){b.disabled=false;b.textContent='🤖 Sort with AI';msg(er.message)}return}
+    if(b.hasAttribute('data-save')){if(!out)return msg('Choose what happened on the call first.');const notes=$('[data-tk]').hidden?'':$('#ldN').value.trim(),fu=$('[data-fu]').hidden?null:$('#ldD').value||null,f=$('[data-tk]').hidden?null:file;
+      if(out==='talked'&&!notes&&!f)return msg('Write a short note or attach the recording, so the AI can sort this lead.');
+      b.disabled=true;msg('Saving…');const x=await db().rpc('pace_lead_log',{p_lead:r.id,p_outcome:out,p_notes:notes,p_follow:fu});if(x.error){b.disabled=false;return msg(x.error.message)}
+      o.dirty=false;let done='Saved ✓';if(notes||f){msg(f?'🤖 Saved. The AI is listening to the recording…':'🤖 Saved. The AI is sorting this lead…');try{const d=await ai(x.data,f);done=T[d.temp]+' · '+d.reason+(d.kept?' (your own sorting is kept)':'')}catch(er){done='Call saved, but not sorted: '+er.message}}
+      await fresh();o.remove();say(done)}})}
+/* ---- upload ---- */
+function upload(){let A=null,c=null,B=null;
+  const o=sheet(top('⬆️ Upload leads','Excel or CSV with name and mobile number. Class and area help the AI.')+`<label for="ldF">Choose the file</label><input id="ldF" type="file" accept=".xlsx,.xls,.csv,text/csv">
+   <label for="ldP">Or paste the list</label><textarea id="ldP" rows="3" placeholder="Rahul Patil, 9876543210, 10th, Virar"></textarea>
+   <label for="ldS">Where is this list from?</label><input id="ldS" maxlength="80" placeholder="e.g. Website enquiries, Jan seminar"><div data-map></div>
+   <label style="display:flex;gap:10px;align-items:flex-start;font-weight:500"><input type="checkbox" id="ldC" style="width:22px;height:22px;flex:none"> These people enquired with us or agreed to be called.</label>
+   <button class="btn primary" data-go disabled style="width:100%;min-height:50px;margin-top:12px">Save leads</button><p data-msg class="ld-s" role="status"></p>`);
+  const $=s=>o.querySelector(s),msg=t=>{$('[data-msg]').textContent=t};
+  const show=()=>{B=A&&c?P.build(A,c,''):null;const sel=(k,t)=>`<label>${t}<select data-c="${k}"><option value="-1">Not in the list</option>${Array.from({length:c.W},(_,i)=>`<option value="${i}"${c[k]===i?' selected':''}>${H((c.head&&c.first[i])||'Column '+(i+1)+(A[0][i]!=null?' ('+String(A[0][i]).slice(0,18)+')':''))}</option>`).join('')}</select></label>`;
+    $('[data-map]').innerHTML=B?`<div class="ld-r"><b>${B.out.length} new lead${B.out.length===1?'':'s'} ready</b><div class="ld-s">${B.dup} already saved or repeated · ${B.bad} without a valid mobile number</div>${B.out.slice(0,3).map(x=>`<div class="ld-s">• ${H([x.name||'(no name)',x.phone,x.class_name,x.area].filter(Boolean).join(' · '))}</div>`).join('')}<details><summary style="padding:10px 0;font-size:13px">Columns wrong? Change them</summary>${sel('name','Name')}${sel('phone','Mobile number')}${sel('cls','Class')}${sel('area','Area')}</details></div>`:'';ready()};
+  const ready=()=>{$('[data-go]').disabled=!(B&&B.out.length&&$('#ldC').checked)};
+  const take=x=>{A=x.filter(r=>r.some(v=>String(v==null?'':v).trim()));if(!A.length){B=null;$('[data-map]').innerHTML='';ready();return}o.dirty=true;c=P.columns(A);show()};
+  $('#ldF').onchange=async e=>{const f=e.target.files[0];if(!f)return;msg('Reading…');try{if(!window.XLSX)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('Check the internet and try again.'));document.head.append(s)});
+    const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});let x=[];for(const n of wb.SheetNames){x=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''});if(x.length)break}msg(wb.SheetNames.length>1?'Only the first sheet with data is used.':'');take(x)}catch(er){msg('Could not read this file. '+er.message)}};
+  $('#ldP').oninput=e=>take(e.target.value.split(/\r?\n/).map(l=>l.split(/\t|,/).map(z=>z.trim())));
+  $('#ldC').onchange=ready;
+  o.addEventListener('change',e=>{const k=e.target.dataset.c;if(k){c[k]=+e.target.value;show();$('details').open=true}});
+  $('[data-go]').onclick=async()=>{const b=$('[data-go]'),src=$('#ldS').value.trim(),L=B.out.map(x=>Object.assign({},x,{source:src}));b.disabled=true;let n=0;
+    for(let i=0;i<L.length;i+=400){msg(`Saving ${Math.min(i+400,L.length)} of ${L.length}…`);const x=await db().from('pace_leads').upsert(L.slice(i,i+400),{onConflict:'phone',ignoreDuplicates:true}).select('id');if(x.error){msg('Stopped after '+n+' leads: '+x.error.message);b.disabled=false;await load();draw();return}n+=x.data.length}
+    await load();flt='now';q='';o.remove();draw();say(n+' leads saved ✓')}}
+function one(){const o=sheet(top('＋ Add a lead','')+`<label for="l1">Name</label><input id="l1" maxlength="120"><label for="l2">Mobile number</label><input id="l2" inputmode="tel"><label for="l3">Class</label><input id="l3" maxlength="60"><label for="l4">Area</label><input id="l4" maxlength="120"><label for="l5">Where from?</label><input id="l5" maxlength="80" placeholder="e.g. Walk-in, phone enquiry"><button class="btn primary" data-go style="width:100%;min-height:50px;margin-top:14px">Save</button><p data-msg class="ld-s" role="status"></p>`);
+  const g=i=>o.querySelector('#l'+i).value.trim();o.querySelector('[data-go]').onclick=async()=>{const m=o.querySelector('[data-msg]'),ph=P.phone(g(2));if(!ph)return m.textContent='Enter a 10-digit mobile number.';
+    const x=await db().from('pace_leads').insert({name:g(1),phone:ph,class_name:g(3),area:g(4),source:g(5)}).select('*').single();if(x.error)return m.textContent=x.error.code==='23505'?'This number is already saved.':x.error.message;rows.push(x.data);o.remove();draw();say('Lead saved ✓')}}
+P.page=async function(el){EL=el;el.innerHTML='<div class="card"><p class="muted">Loading leads…</p></div>';lim=40;await load();draw();
+  el.onclick=e=>{const b=e.target.closest('button,a');if(!b)return;if(b.hasAttribute('data-up'))return upload();if(b.hasAttribute('data-one'))return one();if(b.hasAttribute('data-more')){lim+=40;return draw()}
+    if(b.dataset.f){flt=b.dataset.f;q='';lim=40;return draw()}const c=b.closest('[data-id]');if(!c)return;const r=rows.find(x=>x.id===c.dataset.id);if(r&&(b.hasAttribute('data-call')||b.hasAttribute('data-open')))open(r,b.hasAttribute('data-call'))};
+  el.oninput=e=>{if(e.target.id!=='ldQ')return;q=e.target.value;lim=40;const p=e.target.selectionStart;draw();const n=el.querySelector('#ldQ');n.focus();try{n.setSelectionRange(p,p)}catch(_){}}};
 })();
 </script>
 <script>
