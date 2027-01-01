@@ -9913,8 +9913,10 @@ PF.bindDoubts=function(el,rows){el.__pfRows=rows;if(el.__pfB)return;el.__pfB=1;e
 .ld-h{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}.ld-h b{font-size:16px;overflow-wrap:anywhere}
 .ld-p{flex:none;font-size:12px;font-weight:700;border-radius:99px;padding:3px 9px;background:#64748b33}.ld-p.hot{background:#ef444433}.ld-p.warm{background:#f59e0b33}.ld-p.cold{background:#38bdf833}
 .ld-s{font-size:13px;opacity:.8;margin-top:3px;overflow-wrap:anywhere}.ld-b{display:flex;gap:8px;margin-top:10px}.ld-b>*{flex:1;min-height:46px;display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box}
+:root[data-theme=dark] #toast{background:#e8ecf8!important;color:#0e1017!important}
 .ld-ov{position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
-.ld-sh{background:var(--surface,var(--bg,#fff));color:var(--ink,var(--text,inherit));width:100%;max-width:560px;max-height:92vh;overflow:hidden auto;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box}
+.ld-sh{background:var(--card);color:var(--text);width:100%;max-width:560px;max-height:92vh;overflow:hidden auto;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box}
+.ld-sh input[type=date]{-webkit-appearance:none;appearance:none;max-width:100%;min-width:0;display:block}.ld-sh label{color:var(--text)}.ld-rec{border:2px solid #dc2626;border-radius:16px;padding:12px;margin-top:12px}.ld-rb{width:100%;min-height:52px;border:0;border-radius:12px;background:#dc2626;color:#fff;font-weight:800;font-size:16px;font-family:inherit;margin-top:8px}.ld-rb.alt{background:#4338ca}.ld-lv{height:10px;border-radius:9px;background:var(--line);overflow:hidden;margin:10px 0}.ld-lv i{display:block;height:100%;width:0;background:#16a34a}.ld-tm{font-weight:800;font-size:34px;text-align:center}.ld-rec [data-r0]:not([hidden]){display:flex;flex-direction:column}.ld-rec.ip [data-rec=call]{order:5;margin-top:16px;background:#7f1d1d}.ld-rec.ip .ld-cn{order:6}
 .ld-sh label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}.ld-sh input:not([type=checkbox]),.ld-sh textarea,.ld-sh select{width:100%;box-sizing:border-box;font-size:16px;min-height:44px}
 .ld-sh .btn,.ld-r .btn{box-sizing:border-box;justify-content:center;text-align:center;padding-left:10px;padding-right:10px}.ld-call{background:#15803d;color:#fff!important;border-radius:12px;font-weight:800;font-size:16px;flex:2!important}
 .ld-o{display:grid;grid-template-columns:1fr 1fr;gap:7px}.ld-o .pe-chip{min-height:44px;margin:0}
@@ -9954,7 +9956,7 @@ const F={now:['📞 Call now',r=>live(r)&&(due(r)||!r.calls)],hot:['🔥 Hot',r=
 const rank={hot:0,warm:1,'':2,cold:3};
 const order=(a,b)=>(due(b)-due(a))||rank[a.temp]-rank[b.temp]||(b.score||0)-(a.score||0)||String(a.follow_up||'9').localeCompare(String(b.follow_up||'9'))||String(a.created_at).localeCompare(String(b.created_at));
 async function load(){const all=[];for(let i=0;;i+=1000){const r=await db().from('pace_leads').select('*').order('created_at').order('id').range(i,i+999);if(r.error)throw new Error(r.error.message);all.push(...r.data);if(r.data.length<1000)break}rows=all}
-function sheet(html){const o=document.createElement('div');o.className='ld-ov';o.innerHTML='<div class="ld-sh" role="dialog" aria-modal="true">'+html+'</div>';document.body.append(o);o.addEventListener('click',e=>{if(e.target===o&&!o.dirty||e.target.closest('[data-x]'))o.remove()});return o}
+function sheet(html){const o=document.createElement('div');o.className='ld-ov';o.innerHTML='<div class="ld-sh" role="dialog" aria-modal="true">'+html+'</div>';document.body.append(o);o.addEventListener('click',e=>{if(e.target===o&&!o.dirty)o.remove();else if(e.target.closest('[data-x]')){const r1=o.querySelector('[data-r1]');if(r1&&!r1.hidden&&!confirm('Stop and throw away this recording?'))return;o.remove()}});return o}
 const top=(t,s)=>`<div class="ld-h"><div><b style="font-size:19px">${t}</b>${s?`<div class="ld-s">${s}</div>`:''}</div><button class="btn ghost" data-x aria-label="Close" style="min-width:44px;min-height:44px">✕</button></div>`;
 function draw(){const s=q.trim().toLowerCase(),L=rows.filter(r=>s?[r.name,r.phone,r.class_name,r.area,r.source,r.reason].join(' ').toLowerCase().includes(s):F[flt][1](r)).sort(order);
   EL.innerHTML=`<div class="card"><div class="ld-h"><div><h2 style="margin:0">📞 Admission leads</h2><div class="ld-s">${rows.length} saved · ${rows.filter(due).length} to follow up today</div></div></div>
@@ -9966,11 +9968,16 @@ function draw(){const s=q.trim().toLowerCase(),L=rows.filter(r=>s?[r.name,r.phon
      <div class="ld-b">${r.dnc?'':`<a class="ld-call" href="tel:+91${r.phone}" data-call>📞 Call</a>`}<button class="btn ghost" data-open>📝 Notes</button></div></div>`).join('')||`<p class="muted" style="text-align:center;padding:20px 0">${rows.length?'Nothing here right now.':'No leads yet. Upload an Excel or CSV list to start.'}</p>`}
    ${L.length>lim?`<button class="btn ghost" data-more style="width:100%;min-height:46px">Show more (${L.length-lim})</button>`:''}</div>`}
 /* ---- notes after a call ---- */
-async function open(r,afterCall){let out='',file=null,man='';
+const IOSP=/iPhone/.test(navigator.userAgent);
+async function open(r,afterCall){let out='',file=null,isNote=false,pend='',rec=null;
   const o=sheet(top(H(r.name||r.phone),H([r.class_name,r.area,r.phone,r.source].filter(Boolean).join(' · ')))+`${r.extra?`<div class="ld-s">${H(r.extra)}</div>`:''}
-   <label>What happened on the call?</label><div class="ld-o">${Object.entries(OUT).map(([k,t])=>`<button class="pe-chip" data-o="${k}">${t}</button>`).join('')}</div>
+   ${r.dnc?'':`<div class="ld-rec${IOSP?' ip':''}"><b>🎙️ Record and analyse</b><div data-r0><button class="ld-rb" data-rec="call">🔴 Record the call</button><div class="ld-s ld-cn">${IOSP?'<b>Not on this iPhone during the call:</b> Apple blocks it. Open this page on your iPad or Mac, put the phone on speaker, then tap Record there.':'Put the phone on speaker next to this device, then tap Record.'} Tell the person the call is being recorded.</div>
+     <button class="ld-rb alt" data-rec="note">🎤 After the call: speak a note</button>
+     <label class="ld-rb alt" for="ldA" style="display:flex;align-items:center;justify-content:center;box-sizing:border-box;color:#fff;margin:8px 0 0;background:#334155">📎 Use the phone’s own recording</label><input id="ldA" type="file" accept="audio/*,.m4a,.mp3,.amr,.aac,.wav,.ogg,.3gp" style="position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0"><div class="ld-s">${IOSP?'In the call, tap the record button at the top left. After it, open <b>Notes → Call Recordings</b>, tap ⋯, share or save the audio to <b>Files</b>, then choose it here. ':''}The AI analyses it straight away. The app does not store the recording.</div></div>
+     <div data-r1 hidden><div class="ld-tm" data-tm>0:00</div><div class="ld-lv"><i></i></div><button class="ld-rb" data-stop>⏹ Stop and analyse</button><button class="btn ghost" data-drop style="width:100%;min-height:44px;margin-top:8px">Cancel recording</button></div><div data-r2 class="ld-s" role="status"></div></div>`}
+   <label>Or type it. What happened on the call?</label><div class="ld-o">${Object.entries(OUT).map(([k,t])=>`<button class="pe-chip" data-o="${k}">${t}</button>`).join('')}</div>
    <div data-tk hidden><label for="ldN">Notes (English, Hindi or Marathi)</label><textarea id="ldN" rows="4" maxlength="4000" placeholder="e.g. Son in 10th, wants XI JEE Virar, asked fees, will visit Sunday"></textarea>
-   <label for="ldA">Or attach the call recording (optional, up to 12 MB)</label><input id="ldA" type="file" accept="audio/*,.m4a,.mp3,.amr,.aac,.wav,.ogg,.3gp"><p class="ld-s">The AI listens once. The recording is not saved. Attach it only if the person was told the call is recorded.</p></div>
+</div>
    <div data-fu hidden><label for="ldD">Follow up on</label><div class="ld-chips">${[[1,'Tomorrow'],[3,'In 3 days'],[7,'In a week']].map(([n,t])=>`<button class="pe-chip" data-d="${day(n)}">${t}</button>`).join('')}</div><input id="ldD" type="date" min="${day()}"></div>
    <button class="btn primary" data-save style="width:100%;min-height:50px;margin-top:14px">Save</button><p data-msg class="ld-s" role="status"></p>
    <label>Your own sorting${r.temp_by==='you'?' (chosen by you)':''}</label><div class="ld-chips">${Object.entries(T).map(([k,t])=>`<button class="pe-chip${r.temp===k?' act':''}" data-t="${k}">${t}</button>`).join('')}${r.temp_by==='you'&&live(r)?'<button class="pe-chip" data-t="">Let AI decide</button>':''}</div>
@@ -9984,16 +9991,45 @@ async function open(r,afterCall){let out='',file=null,man='';
   const ai=async(id,f)=>{let body={call_id:id};if(f){body=new FormData();body.append('call_id',id);body.append('file',f,f.name)}const x=await db().functions.invoke('lead-sort',{body});
     if(x.error){let m=x.error.message;try{m=(await x.error.context.json()).error||m}catch(_){}throw new Error(m)}if(x.data&&x.data.error)throw new Error(x.data.error);return x.data};
   o.addEventListener('input',()=>{o.dirty=true});
-  $('#ldA').onchange=e=>{file=e.target.files[0]||null;if(file&&file.size>12*1048576){file=null;e.target.value='';msg('That recording is larger than 12 MB.')}};
+  const r2=t=>{const x=$('[data-r2]');if(x)x.innerHTML=t};
+  /* save the call and let the AI listen; if the AI fails the recording stays here to try again */
+  const analyse=async()=>{const b=$('[data-r0]');b.hidden=true;r2('🤖 The AI is listening and sorting this lead… this can take up to a minute.');
+    try{if(!pend){const x=await db().rpc('pace_lead_log',{p_lead:r.id,p_outcome:out==='later'?'later':'talked',p_notes:isNote?'🎤 Spoken note by the admin after the call (the audio is the admin describing the call)':'',p_follow:$('#ldD').value||null});if(x.error)throw new Error(x.error.message);pend=x.data}
+      const d=await ai(pend,file);o.dirty=false;await fresh();o.remove();say(T[d.temp]+' · '+d.reason+(d.kept?' (your own sorting is kept)':''))}
+    catch(er){r2('⚠️ '+H(er.message)+'<div class="ld-b"><button class="btn primary" data-again>Try again</button><button class="btn ghost" data-keep>Save the recording</button></div>')}};
+  if($('#ldA'))$('#ldA').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>12*1048576)return r2('That recording is larger than 12 MB.');file=f;isNote=false;pend='';analyse()};
+  const stopAll=()=>{if(!rec)return;clearInterval(rec.t);rec.st.getTracks().forEach(t=>t.stop());try{rec.ac&&rec.ac.close()}catch(_){}try{rec.wl&&rec.wl.release()}catch(_){}rec=null;$('[data-r1]').hidden=true;$('[data-r0]').hidden=false};
+  const start=async kind=>{r2('');if(!navigator.mediaDevices||!window.MediaRecorder)return r2('This browser cannot record. Update it, or use the phone’s own recording.');
+    let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:kind==='note',autoGainControl:true}})}catch(er){return r2(er.name==='NotAllowedError'?'The microphone is blocked. Allow it for this site in the browser settings, then try again.':'The microphone is not free. If a phone call is on, end it first.')}
+    if(!o.isConnected){st.getTracks().forEach(t=>t.stop());return}
+    const mt=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+    const m=new MediaRecorder(st,Object.assign({audioBitsPerSecond:32000},mt?{mimeType:mt}:{})),R=rec={m,st,ch:[],size:0,peak:0,at:Date.now(),drop:false};
+    try{R.ac=new (window.AudioContext||window.webkitAudioContext)();await R.ac.resume();const an=R.ac.createAnalyser();an.fftSize=8192;R.ac.createMediaStreamSource(st).connect(an);R.buf=new Uint8Array(an.fftSize);R.an=an}catch(_){}
+    try{if(navigator.wakeLock)R.wl=await navigator.wakeLock.request('screen')}catch(_){}
+    m.ondataavailable=e=>{if(e.data&&e.data.size){R.ch.push(e.data);R.size+=e.data.size;if(R.size>11.4*1048576&&m.state==='recording')m.stop()}};
+    m.onstop=()=>{const secs=(Date.now()-R.at)/1000,drop=R.drop||!o.isConnected,silent=R.an&&R.ac.state==='running'&&R.peak<2,type=(m.mimeType||mt||'audio/mp4').split(';')[0];stopAll();if(drop)return;
+      if(secs<2||!R.size)return r2('That was too short. Record again.');      file=new File(R.ch,'call.'+(/mp4/.test(type)?'m4a':/ogg/.test(type)?'ogg':'webm'),{type});isNote=kind==='note';pend='';
+      if(silent)return r2('⚠️ I could not hear any sound. If a phone call was on this same phone, the call was using the microphone.<div class="ld-b"><button class="btn primary" data-again>Analyse anyway</button><button class="btn ghost" data-keep>Save the recording</button></div>');
+      analyse()};
+    st.getAudioTracks()[0].onended=()=>{if(m.state!=='inactive')m.stop()};
+    o.dirty=true;$('[data-r0]').hidden=true;$('[data-r1]').hidden=false;m.start(1000);
+    R.t=setInterval(()=>{const q=Math.floor((Date.now()-R.at)/1000);$('[data-tm]').textContent=Math.floor(q/60)+':'+String(q%60).padStart(2,'0');if(R.an){R.an.getByteTimeDomainData(R.buf);let p=0;for(const v of R.buf)p=Math.max(p,Math.abs(v-128));R.peak=Math.max(R.peak,p);$('.ld-lv i').style.width=Math.min(100,p*1.6)+'%'}
+      const tr=st.getAudioTracks()[0];r2(tr&&tr.muted?'⚠️ The microphone is off. A phone call on this same phone may be using it.':'Recording… keep this screen open.')},250)};
+  const gone=new MutationObserver(()=>{if(!o.isConnected){gone.disconnect();if(rec){rec.drop=true;const m=rec.m;if(m.state!=='inactive')m.stop();else stopAll()}}});gone.observe(document.body,{childList:true});
   o.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.rec){b.disabled=true;await start(b.dataset.rec);b.disabled=false;return}
+    if(b.hasAttribute('data-stop')){if(rec&&rec.m.state!=='inactive')rec.m.stop();return}
+    if(b.hasAttribute('data-drop')){if(rec&&confirm('Throw away this recording?')&&rec){rec.drop=true;rec.m.stop();r2('')}return}
+    if(b.hasAttribute('data-again'))return analyse();
+    if(b.hasAttribute('data-keep')){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='PACE_call_'+r.phone+'_'+file.name;a.click();return}
     if(b.dataset.o){out=b.dataset.o;o.dirty=true;o.querySelectorAll('[data-o]').forEach(x=>x.classList.toggle('act',x===b));$('[data-tk]').hidden=!['talked','later'].includes(out);$('[data-fu]').hidden=!['talked','later','nopick'].includes(out);$('#ldD').value=out==='nopick'?day(1):$('#ldD').value;$('[data-save]').textContent=out==='talked'||out==='later'?'Save and sort with AI':'Save';return}
     if(b.dataset.d){$('#ldD').value=b.dataset.d;return}
     if(b.dataset.t!=null){const k=b.dataset.t,x=await db().from('pace_leads').update({temp:k||r.temp,temp_by:k?'you':'ai'}).eq('id',r.id);if(x.error)return msg(x.error.message);await fresh();o.querySelectorAll('[data-t]').forEach(z=>z.classList.toggle('act',!!k&&z===b));say(k?'Marked '+T[k]:'AI will sort this lead after the next call');return}
     if(b.hasAttribute('data-undnc')){if(!confirm('Allow calls to this person again? Do this only if they agreed.'))return;const x=await db().from('pace_leads').update({dnc:false,outcome:'later',temp:'',temp_by:'',reason:''}).eq('id',r.id);if(x.error)return msg(x.error.message);o.remove();return fresh()}
     if(b.hasAttribute('data-del')){if(!confirm('Delete '+(r.name||r.phone)+' and all call notes? This cannot be undone.'))return;const x=await db().from('pace_leads').delete().eq('id',r.id);if(x.error)return msg(x.error.message);rows=rows.filter(z=>z!==r);o.remove();draw();return say('Lead deleted')}
     if(b.dataset.re){b.disabled=true;b.textContent='🤖 Sorting…';try{await ai(b.dataset.re);await fresh();await hist()}catch(er){b.disabled=false;b.textContent='🤖 Sort with AI';msg(er.message)}return}
-    if(b.hasAttribute('data-save')){if(!out)return msg('Choose what happened on the call first.');const notes=$('[data-tk]').hidden?'':$('#ldN').value.trim(),fu=$('[data-fu]').hidden?null:$('#ldD').value||null,f=$('[data-tk]').hidden?null:file;
-      if(out==='talked'&&!notes&&!f)return msg('Write a short note or attach the recording, so the AI can sort this lead.');
+    if(b.hasAttribute('data-save')){if(!out)return msg('Choose what happened on the call first.');const notes=$('[data-tk]').hidden?'':$('#ldN').value.trim(),fu=$('[data-fu]').hidden?null:$('#ldD').value||null,f=null;if(rec)return msg('Stop the recording first.');
+      if(out==='talked'&&!notes&&!f)return msg('Write a short note, or record it above, so the AI can sort this lead.');
       b.disabled=true;msg('Saving…');const x=await db().rpc('pace_lead_log',{p_lead:r.id,p_outcome:out,p_notes:notes,p_follow:fu});if(x.error){b.disabled=false;return msg(x.error.message)}
       o.dirty=false;let done='Saved ✓';if(notes||f){msg(f?'🤖 Saved. The AI is listening to the recording…':'🤖 Saved. The AI is sorting this lead…');try{const d=await ai(x.data,f);done=T[d.temp]+' · '+d.reason+(d.kept?' (your own sorting is kept)':'')}catch(er){done='Call saved, but not sorted: '+er.message}}
       await fresh();o.remove();say(done)}})}
