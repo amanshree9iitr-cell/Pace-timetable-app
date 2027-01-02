@@ -7074,7 +7074,7 @@ L.innerHTML=head+'<p>Loading…</p>';L.classList.add('open');
 /* ---------- screens ---------- */
 function roles(note){
   A.classList.remove('open');V.classList.remove('open');cur=null;L.classList.remove('pg-dim');
-  L.innerHTML=head+'<p>Choose how you want to sign in</p><div class="opts">'+(PACE_APP==='staff'?['staff']:PACE_APP==='student'?['student','parent']:['student','parent','teacher','admin']).map(r=>`<button data-r="${r}"><i>${ICON[r]}</i>${LABEL[r]} Login<u>›</u></button>`).join('')+'</div>'+(note?`<small style="color:#FFD2D2;opacity:1">${esc(note)}</small>`:'<small>Your schedule. Always with you.</small>');
+  L.innerHTML=head+'<p>Choose how you want to sign in</p><div class="opts">'+(PACE_APP==='staff'?['staff']:PACE_APP==='student'?['student','parent']:['student','parent','teacher','staff','admin']).map(r=>`<button data-r="${r}"><i>${ICON[r]}</i>${LABEL[r]} Login<u>›</u></button>`).join('')+'</div>'+(note?`<small style="color:#FFD2D2;opacity:1">${esc(note)}</small>`:'<small>Your schedule. Always with you.</small>');
   L.classList.add('open');
 }
 L.onclick=e=>{const b=e.target.closest('[data-r]');if(b)pick(b.dataset.r)};
@@ -7142,6 +7142,8 @@ async function resolve(user){
   if((user.email||'').toLowerCase()===ADMIN)r.push('admin');
   const t=await paceCloud.rpc('claim_teacher_account');if(t.error)err=t.error.message;else if(t.data)r.push('teacher');
   const m=await paceCloud.rpc('claim_member_access');if(m.error)err=err||m.error.message;else(m.data||[]).forEach(x=>{if(!r.includes(x.role))r.push(x.role)});
+  /* a center head who signed in on the normal page is known here too */
+  if(!PACE_APP){const q=await paceCloud.rpc('pace_staff_me');if(!q.error&&q.data&&q.data.name){staffMe=q.data;r.push('staff')}}
   return{roles:r,err};
 }
 async function afterAuth(otp){
@@ -7153,7 +7155,7 @@ async function afterAuth(otp){
 }
 async function boot(){
   const {data:{session}}=await paceCloud.auth.getSession();
-  if(!session)return roles();
+  if(!session){if(!PACE_APP&&read('pace-gate-role')==='staff'&&read('pace-auth-staff'))return location.replace(home+'?app=staff');return roles()}
   const r=await resolve(session.user);
   if(!r.roles.length){await paceCloud.auth.signOut();return roles(r.err?'Setup incomplete — ask the administrator to run the SQL files. ('+r.err+')':'This email is not registered with PACE. Please contact the administrator.')}
   let want=read('pace-gate-role');if(!r.roles.includes(want))want=r.roles[0];
@@ -7163,6 +7165,7 @@ async function open(user,role){
   store('pace-gate-role',role);A.classList.remove('open');
   if(role==='admin'){if((user.email||'').toLowerCase()!==ADMIN)return roles();adminOK=true;L.classList.remove('open');UI.accessRole='admin';UI.tab='home';render();return}
   if(role==='teacher'){location.replace(home+'?teacher=1');return}
+  if(role==='staff'&&PACE_APP!=='staff'){const v=read(PACE_AUTH_KEY);if(v){store('pace-auth-staff',v);store(PACE_AUTH_KEY,null)}location.replace(home+'?app=staff');return}
   if(role==='staff'){const me=staffMe,go=()=>{if(!window.PSTAFF||!window.PLEAD||!window.peMeteor)return setTimeout(go,60);L.classList.remove('open');PSTAFF.open(V,me,signOut)};go();return}
   L.classList.remove('open');await member(user,role);
 }
