@@ -18,5 +18,31 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./?app=staff&share=rec",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "files": [
+        {
+          "name": "rec",
+          "accept": [
+            "audio/*",
+            "video/3gpp",
+            "video/mp4",
+            ".m4a",
+            ".mp3",
+            ".amr",
+            ".aac",
+            ".wav",
+            ".ogg",
+            ".3gp"
+          ]
+        }
+      ]
+    }
+  }
 }
