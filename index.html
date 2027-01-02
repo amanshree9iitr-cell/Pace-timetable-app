@@ -9978,31 +9978,32 @@ function draw(){const s=q.trim().toLowerCase(),L=rows.filter(r=>s?[r.name,r.phon
    Chrome keeps read access to ONE folder the user chooses. Only files that appear after that are looked at, and only a file that
    belongs to a saved lead (number in the file name, or made right after Call was tapped here) is opened for the AI. */
 const AR=P.auto={dir:null,seen:null,state:'',busy:false,ask:[],yes:{},err:{},note:'',soon:0};
-const DROID=/Android/i.test(navigator.userAgent),AUDIO=/\.(m4a|mp3|amr|aac|wav|ogg|opus|3gp|3gpp|mp4|flac|webm)$/i;
+const DROID=/Android/i.test(navigator.userAgent),AUDIO=/\.(m4a|mp3|amr|awb|aac|wav|ogg|oga|opus|3gp|3gpp|mp4|flac|webm|mpga)$/i;
 const idb=(mode,fn)=>new Promise((ok,no)=>{const r=indexedDB.open('pace-rec',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>no(r.error);r.onsuccess=()=>{const t=r.result.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>{ok(q&&q.result);r.result.close()};t.onerror=()=>{no(t.error);r.result.close()}}});
 const kget=k=>idb('readonly',s=>s.get(k)),kput=(k,v)=>idb('readwrite',s=>s.put(v,k)),kdel=k=>idb('readwrite',s=>s.delete(k));
 const js=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(_){return d}},jput=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
 AR.tap=id=>jput('pace-rec-taps',js('pace-rec-taps',[]).filter(t=>Date.now()-t.at<864e5).concat({id,at:Date.now()}).slice(-60));
 AR.number=name=>{for(const s of [name,name.replace(/(\d)[ -](?=\d)/g,'$1')]){const m=s.match(/(?:^|\D)(?:0?91|0)?([6-9]\d{9})(?!\d)/);if(m)return m[1]}return''};
 const secs=f=>new Promise(ok=>{const a=document.createElement('audio'),u=URL.createObjectURL(f);let d=0;const end=v=>{if(d)return;d=1;URL.revokeObjectURL(u);ok(isFinite(v)&&v>0?v:0)};a.preload='metadata';a.onloadedmetadata=()=>end(a.duration);a.onerror=()=>end(0);setTimeout(()=>end(0),4000);a.src=u});
-/* whose call is it? sure = by itself, ask = one tap to confirm, null = private, leave it alone */
+/* whose call is it? sure = by itself, otherwise the user is asked (r = best guess or none). null = the number belongs to nobody in Leads, so it is left alone */
 AR.match=async f=>{const n=AR.number(f.name);if(n){const r=rows.find(x=>x.phone===n);return r&&!r.dnc?{r,sure:true}:null}
-  const end=f.lastModified,t=js('pace-rec-taps',[]).filter(x=>x.at<=end&&end-x.at<3*36e5).pop(),r=t&&rows.find(x=>x.id===t.id);if(!r||r.dnc)return null;
-  const d=await secs(f);if(d?(end-d*1000<t.at-15e3||end-d*1000>t.at+18e4):end-t.at>36e5)return null;
-  const w=String(r.name||'').toLowerCase().split(/\s+/).filter(x=>x.length>2);return{r,sure:w.length>0&&w.every(x=>f.name.toLowerCase().includes(x))}};
+  const low=f.name.toLowerCase(),words=r=>String(r.name||'').toLowerCase().split(/\s+/).filter(x=>x.length>2),named=rows.filter(r=>!r.dnc&&words(r).length&&words(r).every(w=>low.includes(w)));
+  const end=f.lastModified||Date.now(),t=js('pace-rec-taps',[]).filter(x=>x.at<=end+6e4&&end-x.at<3*36e5).pop(),r=t&&rows.find(x=>x.id===t.id&&!x.dnc)||null;
+  if(r&&named.includes(r))return{r,sure:true};return{r:named.length===1?named[0]:r,sure:false}};
 async function walk(d,pre,depth,out){for await(const [n,h] of d.entries()){if(h.kind==='file'){if(AUDIO.test(n))out.push([pre+n,h])}else if(depth>0&&!n.startsWith('.'))await walk(h,pre+n+'/',depth-1,out)}return out}
 const mark=async k=>{if(k.startsWith('share:')){try{await (await caches.open('pace-share')).delete(k.slice(6))}catch(_){}}else{AR.seen.add(k);await kput('seen',[...AR.seen])}const p=js('pace-rec-pend',{});delete p[k];jput('pace-rec-pend',p);delete AR.err[k];AR.ask=AR.ask.filter(a=>a.k!==k)};
 const later=ms=>{clearTimeout(AR.soon);AR.soon=setTimeout(()=>AR.scan(),ms)};
 /* returns false when it should be looked at again in a moment */
 async function take(k,f,r){const d=await secs(f);
-  if(f.size<4096||(d&&d<6)){await mark(k);return true}
+  if(f.size<4096||(d&&d<6)){await mark(k);if(AR.yes[k])AR.note='⚠️ That recording is too short to analyse.';return true}
   if(f.size>12*1048576){await mark(k);AR.note='⚠️ The recording with '+(r.name||r.phone)+' is larger than 12 MB, so the AI could not read it. Write a short note instead.';return true}
   const ov=[...document.querySelectorAll('.ld-ov')].find(x=>x.lead===r.id);if(ov){if(ov.dirty)return false;ov.remove()}
   AR.note='🤖 Listening to your call with '+(r.name||r.phone)+'…';bar();
   try{const P0=js('pace-rec-pend',{});let id=P0[k];
     if(!id){const from=f.lastModified-(d?d*1000:6e5)-6e4,c=await db().from('pace_lead_calls').select('*').eq('lead_id',r.id).order('at',{ascending:false}).limit(1),l=(c.data||[])[0];
-      if(l&&new Date(l.at).getTime()>=from){if(l.from_recording||!['talked','later'].includes(l.outcome)){await mark(k);AR.note='';return true}id=l.id}
-      else{const x=await db().rpc('pace_lead_log',{p_lead:r.id,p_outcome:'talked',p_notes:'',p_follow:null});if(x.error)throw new Error(x.error.message);id=x.data}
+      const la=l?new Date(l.at).getTime():0,same=la>=from&&la<=f.lastModified+72e5,used=same&&(l.from_recording||!['talked','later'].includes(l.outcome));
+      if(used&&!AR.yes[k]){await mark(k);AR.note='';return true}if(same&&!used)id=l.id
+      else{const x=await db().rpc('pace_lead_log',{p_lead:r.id,p_outcome:'talked',p_notes:AR.old===k?'Recording of '+new Date(f.lastModified).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'',p_follow:null});if(x.error)throw new Error(x.error.message);id=x.data}
       P0[k]=id;jput('pace-rec-pend',P0)}
     const body=new FormData();body.append('call_id',id);body.append('file',f,f.name);const x=await db().functions.invoke('lead-sort',{body});
     if(x.error){let m=x.error.message;try{m=(await x.error.context.json()).error||m}catch(_){}throw new Error(m)}if(x.data&&x.data.error)throw new Error(x.data.error);
@@ -10013,11 +10014,11 @@ async function take(k,f,r){const d=await secs(f);
 AR.scan=async hand=>{if(AR.busy||!EL||!EL.isConnected)return;AR.busy=true;let again=0;if(hand){AR.err={};AR.note='Checking…';bar()}
   try{await shared();
     if(AR.dir){AR.state=await AR.dir.queryPermission({mode:'read'})==='granted'?'on':'ask';
-      if(AR.state==='on'){const L=(await walk(AR.dir,'',2,[])).filter(x=>!AR.seen.has(x[0])&&!AR.err[x[0]]&&!AR.ask.some(a=>a.k===x[0]));
+      if(AR.state==='on'){const L=(AR.all=await walk(AR.dir,'',3,[])).filter(x=>!AR.seen.has(x[0])&&!AR.err[x[0]]&&!AR.ask.some(a=>a.k===x[0]));
         for(const [k,h] of L){let f=await h.getFile();if(Date.now()-f.lastModified<4000){again=5000;continue}
-          const y=AR.yes[k]&&rows.find(r=>r.id===AR.yes[k]),m=y?{r:y,sure:true}:await AR.match(f);if(!m){await mark(k);continue}if(!m.sure){AR.ask.push({k,f,r:m.r});continue}
+          const y=AR.yes[k]&&rows.find(r=>r.id===AR.yes[k]),m=y?{r:y,sure:true}:await AR.match(f);if(!m){await mark(k);continue}if(!m.sure){if(!m.r&&Date.now()-(f.lastModified||Date.now())>864e5)await mark(k);else AR.ask.push({k,f,r:m.r});continue}
           if(!await take(k,f,m.r))again=5000}
-        if(hand&&AR.note==='Checking…')AR.note=AR.ask.length?'':'No new recording of a lead.'}}}
+        if(hand&&AR.note==='Checking…')AR.note=AR.ask.length?'':!AR.all.length?'⚠️ There is no recording in this folder. Your phone saves calls somewhere else. Tap Change folder, or use Share from the Phone app.':'No new recording since the last check. This folder has '+AR.all.length+' in all. Tap Older recordings to choose one yourself.'}}}
   catch(er){if(er.name==='NotFoundError'){AR.state='ask';AR.note='The recordings folder was not found. Choose it again.';AR.lost=true}else AR.note='⚠️ '+er.message}
   if(AR.note==='Checking…')AR.note='';AR.busy=false;redraw();if(again)later(again)};
 function redraw(){if(!EL||!EL.isConnected)return;if(AR.ch&&(document.activeElement||{}).id!=='ldQ'){AR.ch=false;draw()}else bar()}
@@ -10028,11 +10029,16 @@ async function init(){if(AR.seen)return;AR.seen=new Set();if(!window.indexedDB)r
 const CAN=()=>DROID&&typeof window.showDirectoryPicker==='function';
 function bar(){const b=EL&&EL.querySelector('#ldAR');if(!b)return;if(!DROID&&!AR.ask.length&&!AR.note){b.innerHTML='';return}
   const when=f=>new Date(f.lastModified).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
-  b.innerHTML=`<div class="ld-r" style="border-width:2px">${!DROID?'':AR.state==='on'?`<b>✅ Automatic recordings are on</b><div class="ld-s">Folder: ${H(AR.dir.name)}. Come back here after a call and the AI picks up the recording.</div><div class="ld-b"><button class="btn ghost" data-ar="check">Check now</button><button class="btn ghost" data-ar="off">Turn off</button></div>`
+  b.innerHTML=`<div class="ld-r" style="border-width:2px">${!DROID?'':AR.state==='on'?`<b>✅ Automatic recordings are on</b><div class="ld-s">Folder: ${H(AR.dir.name)}. Come back here after a call and the AI picks up the recording.</div><div class="ld-b"><button class="btn ghost" data-ar="check">Check now</button><button class="btn ghost" data-ar="old">Older recordings</button></div><div class="ld-b"><button class="btn ghost" data-ar="setup">Change folder</button><button class="btn ghost" data-ar="off">Turn off</button></div>`
      :AR.dir?`<b>🎙️ Automatic recordings are paused</b><div class="ld-s">${AR.lost?'The folder was not found.':'Android asks again after the app was closed. Choose “Allow on every visit” if you see it.'}</div><div class="ld-b"><button class="btn primary" data-ar="${AR.lost?'setup':'re'}">${AR.lost?'Choose the folder again':'Tap to continue'}</button></div>`
      :`<b>🎙️ Pick up call recordings automatically</b><div class="ld-s">Your phone records the call and the AI sorts the lead. Set up once.</div><div class="ld-b"><button class="btn primary" data-ar="setup">Turn on</button></div>`}
    ${AR.note?`<div class="ld-s" role="status">${H(AR.note)}</div>`:''}${Object.keys(AR.err).length?'<div class="ld-b"><button class="btn primary" data-ar="check">Try again</button></div>':''}
-   ${AR.ask.map((a,i)=>`<div class="ld-s" style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px;opacity:1">${a.r?`Is the ${when(a.f)} recording your call with <b style="font-size:13px">${H(a.r.name||a.r.phone)}</b>?`:'Whose call is this recording?'}<br><small>${H(a.f.name)}</small></div><div class="ld-b">${a.r?`<button class="btn primary" data-ar="yes" data-i="${i}">Yes</button>`:''}<button class="btn ghost" data-ar="who" data-i="${i}">${a.r?'Someone else':'Choose lead'}</button><button class="btn ghost" data-ar="no" data-i="${i}">Ignore</button></div>`).join('')}</div>`}
+   ${AR.ask.slice(0,4).map((a,i)=>`<div class="ld-s" style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px;opacity:1">${a.r?`Is the ${when(a.f)} recording your call with <b style="font-size:13px">${H(a.r.name||a.r.phone)}</b>?`:`Whose call is this ${when(a.f)} recording?`}<br><small>${H(a.f.name)}</small></div><div class="ld-b">${a.r?`<button class="btn primary" data-ar="yes" data-i="${i}">Yes</button>`:''}<button class="btn ghost" data-ar="who" data-i="${i}">${a.r?'Someone else':'Choose lead'}</button><button class="btn ghost" data-ar="no" data-i="${i}">Ignore</button></div>`).join('')}${AR.ask.length>1?`<div class="ld-b"><button class="btn ghost" data-ar="none">Ignore all ${AR.ask.length}</button></div>`:''}</div>`}
+/* choose any recording of the folder by hand, also one from before this was turned on */
+async function old(){const o=sheet(top('Older recordings','Tap a recording, then choose the lead')+'<div data-l><p class="ld-s">Reading the folder…</p></div>'),l=o.querySelector('[data-l]');
+  try{const A=await walk(AR.dir,'',3,[]),F0=[];for(let i=0;i<A.length&&i<1500;i+=40)F0.push(...await Promise.all(A.slice(i,i+40).map(async([k,h])=>({k,f:await h.getFile()}))));F0.sort((a,b)=>b.f.lastModified-a.f.lastModified);const S=F0.slice(0,40);
+    l.innerHTML=S.map((a,i)=>`<button class="btn ghost" data-o1="${i}" style="display:block;width:100%;min-height:52px;margin-top:8px;text-align:left;white-space:normal;overflow-wrap:anywhere">${new Date(a.f.lastModified).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}<br><small style="font-weight:500">${H(a.f.name)}</small></button>`).join('')||'<p class="ld-s">There is no recording in this folder. Your phone saves calls somewhere else. Use <b>Change folder</b>. If your calls are only inside Google’s Phone app, open the recording there, tap <b>Share</b> and choose <b>PACE</b>.</p>';
+    l.onclick=e=>{const b=e.target.closest('[data-o1]');if(!b)return;const a=S[+b.dataset.o1];o.remove();who({k:a.k,f:a.f,r:null,old:true})}}catch(er){l.innerHTML='<p class="ld-s">⚠️ '+H(er.message)+'</p>'}}
 function setup(){const o=sheet(top('🎙️ Automatic recordings','Do this once on each Android phone')+(CAN()?`
    <div class="ld-r"><b>1. Turn on recording in the phone</b><div class="ld-s"><b style="font-size:13px">Samsung:</b> Phone app → ⋮ → Settings → Record calls → Auto record calls.<br><b style="font-size:13px">Other phones:</b> Phone app → Settings → Call recording.</div></div>
    <div class="ld-r"><b>2. Choose the folder with the recordings</b><div class="ld-s"><b style="font-size:13px">Samsung:</b> Recordings → Call<br><b style="font-size:13px">Older Xiaomi, Redmi, Poco:</b> MIUI → sound_recorder → call_rec<br><b style="font-size:13px">Others:</b> look for a folder named Call, Record or Call Recordings.<br>Then tap <b style="font-size:13px">Use this folder</b> and <b style="font-size:13px">Allow</b>.</div><button class="btn primary" data-pick style="width:100%;min-height:50px;margin-top:10px">📁 Choose the folder</button><p data-msg class="ld-s" role="status"></p></div>`
@@ -10040,13 +10046,13 @@ function setup(){const o=sheet(top('🎙️ Automatic recordings','Do this once 
    <div class="ld-r"><b>No such folder? Use Share</b><div class="ld-s">Phones with Google’s Phone app keep recordings inside that app. Install this app on the home screen first. After a call, open the recording in the Phone app, tap <b style="font-size:13px">Share</b> and choose <b style="font-size:13px">PACE</b>.</div></div>
    <p class="ld-s">🔒 Old recordings are never read. Only calls with your saved leads go to the AI, and family or other calls are left alone. Tell each person that the call is recorded.</p>`);
   const p=o.querySelector('[data-pick]');if(p)p.onclick=async()=>{const m=o.querySelector('[data-msg]');let d;try{d=await window.showDirectoryPicker({id:'pace-calls',mode:'read'})}catch(er){m.textContent=er.name==='AbortError'?'No folder was chosen.':'Android does not allow that folder. Choose the call recordings folder inside it. ('+er.message+')';return}
-    p.disabled=true;m.textContent='Checking the folder…';try{const L=await walk(d,'',2,[]);AR.seen=new Set(L.map(x=>x[0]));await kput('dir',d);await kput('seen',[...AR.seen]);AR.dir=d;AR.lost=false;AR.state='on';AR.ask=AR.ask.filter(a=>a.k.startsWith('share:'));AR.err={};
+    p.disabled=true;m.textContent='Checking the folder…';try{const L=AR.all=await walk(d,'',3,[]);AR.seen=new Set(L.map(x=>x[0]));await kput('dir',d);await kput('seen',[...AR.seen]);AR.dir=d;AR.lost=false;AR.state='on';AR.ask=AR.ask.filter(a=>a.k.startsWith('share:'));AR.err={};
       AR.note=L.length?L.length+' old recordings found. They will not be read. New calls with leads will.':'This folder has no recordings yet. After your first call, check that the recording is picked up.';o.remove();draw();say('Automatic recordings are on ✓')}catch(er){p.disabled=false;m.textContent=er.message}}}
 function who(a){const o=sheet(top('Whose call is this?',H(a.f.name))+'<input type="search" placeholder="Search name or number" aria-label="Search lead"><div data-l></div>'),q0=o.querySelector('input'),l=o.querySelector('[data-l]'),T0=js('pace-rec-taps',[]).map(t=>t.id).reverse();
   const show=()=>{const s=q0.value.trim().toLowerCase(),L=rows.filter(r=>!r.dnc&&(s?(r.name+' '+r.phone).toLowerCase().includes(s):T0.includes(r.id)));if(!s)L.sort((x,y)=>T0.indexOf(x.id)-T0.indexOf(y.id));l.innerHTML=L.slice(0,30).map(r=>`<button class="btn ghost" data-w="${r.id}" style="width:100%;min-height:48px;margin-top:8px">${H([r.name,r.phone].filter(Boolean).join(' · '))}</button>`).join('')||`<p class="ld-s">${s?'No lead found.':'Type a name or number.'}</p>`};show();q0.oninput=show;
   l.onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;o.remove();use(a,rows.find(r=>r.id===b.dataset.w))}}
-async function use(a,r){if(AR.busy)return say('Please wait a moment.');AR.busy=true;AR.yes[a.k]=r.id;AR.ask=AR.ask.filter(x=>x!==a);try{if(!await take(a.k,a.f,r)){AR.ask.push({...a,r});AR.note='First save or close the notes of this lead.'}}finally{AR.busy=false}redraw()}
-AR.click=async(w,i)=>{const a=AR.ask[i];if(w==='setup')return setup();if(w==='check')return AR.scan(true);if(w==='yes')return use(a,a.r);if(w==='who')return who(a);
+async function use(a,r){if(AR.busy)return say('Please wait a moment.');AR.busy=true;AR.yes[a.k]=r.id;AR.old=a.old?a.k:'';AR.ask=AR.ask.filter(x=>x!==a);try{if(!await take(a.k,a.f,r)){AR.ask.push({...a,r});AR.note='First save or close the notes of this lead.'}}finally{AR.busy=false}redraw()}
+AR.click=async(w,i)=>{const a=AR.ask[i];if(w==='setup')return setup();if(w==='old')return old();if(w==='none'){for(const x of AR.ask.slice())await mark(x.k);return bar()}if(w==='check')return AR.scan(true);if(w==='yes')return use(a,a.r);if(w==='who')return who(a);
   if(w==='no'){await mark(a.k);return bar()}
   if(w==='re'){try{if(await AR.dir.requestPermission({mode:'read'})==='granted'){AR.state='on';return AR.scan()}AR.note='Not allowed yet.'}catch(er){AR.note=er.message}return bar()}
   if(w==='off'){if(!confirm('Turn off automatic recordings on this phone?'))return;await kdel('dir');AR.dir=null;AR.state='';AR.note='';AR.ask=[];return bar()}};
